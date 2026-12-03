@@ -1,0 +1,26 @@
+{
+  "schema": "amasca.recipe/v1",
+  "case_id": "reentrancy-patched",
+  "variant": "patched",
+  "fixture": true,
+  "finding_id": "fixture:reentrancy:VaultPatched.withdraw",
+  "property_id": "VAULT-HONEST-SOLVENCY-01",
+  "description": "Patched control: checks-effects-interactions plus nonReentrant.",
+  "target": {"source": "verification/fixtures/VaultPatched.sol", "contract": "VaultPatched", "constructor_args": []},
+  "accounts": {"deployer": 0, "honest_users": [1, 2], "actor": 9},
+  "setup": [
+    {"from": "honest:0", "function": "deposit()", "value_wei": "5000000000000000000"},
+    {"from": "honest:1", "function": "deposit()", "value_wei": "5000000000000000000"}
+  ],
+  "actor_model": {
+    "privilege": "unprivileged_eoa",
+    "funding_wei": "10000000000000000000",
+    "max_steps": 4,
+    "gas_per_tx": 3000000,
+    "impersonation": false,
+    "storage_edits": false,
+    "balance_edits": false,
+    "node_management": false
+  },
+  "legitimate": {"kind": "honest_withdraw_own_balance", "user": 0}
+}

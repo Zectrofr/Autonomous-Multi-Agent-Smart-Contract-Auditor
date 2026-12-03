@@ -1,0 +1,26 @@
+{
+  "schema": "amasca.recipe/v1",
+  "case_id": "access-patched",
+  "variant": "patched",
+  "fixture": true,
+  "finding_id": "fixture:access-control:WalletPatched.setOwner",
+  "property_id": "OWNER-INTEGRITY-01",
+  "description": "Patched control: setOwner is onlyOwner.",
+  "target": {"source": "verification/fixtures/WalletPatched.sol", "contract": "WalletPatched", "constructor_args": []},
+  "accounts": {"deployer": 0, "honest_users": [1, 2], "actor": 9},
+  "setup": [
+    {"from": "honest:0", "function": null, "value_wei": "5000000000000000000"},
+    {"from": "honest:1", "function": null, "value_wei": "5000000000000000000"}
+  ],
+  "actor_model": {
+    "privilege": "unprivileged_eoa",
+    "funding_wei": "10000000000000000000",
+    "max_steps": 4,
+    "gas_per_tx": 3000000,
+    "impersonation": false,
+    "storage_edits": false,
+    "balance_edits": false,
+    "node_management": false
+  },
+  "legitimate": {"kind": "owner_withdraw_all"}
+}

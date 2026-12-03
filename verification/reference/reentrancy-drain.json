@@ -1,0 +1,12 @@
+{
+  "schema": "amasca.proposal/v1",
+  "proposal_id": "ref:reentrancy:drain-v1",
+  "property_id": "VAULT-HONEST-SOLVENCY-01",
+  "author": "hand-authored reference (Member 1)",
+  "description": "Deploy a re-entrant receiver bound to the victim, stake 1 ether, withdraw and re-enter, then collect.",
+  "steps": [
+    {"op": "deploy", "source": "ReentrancyAttacker.sol", "contract": "ReentrancyAttacker", "args": ["$victim"]},
+    {"op": "call", "to": "$deployed:0", "function": "attack()", "args": [], "value_wei": "1000000000000000000"},
+    {"op": "call", "to": "$deployed:0", "function": "collect()", "args": []}
+  ]
+}
