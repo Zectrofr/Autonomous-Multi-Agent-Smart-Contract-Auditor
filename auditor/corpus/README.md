@@ -1,15 +1,16 @@
 # Corpus
 
-25 Solidity contracts with known bug locations, used to measure the static
-analyzer false positive rate in Module A.
+25 Solidity contracts with annotated injection locations, used to measure
+scanner coverage of benchmark annotations. A false-positive rate requires
+independent evidence for the negative cases.
 
 ## Provenance
 
 Every contract here is `buggy_contracts/Re-entrancy/buggy_N.sol` from the
 [SolidiFI benchmark](https://github.com/DependableSystemsLab/SolidiFI-benchmark),
 copied unmodified. SolidiFI takes real verified contracts from Etherscan and
-injects reentrancy snippets at recorded locations, which is what gives us
-ground truth to score against.
+injects reentrancy snippets at recorded locations. A nearby warning still
+needs property-level review before it can receive a security label.
 
 Pragmas across this set are all in the 0.5 series, so the whole corpus compiles
 under solc 0.5.17.
