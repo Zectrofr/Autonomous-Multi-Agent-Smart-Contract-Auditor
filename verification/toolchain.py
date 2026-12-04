@@ -90,3 +90,20 @@ def require_pinned() -> None:
         raise ToolchainMissing(f"solc is {found['solc']}, expected {SOLC_VERSION}")
     if FOUNDRY_VERSION not in found["anvil"]:
         raise ToolchainMissing(f"anvil is {found['anvil']}, expected {FOUNDRY_VERSION}")
+
+
+REQUIRE_ENV = "AMASCA_REQUIRE_TOOLCHAIN"
+
+
+def required() -> bool:
+    """True when AMASCA_REQUIRE_TOOLCHAIN=1: a missing toolchain is a failure, not a skip."""
+    return os.environ.get(REQUIRE_ENV, "").strip() == "1"
+
+
+def unavailable_reason() -> Optional[str]:
+    """None if the pinned solc + Foundry (anvil, forge, cast) are usable, else why not."""
+    try:
+        require_pinned()
+        return None
+    except (ToolchainMissing, OSError, subprocess.SubprocessError) as exc:
+        return f"Foundry/solc toolchain unavailable: {exc}"

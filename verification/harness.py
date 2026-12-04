@@ -5,10 +5,11 @@ style), so no state is shared between checks.
 
 Verdict policy for P1.1 (spec p.4): CONFIRMED needs, among other things, a
 successful fresh replay with an evidence manifest, which is P1.2. So this
-runner NEVER returns CONFIRMED. A violation is reported as UNCONFIRMED with
-reason PROPERTY_VIOLATED_PENDING_REPLAY. A patched fixture resisting the
-sequence is UNCONFIRMED with reason NO_VIOLATION_FOR_THIS_SEQUENCE - one
-resisted sequence is not VERIFIED_NEGATIVE_SCOPE.
+runner NEVER returns CONFIRMED. A single-run violation is UNCONFIRMED /
+EVIDENCE_INCOMPLETE (the replay evidence does not exist yet) with the
+internal state "pending_replay". A patched fixture resisting the sequence is
+UNCONFIRMED / NO_VIOLATION_ESTABLISHED - one resisted sequence is not
+VERIFIED_NEGATIVE_SCOPE. Only codes from verdicts.py are emitted.
 """
 
 from __future__ import annotations
@@ -21,6 +22,8 @@ from .properties import oracle_id, oracle_module
 from .proposal import ProposalError, execute, load_proposal
 from .recipe import deploy, load_recipe
 from .toolchain import EVM_VERSION, SOLC_VERSION
+from .trusted_set import trusted_set_sha256
+from . import verdicts as V
 
 ROUTE = "B:anvil-transactions (P1.1 harness, no evidence manifest yet)"
 
@@ -54,12 +57,15 @@ def run_check(recipe_path, proposal_path) -> Dict[str, Any]:
         anvil_argv = node.argv[1:]
 
     violated = bool(result["violated"])
+    reason_code = V.EVIDENCE_INCOMPLETE if violated else V.NO_VIOLATION_ESTABLISHED
+    V.check_pair(V.UNCONFIRMED, reason_code)
     return {
         "case_id": recipe["case_id"],
         "variant": recipe["variant"],
         "finding_id": recipe["finding_id"],
         "property_id": recipe["property_id"],
         "oracle_id": the_oracle_id,
+        "trusted_set_sha256": trusted_set_sha256(recipe["property_id"], recipe.path),
         "proposal_id": proposal.data["proposal_id"],
         "route": ROUTE,
         "environment": {"solc": SOLC_VERSION, "evm": EVM_VERSION, "anvil_args": anvil_argv},
@@ -72,7 +78,7 @@ def run_check(recipe_path, proposal_path) -> Dict[str, Any]:
         "post": dataclasses.asdict(post),
         "property_violated": violated,
         "oracle_reason": result["reason"],
-        "verdict": "UNCONFIRMED",
-        "verdict_reason": ("PROPERTY_VIOLATED_PENDING_REPLAY" if violated
-                           else "NO_VIOLATION_FOR_THIS_SEQUENCE"),
+        "verdict": V.UNCONFIRMED,
+        "reason_code": reason_code,
+        "internal_state": V.INTERNAL_PENDING_REPLAY if violated else V.INTERNAL_NO_VIOLATION_OBSERVED,
     }
