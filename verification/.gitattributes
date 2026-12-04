@@ -2,3 +2,4 @@
 *.py   text eol=lf
 *.sol  text eol=lf
 *.json text eol=lf
+*.toml text eol=lf
