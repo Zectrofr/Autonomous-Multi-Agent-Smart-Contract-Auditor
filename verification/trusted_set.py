@@ -32,6 +32,15 @@ TRUSTED_CODE = (
     "verification/compiler.py",
     "verification/abi.py",
     "verification/verdicts.py",
+    "verification/replay.py",
+    "verification/forge_route.py",
+    "verification/forge/foundry.toml",
+    "verification/policy.py",
+    "verification/decide.py",
+    "verification/attempt.py",
+    "evidence/canonical.py",
+    "evidence/manifest.py",
+    "evidence/validate.py",
 )
 
 
