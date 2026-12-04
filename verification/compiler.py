@@ -9,7 +9,7 @@ from __future__ import annotations
 import hashlib
 import json
 import subprocess
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Dict
 
@@ -28,6 +28,22 @@ class Artifact:
     abi: list
     bytecode: str               # 0x-prefixed creation code
     selectors: Dict[str, str]   # "withdraw()" -> "3ccfd60b"
+    runtime_bytecode: str = "0x"  # 0x-prefixed deployed code
+    settings: Dict = field(default_factory=dict)  # solc standard-JSON settings used
+
+    def build_record(self) -> Dict:
+        """Hashable description of this build (for evidence)."""
+        return {
+            "contract": self.contract,
+            "source_sha256": self.source_sha256,
+            "solc_settings": self.settings,
+            "abi": self.abi,
+            "creation_bytecode": self.bytecode,
+            "creation_bytecode_sha256": hashlib.sha256(bytes.fromhex(self.bytecode[2:])).hexdigest(),
+            "runtime_bytecode": self.runtime_bytecode,
+            "runtime_bytecode_sha256": hashlib.sha256(bytes.fromhex(self.runtime_bytecode[2:])).hexdigest(),
+            "method_identifiers": self.selectors,
+        }
 
 
 def compile_contract(source: Path, contract: str) -> Artifact:
@@ -39,7 +55,8 @@ def compile_contract(source: Path, contract: str) -> Artifact:
         "settings": {
             "optimizer": {"enabled": True, "runs": 200},
             "evmVersion": EVM_VERSION,
-            "outputSelection": {"*": {"*": ["abi", "evm.bytecode.object", "evm.methodIdentifiers"]}},
+            "outputSelection": {"*": {"*": ["abi", "evm.bytecode.object",
+                                             "evm.deployedBytecode.object", "evm.methodIdentifiers"]}},
         },
     }
     proc = subprocess.run(
@@ -67,4 +84,6 @@ def compile_contract(source: Path, contract: str) -> Artifact:
         abi=unit["abi"],
         bytecode="0x" + code,
         selectors=dict(unit["evm"]["methodIdentifiers"]),
+        runtime_bytecode="0x" + unit["evm"]["deployedBytecode"]["object"],
+        settings=request["settings"],
     )
