@@ -35,10 +35,6 @@ from agent import prompts
 from agent.labels import Label, append_label
 from agent.sandbox import Sandbox, SandboxResult, select_victim_solc
 
-# Default Anthropic model. Chosen by checking the current model list rather than
-# from memory (see agent/README.md): claude-opus-5 is the current default Claude
-# model. Overridable with --model.
-DEFAULT_MODEL = "claude-opus-5"
 DEFAULT_RETRIES = 3
 
 # Local backend defaults (Ollama). The exploit agent runs against a free local
@@ -626,8 +622,8 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument(
         "--model",
         default=None,
-        help="model id. Defaults per backend: "
-        f"'{DEFAULT_OLLAMA_MODEL}' for ollama, '{DEFAULT_MODEL}' for anthropic. "
+        help="model id. Defaults to "
+        f"'{DEFAULT_OLLAMA_MODEL}' for ollama; required for the hosted backend. "
         "For ollama, OLLAMA_MODEL is honored when this flag is not given.",
     )
     parser.add_argument(
@@ -644,7 +640,24 @@ def build_parser() -> argparse.ArgumentParser:
     return parser
 
 
+RETIRED = """agent.run_agent is retired.
+
+This prototype treated a passing forge test as a confirmed label. That is not
+a verdict: CONFIRMED now requires the independent oracle and two fresh Anvil
+replays (verification/), and labels come from reviewed AttemptResults.
+Use the P3 pipeline instead:
+
+    python -m agent.demo --run-id <id> --provider ollama
+"""
+
+
 def main(argv=None) -> int:
+    print(RETIRED, file=sys.stderr)
+    return 2
+
+
+def _legacy_main(argv=None) -> int:
+    """The retired prototype loop, kept for reference only; nothing calls it."""
     args = build_parser().parse_args(argv)
 
     root = repo_root()
@@ -676,7 +689,8 @@ def main(argv=None) -> int:
     elif backend == "ollama":
         model = os.environ.get("OLLAMA_MODEL", "").strip() or DEFAULT_OLLAMA_MODEL
     else:
-        model = DEFAULT_MODEL
+        print("ERROR: the hosted backend needs an explicit --model.", file=sys.stderr)
+        return 2
 
     # Fail loudly on a missing key before doing any work, but only for the paid
     # Anthropic backend. The local ollama backend needs no key. Self test needs

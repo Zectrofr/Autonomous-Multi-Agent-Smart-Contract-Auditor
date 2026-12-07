@@ -18,7 +18,7 @@
     },
     {
       "path": "verification/attempt.py",
-      "sha256": "3a412d8e286f8b6303f2867b2cd1c423b1e1b5c351ec526cb0343c1164c4a325"
+      "sha256": "afaf084066c9b139e21559977311d08b857e4ed2ad9bcf720d7c83eba9c79b95"
     },
     {
       "path": "verification/chain.py",
