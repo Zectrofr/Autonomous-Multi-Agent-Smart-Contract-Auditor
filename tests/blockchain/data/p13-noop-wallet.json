@@ -1,0 +1,15 @@
+{
+  "schema": "amasca.proposal/v1",
+  "proposal_id": "p13:noop-wallet",
+  "property_id": "OWNER-INTEGRITY-01",
+  "author": "P1.3 challenge (Member 1)",
+  "description": "Read-only call only.",
+  "steps": [
+    {
+      "op": "call",
+      "to": "$victim",
+      "function": "owner()",
+      "args": []
+    }
+  ]
+}

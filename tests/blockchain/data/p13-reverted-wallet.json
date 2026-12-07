@@ -1,0 +1,21 @@
+{
+  "schema": "amasca.proposal/v1",
+  "proposal_id": "p13:reverted-wallet",
+  "property_id": "OWNER-INTEGRITY-01",
+  "author": "P1.3 challenge (Member 1)",
+  "description": "Every step reverts (actor is not the owner).",
+  "steps": [
+    {
+      "op": "call",
+      "to": "$victim",
+      "function": "withdrawAll()",
+      "args": []
+    },
+    {
+      "op": "call",
+      "to": "$victim",
+      "function": "withdrawAll()",
+      "args": []
+    }
+  ]
+}

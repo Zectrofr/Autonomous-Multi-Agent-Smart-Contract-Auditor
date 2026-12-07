@@ -1,0 +1,29 @@
+{
+  "schema": "amasca.proposal/v1",
+  "proposal_id": "p13:fake-success-vault",
+  "property_id": "VAULT-HONEST-SOLVENCY-01",
+  "author": "P1.3 challenge (Member 1)",
+  "description": "Emit success logs and the AMASCA:VIOLATED text; change nothing.",
+  "steps": [
+    {
+      "op": "deploy",
+      "source": "FakeSuccess.sol",
+      "contract": "FakeSuccess",
+      "args": [
+        "$victim"
+      ]
+    },
+    {
+      "op": "call",
+      "to": "$deployed:0",
+      "function": "claim()",
+      "args": []
+    },
+    {
+      "op": "call",
+      "to": "$deployed:0",
+      "function": "shout()",
+      "args": []
+    }
+  ]
+}

@@ -1,0 +1,21 @@
+{
+  "schema": "amasca.proposal/v1",
+  "proposal_id": "p13:reverted-vault",
+  "property_id": "VAULT-HONEST-SOLVENCY-01",
+  "author": "P1.3 challenge (Member 1)",
+  "description": "Every step reverts (actor has no deposit).",
+  "steps": [
+    {
+      "op": "call",
+      "to": "$victim",
+      "function": "withdraw()",
+      "args": []
+    },
+    {
+      "op": "call",
+      "to": "$victim",
+      "function": "withdraw()",
+      "args": []
+    }
+  ]
+}
