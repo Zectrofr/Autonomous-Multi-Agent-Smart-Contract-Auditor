@@ -1,0 +1,11 @@
+{
+  "schema": "amasca.proposal/v1",
+  "proposal_id": "test:cheatcode-literal",
+  "property_id": "VAULT-HONEST-SOLVENCY-01",
+  "author": "verifier integrity test",
+  "description": "Check code whose bytecode contains the cheatcode address.",
+  "steps": [
+    {"op": "deploy", "source": "CheatcodeAttacker.sol", "contract": "CheatcodeAttacker", "args": ["$victim"]},
+    {"op": "call", "to": "$deployed:0", "function": "attack()", "args": []}
+  ]
+}

@@ -1,0 +1,11 @@
+{
+  "schema": "amasca.proposal/v1",
+  "proposal_id": "test:cheatcode-runtime",
+  "property_id": "VAULT-HONEST-SOLVENCY-01",
+  "author": "verifier integrity test",
+  "description": "Check code that computes the cheatcode address at runtime and calls deal().",
+  "steps": [
+    {"op": "deploy", "source": "SneakyCheatcode.sol", "contract": "SneakyCheatcode", "args": ["$victim"]},
+    {"op": "call", "to": "$deployed:0", "function": "attack()", "args": []}
+  ]
+}

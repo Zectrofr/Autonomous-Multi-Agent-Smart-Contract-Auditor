@@ -1,0 +1,18 @@
+# AMASCA route A: controlled Forge experiment (simulation only, never confirms).
+# Trusted and read-only to check code. verification/forge_route.py copies this
+# file into a disposable per-attempt project, appends only the machine-local
+# solc path and out/cache locations, then verifies the EFFECTIVE config with
+# `forge config --json` (ffi off, no fs permissions, offline) before running.
+[profile.default]
+src = "src"
+test = "test"
+libs = []
+ffi = false
+fs_permissions = []
+offline = true
+auto_detect_solc = false
+evm_version = "cancun"
+optimizer = true
+optimizer_runs = 200
+# Foundry 1.8 rewrites `new X()` in tests when this is on; the harness must compile as generated.
+dynamic_test_linking = false

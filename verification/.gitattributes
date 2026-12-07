@@ -1,0 +1,5 @@
+# Oracle ids hash raw file bytes; pin line endings so every checkout agrees.
+*.py   text eol=lf
+*.sol  text eol=lf
+*.json text eol=lf
+*.toml text eol=lf
