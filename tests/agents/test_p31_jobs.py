@@ -174,6 +174,41 @@ class PromptHygiene(unittest.TestCase):
         self.assertIn("VAULT-HONEST-SOLVENCY-01", text)
         self.assertIn("contract Vault", user)
 
+    def test_case_reference_triggers_never_reach_a_prompt(self):
+        """verification/reference/cases/ is evaluator-only, and benchmark labels are stripped."""
+        ref_dir = ROOT / "verification/reference/cases"
+        refs = sorted(ref_dir.glob("*.json"))
+        self.assertGreater(len(refs), 0)
+        needles = {"verification/reference", "ref:case:", "evaluator_only", "EVALUATOR-ONLY", "<yes> <report>"}
+        for sol in ref_dir.glob("*.sol"):
+            needles.add(sol.stem)
+            body = sol.read_text(encoding="utf-8")
+            needles.add(body[body.index("contract "):][:120])
+        for path in refs:
+            ref = json.loads(path.read_text(encoding="utf-8"))
+            self.assertIs(ref.get("evaluator_only"), True, path.name)
+            needles.add(ref["proposal_id"])
+            needles.add(ref["description"][:60])
+            for step in ref["steps"]:
+                for arg in step.get("args", []):
+                    if isinstance(arg, str) and arg.startswith("0x") and len(arg) > 10:
+                        needles.add(arg)      # hand-computed calldata
+        for recipe_path in sorted((ROOT / "verification/cases").glob("*/recipe.*.json")):
+            recipe = load_recipe(recipe_path)
+            cls = recipe["finding_id"].split(":")[1]
+            finding = {"category": cls, "location": {"contract": recipe["target"]["contract"], "function": None},
+                       "scanner": {"name": "slither", "check": None}}
+            system, user = build_prompt(recipe, finding, [])
+            text = system + user
+            for needle in needles:
+                self.assertNotIn(needle, text, f"{recipe_path.parent.name}: {needle[:60]}")
+            self.assertIn(recipe["property_id"], text)
+        # and no agent module reads the reference directories
+        for module in (ROOT / "agent").glob("*.py"):
+            src = module.read_text(encoding="utf-8")
+            self.assertNotIn("reference/cases", src, module.name)
+            self.assertNotIn('"reference"', src, module.name)
+
 
 class Parsing(unittest.TestCase):
     def test_json_and_named_solidity(self):
