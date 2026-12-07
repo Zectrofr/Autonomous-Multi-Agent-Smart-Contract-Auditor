@@ -51,6 +51,19 @@ def target_scope(finding: Dict[str, Any], manifest: Dict[str, Any], attempt_dir:
             "actor_model_sha256": scope.get("actor_model_sha256")}
 
 
+PENDING_REVIEW = "replays violated, pending review"
+
+
+def outcome_label(v: Dict[str, Any]) -> str:
+    """What the report shows. An UNREVIEWED recipe cannot confirm: when its replays all showed the
+    violation the outcome is "replays violated, pending review", never CONFIRMED."""
+    if v.get("verdict") == "UNCONFIRMED" and v.get("reason_code") == "EVIDENCE_INCOMPLETE"             and v.get("recipe_reviewed") is False and v.get("replays_violated") and all(v["replays_violated"]):
+        return PENDING_REVIEW
+    if v.get("verdict"):
+        return f"{v['verdict']} / {v['reason_code']}"
+    return f"no verdict ({v.get('execution_status')} / {v.get('reason_code')})"
+
+
 def entry_hash(entry: Dict[str, Any]) -> str:
     return canonical_sha256(entry)
 
@@ -99,11 +112,16 @@ def build_report(run_dir: Path) -> Dict[str, Any]:
             }
             scope = target_scope(f, manifest, adir)
             entry["target"] = {"scope": scope, "target_id": "sha256:" + canonical_sha256(scope)}
+            dscope = (manifest.get("decision") or {}).get("scope") or {}
+            replays = [b.get("violated") for b in (manifest.get("routes") or {}).get("B") or []]
+            entry["verdict"]["recipe_reviewed"] = dscope.get("recipe_reviewed", True)
+            entry["verdict"]["replays_violated"] = replays
+        entry["verdict"]["outcome"] = outcome_label(entry["verdict"])
         entries.append(entry)
     counts: Dict[str, int] = {}
     for e in entries:
         v = e["verdict"]
-        key = v["verdict"] or f"no verdict ({v['execution_status']})"
+        key = v["outcome"]
         counts[key] = counts.get(key, 0) + 1
     report = {"schema": REPORT_SCHEMA, "run_id": summary["run_id"], "pipeline": summary["pipeline"],
               "generated_at": _dt.datetime.now(_dt.timezone.utc).isoformat(timespec="seconds"),
@@ -122,8 +140,8 @@ def render_markdown(report: Dict[str, Any]) -> str:
          f"- Model: {json.dumps(report.get('provider'))}",
          f"- Counts: {json.dumps(report['counts'])}",
          f"- Jobs: {json.dumps(report['jobs']['states'])}; resources {json.dumps(report['jobs']['resources'])}", "",
-         "| rank | finding | scanner (prediction) | score | tested | verdict | reason | tries |",
-         "|---|---|---|---|---|---|---|---|"]
+         "| rank | finding | scanner (prediction) | score | tested | verdict | reason | tries | outcome |",
+         "|---|---|---|---|---|---|---|---|---|"]
     for e in report["entries"]:
         loc = e["finding"]["location"]
         sc = e["finding"]["scanner"]
@@ -132,13 +150,13 @@ def render_markdown(report: Dict[str, Any]) -> str:
         L.append(f"| {e['prediction']['rank']} | {loc.get('contract')}.{loc.get('function')} "
                  f"({e['finding']['category']}) | {sc.get('name')}/{sc.get('check') or '-'} | "
                  f"{e['prediction']['score']} | {t['decision']} | {v['verdict'] or '-'} | "
-                 f"{v['reason_code'] or '-'} | {t.get('tries', 0)} |")
+                 f"{v['reason_code'] or '-'} | {t.get('tries', 0)} | {v['outcome']} |")
     L += ["", "## Evidence for tested findings", ""]
     for e in report["entries"]:
         if not e["evidence"]:
             continue
         ev = e["evidence"]
-        L += [f"### {e['finding_id']} → {e['verdict']['verdict'] or e['verdict']['reason_code']}",
+        L += [f"### {e['finding_id']} → {e['verdict']['outcome']}",
               f"- attempt `{e['verdict']['attempt_id']}`, oracle `{e['verdict'].get('oracle_id')}`",
               f"- manifest `{ev['manifest']}` {ev['manifest_sha256']} (valid at build: {ev['manifest_valid_at_build']})",
               f"- target id `{e['target']['target_id']}`",

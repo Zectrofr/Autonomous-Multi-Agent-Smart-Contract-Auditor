@@ -193,6 +193,15 @@ class PromptHygiene(unittest.TestCase):
                 for arg in step.get("args", []):
                     if isinstance(arg, str) and arg.startswith("0x") and len(arg) > 10:
                         needles.add(arg)      # hand-computed calldata
+        # benchmark header labels and the case's own review / patch text
+        needles |= {"@vulnerable_at_lines", "@source:", "@author:", "<yes>", "<report>"}
+        for case_path in (ROOT / "verification/cases").glob("*/case.json"):
+            case = json.loads(case_path.read_text(encoding="utf-8"))
+            for text in (case.get("description"), (case.get("patch") or {}).get("why"),
+                         (case.get("review") or {}).get("note"), (case.get("review") or {}).get("reviewer")):
+                if text:
+                    needles.add(text[:60])
+        n = 0
         for recipe_path in sorted((ROOT / "verification/cases").glob("*/recipe.*.json")):
             recipe = load_recipe(recipe_path)
             cls = recipe["finding_id"].split(":")[1]
@@ -203,6 +212,14 @@ class PromptHygiene(unittest.TestCase):
             for needle in needles:
                 self.assertNotIn(needle, text, f"{recipe_path.parent.name}: {needle[:60]}")
             self.assertIn(recipe["property_id"], text)
+            # the target block carries no comment at all, and keeps the source's line count
+            block = user.split("```solidity\n", 1)[1].split("\n```", 1)[0]
+            self.assertNotIn("//", block.replace("://", ""), recipe_path.parent.name)
+            self.assertNotIn("/*", block, recipe_path.parent.name)
+            src = (ROOT / recipe["target"]["source"]).read_text(encoding="utf-8")
+            self.assertEqual(block.count("\n"), src.count("\n"), recipe_path.parent.name)
+            n += 1
+        self.assertEqual(n, 32)
         # and no agent module reads the reference directories
         for module in (ROOT / "agent").glob("*.py"):
             src = module.read_text(encoding="utf-8")

@@ -174,7 +174,7 @@ class Pipeline(_Base):
         def by_property(system, user):
             return takeover_answer() if "OWNER-INTEGRITY-01" in user else harmless_answer("VAULT-HONEST-SOLVENCY-01")
         s = run_pipeline("pipe", MockProvider([by_property] * 4), artifacts_root=self.root, max_jobs=1,
-                         budget={"max_tries": 1}, use_scanner=False)
+                         budget={"max_tries": 1}, use_scanner=False, use_cases=False)
         self.assertEqual(s["findings"], 4)
         self.assertEqual(len(s["rows"]), 4)
         jobs = [r for r in s["rows"] if r["decision"] == "job"]
@@ -185,7 +185,7 @@ class Pipeline(_Base):
         self.assertTrue(all(r["outcome"]["execution_status"] == "NOT_TESTED" for r in rest))
         self.assertTrue(all(r["outcome"]["reason_code"] == "NOT_SCHEDULED" for r in rest))
         again = run_pipeline("pipe", MockProvider([]), artifacts_root=self.root, max_jobs=1,
-                             budget={"max_tries": 1}, use_scanner=False)
+                             budget={"max_tries": 1}, use_scanner=False, use_cases=False)
         self.assertEqual(again["rows"], s["rows"])                 # resume: nothing duplicated
 
 

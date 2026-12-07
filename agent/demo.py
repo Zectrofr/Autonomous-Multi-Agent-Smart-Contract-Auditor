@@ -26,10 +26,11 @@ from .report import build_report, commit_report, verify_run
 
 
 def run_demo(run_id: str, provider, *, artifacts_root: Path = None, registry_dir: Path = None,
-             max_jobs: int = 4, budget=None, use_scanner: bool = True, use_seeds: bool = True) -> dict:
+             max_jobs: int = 4, budget=None, use_scanner: bool = True, use_seeds: bool = True,
+             use_cases: bool = True) -> dict:
     root = Path(artifacts_root) if artifacts_root else DEFAULT_ARTIFACTS
     summary = run_pipeline(run_id, provider, artifacts_root=root, max_jobs=max_jobs, budget=budget,
-                           use_scanner=use_scanner, use_seeds=use_seeds)
+                           use_scanner=use_scanner, use_seeds=use_seeds, use_cases=use_cases)
     report = build_report(root / run_id)
     commitments = commit_report(root / run_id, registry_dir)
     verification = verify_run(root / run_id, registry_dir)

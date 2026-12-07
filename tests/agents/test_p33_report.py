@@ -25,7 +25,7 @@ def _mock():
 
 def _demo(root, reg, run_id):
     return run_demo(run_id, _mock(), artifacts_root=root, registry_dir=reg, max_jobs=2,
-                    budget={"max_tries": 1}, use_scanner=False)
+                    budget={"max_tries": 1}, use_scanner=False, use_cases=False)
 
 
 @gate

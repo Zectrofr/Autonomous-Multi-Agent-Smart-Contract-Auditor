@@ -20,7 +20,7 @@ from urllib.parse import parse_qs, urlparse
 
 from verification.attempt import DEFAULT_ARTIFACTS
 
-from .scan import scan_file, slither_version
+from .scan import scan_file, scanner_record
 from .targets import index, load_targets, match
 
 ROOT = DEFAULT_ARTIFACTS
@@ -97,7 +97,7 @@ def upload(name: str, body: bytes) -> dict:
     path = ROOT / "uploads" / f"{digest}.sol"
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_bytes(body)
-    findings, stage = scan_file(path, slither_version())
+    findings, stage = scan_file(path, scanner_record())
     idx = index(load_targets())
     rows = []
     for f in findings:
