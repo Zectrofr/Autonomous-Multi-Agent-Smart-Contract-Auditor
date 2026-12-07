@@ -21,7 +21,7 @@ REPO_ROOT = Path(__file__).resolve().parent.parent
 RECIPE_DIR = Path(__file__).resolve().parent / "recipes"
 
 RECIPE_KEYS = {"schema", "case_id", "fixture", "variant", "finding_id", "property_id", "target",
-               "accounts", "setup", "actor_model", "legitimate", "description"}
+               "accounts", "setup", "actor_model", "legitimate", "description", "unsupported"}
 ACTOR_MODEL_REQUIRED = {
     "privilege": "unprivileged_eoa",
     "impersonation": False,
@@ -81,6 +81,8 @@ def validate_recipe(data: Dict[str, Any]) -> None:
         raise RecipeError(f"unknown recipe keys: {sorted(unknown)}")
     if data.get("schema") != "amasca.recipe/v1":
         raise RecipeError("schema must be amasca.recipe/v1")
+    if "unsupported" in data and not (isinstance(data["unsupported"], str) and data["unsupported"]):
+        raise RecipeError("unsupported must be a non-empty reason string")
     if data.get("fixture") is not True:
         raise RecipeError("P1.1 recipes must set fixture=true")
     if data.get("property_id") not in PROPERTY_IDS:

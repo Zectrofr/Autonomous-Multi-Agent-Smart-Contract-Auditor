@@ -8,6 +8,8 @@ CONFIRMED / PROPERTY_VIOLATION_REPLAYED requires ALL of:
   - every run shows the violation with identical normalized observations
     (disagreement -> EVIDENCE_CONTRADICTION)
   - route A, if it completed, agrees (disagreement -> EVIDENCE_CONTRADICTION)
+An unpinned recipe (not in trusted_set.lock.json) can never confirm: a
+violation it shows is UNCONFIRMED / EVIDENCE_INCOMPLETE.
 Route A alone can never confirm: with no route B runs the result is
 UNCONFIRMED / EVIDENCE_INCOMPLETE whatever route A says.
 No violation in agreeing, attributed, complete replays -> UNCONFIRMED /
@@ -24,7 +26,7 @@ REQUIRED_REPLAYS = 2
 
 
 def decide(route_b: List[Dict[str, Any]], route_a: Optional[Dict[str, Any]],
-           manifest_errors: List[str]) -> Dict[str, Any]:
+           manifest_errors: List[str], *, recipe_pinned: bool = True) -> Dict[str, Any]:
     checks: Dict[str, Any] = {
         "manifest_valid": not manifest_errors,
         "route_b_runs": len(route_b),
@@ -34,6 +36,7 @@ def decide(route_b: List[Dict[str, Any]], route_a: Optional[Dict[str, Any]],
         "replay_digests_match": len({r.get("observation_digest") for r in route_b}) == 1 if route_b else False,
         "route_a_completed": bool(route_a and route_a.get("completed")),
         "route_a_violated": route_a.get("violated") if route_a else None,
+        "recipe_pinned": recipe_pinned,
     }
 
     def out(verdict: str, reason: str, why: str) -> Dict[str, Any]:
@@ -55,6 +58,9 @@ def decide(route_b: List[Dict[str, Any]], route_a: Optional[Dict[str, Any]],
     violated = bool(route_b[0]["violated"])
     if checks["route_a_completed"] and bool(route_a["violated"]) != violated:
         return out(V.UNCONFIRMED, V.EVIDENCE_CONTRADICTION, "route A simulation disagrees with route B replays")
+    if violated and not recipe_pinned:
+        return out(V.UNCONFIRMED, V.EVIDENCE_INCOMPLETE,
+                   "replays show a violation, but the recipe is not pinned in trusted_set.lock.json")
     if violated:
         return out(V.CONFIRMED, V.PROPERTY_VIOLATION_REPLAYED,
                    f"{len(route_b)} fresh Anvil replays show the violation with identical observations")

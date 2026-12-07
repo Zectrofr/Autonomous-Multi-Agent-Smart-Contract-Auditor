@@ -33,10 +33,11 @@ from . import verdicts as V
 from .chain import PolicyViolation, RpcError
 from .compiler import CompileError, compile_contract
 from .decide import REQUIRED_REPLAYS, decide
+from .lock import check_entries
 from .forge_route import FORGE_TIMEOUT_S, ROUTE_A, ForgePolicyViolation, ForgeRouteError, run_route_a
 from .policy import check_proposal
 from .properties import oracle_id
-from .proposal import ProposalError, load_proposal
+from .proposal import ProposalError, WindowTimeout, load_proposal
 from .recipe import REPO_ROOT, RecipeError, load_recipe
 from .replay import ROUTE_B, run_once
 from .toolchain import EVM_VERSION, ToolchainMissing, versions
@@ -46,6 +47,7 @@ SCHEMA_VERSION = "0.1.0-proposal"
 ATTEMPT_RESULT_FIELDS = ("schema_version", "attempt_id", "finding_id", "execution_status", "verdict",
                          "reason_code", "oracle_id", "environment_id", "evidence_manifest_ref", "resources")
 DEFAULT_ARTIFACTS = REPO_ROOT / "artifacts"
+WINDOW_TIMEOUT_S = 120.0
 _SAFE_ID = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,99}$")
 
 
@@ -74,15 +76,17 @@ def _new_attempt_id(case_id: str, proposal_id: str) -> str:
     return f"{case_id}.{_slug(proposal_id)}.{stamp}.{secrets.token_hex(3)}"
 
 
-def run_attempt(recipe_path: Path, proposal_path: Path, run_id: str, *,
+def run_attempt(recipe_path: Path, proposal_path: Optional[Path], run_id: str, *,
                 artifacts_root: Optional[Path] = None, route_a: bool = True,
-                replays: int = REQUIRED_REPLAYS, forge_timeout: int = FORGE_TIMEOUT_S) -> Dict[str, Any]:
+                replays: int = REQUIRED_REPLAYS, forge_timeout: float = FORGE_TIMEOUT_S,
+                window_timeout_s: float = WINDOW_TIMEOUT_S,
+                scheduled: bool = True, not_scheduled_reason: str = "") -> Dict[str, Any]:
     t0 = time.perf_counter()
     if not _SAFE_ID.match(run_id or ""):
         raise ValueError("run_id must match [A-Za-z0-9][A-Za-z0-9._-]{0,99}")
     recipe = load_recipe(recipe_path)          # trusted input: a bad recipe is a programming error
     root = Path(artifacts_root) if artifacts_root else DEFAULT_ARTIFACTS
-    attempt_id = _new_attempt_id(recipe["case_id"], Path(proposal_path).stem)
+    attempt_id = _new_attempt_id(recipe["case_id"], Path(proposal_path).stem if proposal_path else "not-scheduled")
     attempt_dir = root / run_id / "verification" / attempt_id
     attempt_dir.mkdir(parents=True, exist_ok=False)   # never overwrite another attempt
 
@@ -90,6 +94,7 @@ def run_attempt(recipe_path: Path, proposal_path: Path, run_id: str, *,
     the_oracle_id = oracle_id(pid)
     entries = trusted_set_entries(pid, recipe.path)
     ts_sha = set_sha256(entries)
+    lock_problems, recipe_pinned = check_entries(entries)   # live files vs trusted_set.lock.json
     model = recipe.actor_model
     # Attempt metadata: recorded in the evidence manifest, never in the AttemptResult.
     meta: Dict[str, Any] = {
@@ -103,7 +108,8 @@ def run_attempt(recipe_path: Path, proposal_path: Path, run_id: str, *,
         "trusted_set_sha256": ts_sha,
         "actor_privileges": dict(model),
         "budget": {"max_steps": model["max_steps"], "gas_per_tx": model["gas_per_tx"],
-                   "forge_timeout_s": forge_timeout, "replays": replays},
+                   "forge_timeout_s": forge_timeout, "window_timeout_s": window_timeout_s,
+                   "replays": replays},
         "seed": None,
         "proposal_id": None,
         "generator": None,
@@ -115,6 +121,15 @@ def run_attempt(recipe_path: Path, proposal_path: Path, run_id: str, *,
     environment_id: Optional[str] = None
 
     try:
+        # ---- gates that stop the attempt before anything runs ----------------
+        if not scheduled:
+            raise _Null(V.NOT_SCHEDULED, not_scheduled_reason or "not scheduled")
+        if lock_problems:
+            raise _Null(V.ENVIRONMENT_FAILURE, "trusted set does not match trusted_set.lock.json: "
+                        + "; ".join(lock_problems))
+        if recipe.data.get("unsupported"):
+            raise _Null(V.UNSUPPORTED_TARGET, f"recipe flagged unsupported: {recipe['unsupported']}")
+
         # ---- inputs: copy trusted set + proposal into the attempt ------------
         try:
             proposal = load_proposal(proposal_path)
@@ -164,7 +179,9 @@ def run_attempt(recipe_path: Path, proposal_path: Path, run_id: str, *,
                                               timeout=forge_timeout)
             except ForgePolicyViolation as exc:
                 raise _Null(V.POLICY_REJECTED, f"route A: {exc}")
-            except (ForgeRouteError, subprocess.TimeoutExpired) as exc:
+            except subprocess.TimeoutExpired as exc:
+                raise _Null(V.TIME_BUDGET_EXCEEDED, f"route A forge run exceeded {forge_timeout}s: {exc}")
+            except ForgeRouteError as exc:
                 route_a_summary = {"route": ROUTE_A, "completed": False, "violated": None,
                                    "error": str(exc)[:2000], "confirms": False,
                                    "timeout": isinstance(exc, subprocess.TimeoutExpired)}
@@ -172,7 +189,8 @@ def run_attempt(recipe_path: Path, proposal_path: Path, run_id: str, *,
 
         # ---- route B: fresh Anvil replays ----------------------------------------
         for n in range(1, replays + 1):
-            runs.append(run_once(recipe, proposal, attempt_dir / "route_b" / f"run-{n}", n))
+            runs.append(run_once(recipe, proposal, attempt_dir / "route_b" / f"run-{n}", n,
+                                 window_timeout_s=window_timeout_s))
 
         environment = {
             "solc": tool_versions["solc"], "evm_version": EVM_VERSION,
@@ -192,7 +210,7 @@ def run_attempt(recipe_path: Path, proposal_path: Path, run_id: str, *,
             {"completed": route_a_summary.get("completed"), "violated": route_a_summary.get("violated")},
         }
         write_canonical(attempt_dir / "replay_comparison.json", comparison)
-        provisional = decide(runs, route_a_summary, [])
+        provisional = decide(runs, route_a_summary, [], recipe_pinned=recipe_pinned)
 
         # ---- manifest -------------------------------------------------------
         def files_under(d: Path) -> List[Dict[str, Any]]:
@@ -236,6 +254,7 @@ def run_attempt(recipe_path: Path, proposal_path: Path, run_id: str, *,
             "replay_comparison": ref(attempt_dir, attempt_dir / "replay_comparison.json"),
             "decision": {"verdict": provisional["verdict"], "reason_code": provisional["reason_code"],
                          "explanation": provisional["explanation"], "checks": provisional["checks"],
+                         "scope": _scope(meta, environment_id, model, recipe_pinned),
                          "stage": "pre_manifest_validation"},
             "replay_command": f"python -m verification.run --recipe {rel_recipe} --proposal {rel_prop} "
                               f"--run-id <new-run-id>",
@@ -243,7 +262,7 @@ def run_attempt(recipe_path: Path, proposal_path: Path, run_id: str, *,
         }
         write_manifest(attempt_dir, body)
         manifest_errors = validate(attempt_dir)
-        decision = decide(runs, route_a_summary, manifest_errors)
+        decision = decide(runs, route_a_summary, manifest_errors, recipe_pinned=recipe_pinned)
         manifest_ref = {"path": _display(attempt_dir / MANIFEST_NAME),
                         "sha256": sha256_file(attempt_dir / MANIFEST_NAME), "hash_algorithm": "sha256",
                         "valid": not manifest_errors, "errors": manifest_errors}
@@ -260,7 +279,7 @@ def run_attempt(recipe_path: Path, proposal_path: Path, run_id: str, *,
     except (abi.AbiError, RecipeError) as exc:
         decision = {"verdict": None, "reason_code": V.UNSUPPORTED_TARGET, "explanation": str(exc)[:2000], "checks": {}}
         status = V.EXECUTION_STATUS_FOR_NULL[V.UNSUPPORTED_TARGET]
-    except subprocess.TimeoutExpired as exc:
+    except (subprocess.TimeoutExpired, WindowTimeout) as exc:
         decision = {"verdict": None, "reason_code": V.TIME_BUDGET_EXCEEDED, "explanation": str(exc)[:2000], "checks": {}}
         status = V.EXECUTION_STATUS_FOR_NULL[V.TIME_BUDGET_EXCEEDED]
     except (ToolchainMissing, RpcError, OSError) as exc:
@@ -269,7 +288,8 @@ def run_attempt(recipe_path: Path, proposal_path: Path, run_id: str, *,
 
     V.check_pair(decision["verdict"], decision["reason_code"])
     if manifest_ref is None:
-        manifest_ref = _null_manifest(attempt_dir, meta, entries, route_a_summary, decision)
+        manifest_ref = _null_manifest(attempt_dir, meta, entries, route_a_summary, decision,
+                                      _scope(meta, environment_id, model, recipe_pinned))
     result: Dict[str, Any] = {
         "schema_version": SCHEMA_VERSION,
         "attempt_id": attempt_id,
@@ -287,8 +307,24 @@ def run_attempt(recipe_path: Path, proposal_path: Path, run_id: str, *,
     return result
 
 
+def _scope(meta: Dict[str, Any], environment_id: Optional[str], model: Dict[str, Any],
+           recipe_pinned: bool) -> Dict[str, Any]:
+    """What a verdict is about: one property, one environment, one case, one sequence, one actor model."""
+    return {"property_id": meta["property_id"], "environment_id": environment_id, "case_id": meta["case_id"],
+            "proposal_id": meta["proposal_id"], "actor_model_sha256": canonical_sha256(dict(model)),
+            "recipe_pinned": recipe_pinned}
+
+
+def not_scheduled(recipe_path: Path, run_id: str, reason: str, *,
+                  artifacts_root: Optional[Path] = None) -> Dict[str, Any]:
+    """Record a finding that was not scheduled: NOT_TESTED / NOT_SCHEDULED, verdict null."""
+    return run_attempt(recipe_path, None, run_id, artifacts_root=artifacts_root,
+                       scheduled=False, not_scheduled_reason=reason)
+
+
 def _null_manifest(attempt_dir: Path, meta: Dict[str, Any], entries: List[Dict[str, Any]],
-                   route_a_summary: Optional[Dict[str, Any]], decision: Dict[str, Any]) -> Optional[Dict[str, Any]]:
+                   route_a_summary: Optional[Dict[str, Any]], decision: Dict[str, Any],
+                   scope: Dict[str, Any]) -> Optional[Dict[str, Any]]:
     """Manifest for an attempt that stopped with a null verdict (no replays ran).
 
     It records the attempt metadata and the reason; the validator will list it
@@ -306,7 +342,7 @@ def _null_manifest(attempt_dir: Path, meta: Dict[str, Any], entries: List[Dict[s
             },
             "decision": {"verdict": decision["verdict"], "reason_code": decision["reason_code"],
                          "explanation": decision["explanation"], "checks": decision["checks"],
-                         "stage": "null_verdict"},
+                         "scope": scope, "stage": "null_verdict"},
         }
         write_manifest(attempt_dir, body)
         errors = validate(attempt_dir)
