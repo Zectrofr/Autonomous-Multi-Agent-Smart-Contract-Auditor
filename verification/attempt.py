@@ -80,13 +80,32 @@ def run_attempt(recipe_path: Path, proposal_path: Optional[Path], run_id: str, *
                 artifacts_root: Optional[Path] = None, route_a: bool = True,
                 replays: int = REQUIRED_REPLAYS, forge_timeout: float = FORGE_TIMEOUT_S,
                 window_timeout_s: float = WINDOW_TIMEOUT_S,
-                scheduled: bool = True, not_scheduled_reason: str = "") -> Dict[str, Any]:
+                scheduled: bool = True, not_scheduled_reason: str = "",
+                null_code: str = V.NOT_SCHEDULED,
+                finding_id: Optional[str] = None, attempt_id: Optional[str] = None,
+                generator: Optional[Dict[str, Any]] = None, tokens: int = 0) -> Dict[str, Any]:
+    """Run one attempt.
+
+    finding_id: the scanner finding this attempt tests (default: the recipe's).
+    attempt_id: caller-chosen id (jobs use a deterministic one so a resumed job
+        finds its own finished attempt instead of running it twice).
+    generator: who wrote the proposal (model id, prompt sha256, ...); recorded
+        in the manifest only. Default: hand-authored.
+    tokens: model tokens spent producing this proposal (AttemptResult.resources).
+    null_code: the null reason used when scheduled=False.
+    """
     t0 = time.perf_counter()
     if not _SAFE_ID.match(run_id or ""):
         raise ValueError("run_id must match [A-Za-z0-9][A-Za-z0-9._-]{0,99}")
+    if attempt_id is not None and not _SAFE_ID.match(attempt_id):
+        raise ValueError("attempt_id must match [A-Za-z0-9][A-Za-z0-9._-]{0,99}")
+    if null_code not in V.NULL_VERDICT_REASONS:
+        raise ValueError(f"null_code must be a null-verdict reason, got {null_code!r}")
     recipe = load_recipe(recipe_path)          # trusted input: a bad recipe is a programming error
     root = Path(artifacts_root) if artifacts_root else DEFAULT_ARTIFACTS
-    attempt_id = _new_attempt_id(recipe["case_id"], Path(proposal_path).stem if proposal_path else "not-scheduled")
+    if attempt_id is None:
+        attempt_id = _new_attempt_id(recipe["case_id"],
+                                     Path(proposal_path).stem if proposal_path else "not-scheduled")
     attempt_dir = root / run_id / "verification" / attempt_id
     attempt_dir.mkdir(parents=True, exist_ok=False)   # never overwrite another attempt
 
@@ -100,7 +119,7 @@ def run_attempt(recipe_path: Path, proposal_path: Optional[Path], run_id: str, *
     meta: Dict[str, Any] = {
         "run_id": run_id,
         "attempt_id": attempt_id,
-        "finding_id": recipe["finding_id"],
+        "finding_id": finding_id or recipe["finding_id"],
         "case_id": recipe["case_id"],
         "fixture": bool(recipe["fixture"]),
         "property_id": pid,
@@ -112,7 +131,7 @@ def run_attempt(recipe_path: Path, proposal_path: Optional[Path], run_id: str, *
                    "replays": replays},
         "seed": None,
         "proposal_id": None,
-        "generator": None,
+        "generator": dict(generator) if generator else None,   # kept even if the proposal is rejected
         "created_at": _dt.datetime.now(_dt.timezone.utc).isoformat(timespec="seconds"),
     }
     route_a_summary: Optional[Dict[str, Any]] = None
@@ -123,7 +142,7 @@ def run_attempt(recipe_path: Path, proposal_path: Optional[Path], run_id: str, *
     try:
         # ---- gates that stop the attempt before anything runs ----------------
         if not scheduled:
-            raise _Null(V.NOT_SCHEDULED, not_scheduled_reason or "not scheduled")
+            raise _Null(null_code, not_scheduled_reason or "not scheduled")
         if lock_problems:
             raise _Null(V.ENVIRONMENT_FAILURE, "trusted set does not match trusted_set.lock.json: "
                         + "; ".join(lock_problems))
@@ -136,8 +155,9 @@ def run_attempt(recipe_path: Path, proposal_path: Optional[Path], run_id: str, *
         except (ProposalError, ValueError) as exc:
             raise _Null(V.POLICY_REJECTED, f"proposal rejected: {exc}")
         meta.update(proposal_id=proposal.data["proposal_id"],
-                    generator={"kind": "hand-authored", "author": proposal.data.get("author"),
-                                 "model_id": None, "prompt_id": None})
+                    generator=dict(generator) if generator else
+                    {"kind": "hand-authored", "author": proposal.data.get("author"),
+                     "model_id": None, "prompt_id": None})
         if proposal.data.get("property_id") != pid:
             raise _Null(V.POLICY_REJECTED, "proposal targets a different property than the recipe")
         for e in entries:
@@ -300,7 +320,7 @@ def run_attempt(recipe_path: Path, proposal_path: Optional[Path], run_id: str, *
         "oracle_id": the_oracle_id,
         "environment_id": environment_id,
         "evidence_manifest_ref": manifest_ref,
-        "resources": {"wall_time_ms": int((time.perf_counter() - t0) * 1000), "tokens": 0, "attempts": 1},
+        "resources": {"wall_time_ms": int((time.perf_counter() - t0) * 1000), "tokens": int(tokens), "attempts": 1},
     }
     assert tuple(result) == ATTEMPT_RESULT_FIELDS
     write_canonical(attempt_dir / RESULT_NAME, result)
@@ -316,10 +336,10 @@ def _scope(meta: Dict[str, Any], environment_id: Optional[str], model: Dict[str,
 
 
 def not_scheduled(recipe_path: Path, run_id: str, reason: str, *,
-                  artifacts_root: Optional[Path] = None) -> Dict[str, Any]:
+                  artifacts_root: Optional[Path] = None, finding_id: Optional[str] = None) -> Dict[str, Any]:
     """Record a finding that was not scheduled: NOT_TESTED / NOT_SCHEDULED, verdict null."""
     return run_attempt(recipe_path, None, run_id, artifacts_root=artifacts_root,
-                       scheduled=False, not_scheduled_reason=reason)
+                       scheduled=False, not_scheduled_reason=reason, finding_id=finding_id)
 
 
 def _null_manifest(attempt_dir: Path, meta: Dict[str, Any], entries: List[Dict[str, Any]],
