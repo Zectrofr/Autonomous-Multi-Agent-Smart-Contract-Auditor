@@ -1,4 +1,7 @@
-"""Named heuristic ordering of findings (P3 cold start). NOT a trained model.
+"""TEMPORARY P3 STOPGAP ADAPTER: to be replaced by Member 2's scanner (auditor/)
+and ranker (triage/) through the shared Finding / RankedCandidate records.
+
+Named heuristic ordering of findings (P3 cold start). NOT a trained model.
 
 Until reviewed labels exist (spec p.8, "Cold start"), candidates are ordered
 by a fixed, documented rule over the scanner's own impact and confidence:

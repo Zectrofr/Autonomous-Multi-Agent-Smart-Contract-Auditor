@@ -100,6 +100,11 @@ What this does and does not show:
 - `artifacts/` is not in the root `.gitignore`, which is a shared file. Proposed to Member 2.
 - The `0.1.0-proposal` record schema still needs joint approval. `Finding` / `RankedCandidate` follow it exactly, and extra details sit inside nested values.
 
+## What Member 2 needs
+
+- `agent/scan.py` and `agent/heuristic.py` are temporary P3 stopgap adapters, to be replaced by Member 2's scanner (`auditor/`) and ranker (`triage/`) through the shared `Finding` / `RankedCandidate` records. The pipeline consumes only those records, so swapping them in touches no job, agent or verifier code.
+- Joint approval of the `0.1.0-proposal` records, and `artifacts/` in the root `.gitignore`.
+
 ## Next
 
 - Review and merge this branch, then run `agent.demo` from a clean clone.

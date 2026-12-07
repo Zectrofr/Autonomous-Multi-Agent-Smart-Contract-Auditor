@@ -1,4 +1,7 @@
-"""Scan stage: run Slither on targets and turn its detectors into Finding records.
+"""TEMPORARY P3 STOPGAP ADAPTER: to be replaced by Member 2's scanner (auditor/)
+and ranker (triage/) through the shared Finding / RankedCandidate records.
+
+Scan stage: run Slither on targets and turn its detectors into Finding records.
 
 Uses the pinned solc 0.8.28. A scan that fails is reported as a failed stage
 for that file (with the error); it never produces invented findings.
