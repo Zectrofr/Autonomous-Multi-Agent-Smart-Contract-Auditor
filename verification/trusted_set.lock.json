@@ -1,0 +1,126 @@
+{
+  "entries": [
+    {
+      "path": "evidence/canonical.py",
+      "sha256": "811649cbcc5776062b5bd59eb56d9cba930233c0fc83b8dc9738f5c97c5545ef"
+    },
+    {
+      "path": "evidence/manifest.py",
+      "sha256": "c723c2847ee6db7783686c3a57164bdcb1d7cd1a898422df44a49523eeb08303"
+    },
+    {
+      "path": "evidence/validate.py",
+      "sha256": "cae01aaa57a70676236b7680f1777cd093b45a4bd07c43dd7ba1a253f32f40f7"
+    },
+    {
+      "path": "verification/abi.py",
+      "sha256": "14bd479fd5ef2b3141d02abb306e3a70a88eef70cb684dc794be05a937c5a3b3"
+    },
+    {
+      "path": "verification/attempt.py",
+      "sha256": "3a412d8e286f8b6303f2867b2cd1c423b1e1b5c351ec526cb0343c1164c4a325"
+    },
+    {
+      "path": "verification/chain.py",
+      "sha256": "ad03be4ad77cb963bbd30d0a195377d9f4a426f02b99852b69a0214743319b54"
+    },
+    {
+      "path": "verification/compiler.py",
+      "sha256": "ddfdb379299531a38c45946fb28177dc1245f93ff08dd23162cc5f4a0adb3a46"
+    },
+    {
+      "path": "verification/decide.py",
+      "sha256": "671a04b0750b8df70afbbfce3c466b30bb7d06dbf7067e73ea55855af10fa990"
+    },
+    {
+      "path": "verification/fixtures/Vault.sol",
+      "sha256": "cc135b3bee70b13203acc2217b1226e8eeed5b9148cadb04e7414dd65003d577"
+    },
+    {
+      "path": "verification/fixtures/VaultPatched.sol",
+      "sha256": "4c51d7f057fb93f02d20ef4b86f2661f02d1f6513bd6cde3068f46e5c396e202"
+    },
+    {
+      "path": "verification/fixtures/Wallet.sol",
+      "sha256": "783b6b8579187d7196a877b345288b477ead0518ab64a60b80dfd8b25ae2b714"
+    },
+    {
+      "path": "verification/fixtures/WalletPatched.sol",
+      "sha256": "ba68908111d6af11e4c27e66aa4d3346783577199d2bb7f0e057632a9a0e84fd"
+    },
+    {
+      "path": "verification/forge/foundry.toml",
+      "sha256": "54d686c6a9b83c23a32e9272c8c5db6c869bf7c4c27d697b9ac2ac0d96320387"
+    },
+    {
+      "path": "verification/forge_route.py",
+      "sha256": "23c0f32cac534f744284c3858f01a65403b27ce461393fe499ca204a5d6685c0"
+    },
+    {
+      "path": "verification/harness.py",
+      "sha256": "5aea5dab492cf70e22be87ebbe42870ffec5c0064834e87239d23c7d303d315a"
+    },
+    {
+      "path": "verification/lock.py",
+      "sha256": "e40b5a444b542700cb53b5ffb8455aa873c8dce09dc06f897a54d2afed3e64ca"
+    },
+    {
+      "path": "verification/policy.py",
+      "sha256": "c34f0782f13cff11440835a0e59e92a40ada87c7c9c4af9cbb654e67ebea9592"
+    },
+    {
+      "path": "verification/properties/__init__.py",
+      "sha256": "4d3e47a901c10592eddba595b7b35dbda5b91f11858f7401e2848fff0af52bc1"
+    },
+    {
+      "path": "verification/properties/owner_integrity.py",
+      "sha256": "6c72d7a1b979432fcf697bb1900150470f55b57a865d7f1368d68fda2f3989f0"
+    },
+    {
+      "path": "verification/properties/vault_honest_solvency.py",
+      "sha256": "118a14a66cc3aa5be3f54d8b4e2526644122bdd64349af9e6b79c98803d69d7e"
+    },
+    {
+      "path": "verification/proposal.py",
+      "sha256": "2de0f3f247f37c5600c59ad39a9cf09497ac6021892c512f8b42ec00fee1c31e"
+    },
+    {
+      "path": "verification/recipe.py",
+      "sha256": "b5da5be17758d55269283405dd04fa0691abe31dea4820f7dadecb53af894c07"
+    },
+    {
+      "path": "verification/recipes/access-faulty.json",
+      "sha256": "35f32163862a62856dcb88fbb24691576654da1c31be36aee8db1958e7766671"
+    },
+    {
+      "path": "verification/recipes/access-patched.json",
+      "sha256": "945cc47239fa87f3a70dea3dce442011cfe30b8e7791469f8643e9ecee0e58ea"
+    },
+    {
+      "path": "verification/recipes/reentrancy-faulty.json",
+      "sha256": "cb110c5d307f2910e9cf717f1f6122c024848d0e0bc3142cfc6cbb44b753e164"
+    },
+    {
+      "path": "verification/recipes/reentrancy-patched.json",
+      "sha256": "5f330e0163a3914c5548df69a2cc54033a1c735121daff717054091e2b357e66"
+    },
+    {
+      "path": "verification/redecide.py",
+      "sha256": "351d43821becdc5ea24e5f1994a4be5b1f5a0ece76fb32e8f35f95223e7e8e26"
+    },
+    {
+      "path": "verification/replay.py",
+      "sha256": "42e7426d178b073c649843ce41b068fef2f12f12e72a127ac9fdfc498bde5588"
+    },
+    {
+      "path": "verification/trusted_set.py",
+      "sha256": "30a87d3f32e75007e6f15663940303ba4d272a0f68aee15d85be7e3884f2f32f"
+    },
+    {
+      "path": "verification/verdicts.py",
+      "sha256": "606b5a98f03a48a1ae31e163eed41b19d3142f7a0c238b4693afb5c706b662cf"
+    }
+  ],
+  "hash_algorithm": "sha256",
+  "schema": "amasca.trusted-set-lock/v1"
+}

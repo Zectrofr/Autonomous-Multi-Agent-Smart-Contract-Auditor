@@ -41,6 +41,9 @@ TRUSTED_CODE = (
     "evidence/canonical.py",
     "evidence/manifest.py",
     "evidence/validate.py",
+    "verification/trusted_set.py",
+    "verification/lock.py",
+    "verification/redecide.py",
 )
 
 
