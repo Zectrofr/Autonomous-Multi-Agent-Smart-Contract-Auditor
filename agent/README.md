@@ -1,189 +1,64 @@
-# Module D step two: the LLM exploit agent
+# agent/: the P3 small pipeline
 
-This is the self-improving core of the pipeline. Module A flags suspected
-vulnerabilities statically; Module D confirms them by execution. Step one proved
-the drain-and-assert mechanism with a hand-written proof of concept. Step two
-wraps an LLM around that mechanism so the exploit is generated automatically,
-retried on failure, and turned into an execution-grounded training label.
-
-## Why execution labels are the contribution
-
-The label a finding gets does not come from a dataset and does not come from the
-model's own claim that it found a bug. It comes from running an exploit:
-
-- The agent asks an LLM to write a proof of concept for the flagged contract.
-- It compiles and runs that exploit against a copy of the contract in a Foundry
-  sandbox.
-- The exploit must assert a real broken invariant: a drained balance, a changed
-  owner. Not that a call returned true.
-- If forge test genuinely passes, the finding is CONFIRMED by evidence. If it
-  fails, the revert or assertion diff is fed back to the LLM for another attempt.
-- The final pass/fail is written to `data/labels.csv`, the ground-truth signal
-  that will train the ranking model.
-
-A `confirmed=true` row is only ever written when a real forge test passed on an
-exploit that asserts a real invariant. There is no mock and no self-report.
-
-## The loop
-
-Per victim, in `agent/run_agent.py`:
-
-1. Build a prompt (`agent/prompts.py`) from the victim source, the suspected
-   vulnerability class, the required output shape, and the CEI/reentrancy
-   context.
-2. Ask the LLM for the exploit files and parse its response into named files.
-3. Write them into the `exploits/` Foundry project under isolated subfolders
-   (`exploits/src/generated/` and `exploits/test/generated/`), so nothing can
-   clobber the hand-written step-one files.
-4. Run `forge test` scoped to the generated test (`agent/sandbox.py`). Capture
-   pass/fail, and on failure capture the revert reason, compiler error, or
-   assertion diff.
-5. On failure, feed that captured error back into the next prompt. Attempt 2 is
-   informed by attempt 1's actual failure; it is a real retry loop, not a blind
-   re-ask.
-6. Stop on the first pass or when retries are exhausted (default 3).
-7. Append one row to `data/labels.csv` (`agent/labels.py`).
-
-Isolation and safety:
-
-- The sandbox refuses to write any path other than the two generated files, so
-  `exploits/src/VulnerableVault.sol`, `exploits/src/Attacker.sol`, and
-  `exploits/test/ReentrancyPoC.t.sol` are physically out of reach.
-- The generated folders are wiped before each attempt, so a broken file from one
-  attempt can never break the next compile, and a failed run leaves the project
-  buildable. On a confirmed run the passing generated files are kept on disk as
-  the artifact; they are gitignored (reproducible output).
-
-## How pass/fail is parsed
-
-`forge test -vvv --json` prints, on a successful compile, a JSON object shaped:
-
-```
-{ "<path>:<Suite>": { "test_results": {
-      "<testName()>": { "status": "Success" | "Failure",
-                        "reason": <revert / assertion diff or null>,
-                        "decoded_logs": [ "<console line>", ... ] } } } }
-```
-
-The sandbox reads `status` for pass/fail and `reason` for the failure text. A
-compile error is NOT JSON (forge exits non-zero and prints
-`Error: Compiler run failed:` with solc diagnostics), so a failed `json.loads`
-is treated as a compile failure and the diagnostics are the feedback. On a pass,
-the drained amounts are read back out of `decoded_logs` from three evidence log
-lines the test is required to print (`vault_before_wei`, `vault_after_wei`,
-`attacker_profit_wei`).
-
-## Anthropic SDK and model, verified at runtime
-
-The SDK interface and model string were checked against the installed package
-rather than assumed:
-
-- Package: `anthropic` (import the SDK; version is pinned via the venv).
-- Client: `anthropic.Anthropic()`, which reads `ANTHROPIC_API_KEY` from the
-  environment. The agent fails loudly with setup guidance if the key is missing.
-- Call: `client.messages.create(model=..., max_tokens=..., system=...,
-  thinking={"type": "adaptive"}, messages=[...])`; the response `content` is a
-  list of typed blocks, and the text blocks are concatenated.
-- Model: `claude-opus-5`, the current default Claude model (overridable with
-  `--model`).
-
-## Backends: local Ollama (default) and Anthropic
-
-The agent can generate exploits from a free local model or from the Anthropic
-API. The backend is selected with `--backend`, or the `AGENT_BACKEND` env var,
-and defaults to `ollama` so the loop runs with no paid API and no network.
-
-- `--backend ollama` (default): talks to a local Ollama server over HTTP. The
-  default endpoint is `http://localhost:11434`, overridable with `OLLAMA_HOST`.
-  The default model is `qwen2.5-coder:7b`, overridable with `--model` or the
-  `OLLAMA_MODEL` env var. No API key is required. Start Ollama (`ollama serve`,
-  or the desktop app) and pull the model (`ollama pull qwen2.5-coder:7b`) first.
-- `--backend anthropic`: the original path, unchanged. It requires
-  `ANTHROPIC_API_KEY` and defaults to `claude-opus-5`.
-
-The two backends return the same shape of string, so the retry loop, response
-parser, Foundry sandbox, and labeling are identical regardless of which model
-wrote the exploit. The API key is only required (and only checked) on the
-anthropic path; the local backend needs no key.
+scan → heuristic ranking → jobs → bounded test agent → independent verifier → report → local registry.
 
 ```bash
-# Local, free (default). Needs a running Ollama with the model pulled.
-python -m agent.run_agent --victim exploits/src/VulnerableVault.sol --vuln reentrancy
+# one command, end to end (local Ollama model, no API key)
+python -m agent.demo --run-id demo-1 --provider ollama --max-jobs 4 --max-tries 3
 
-# Pick a different local model
-python -m agent.run_agent --victim exploits/src/VulnerableVault.sol --vuln reentrancy \
-  --backend ollama --model qwen2.5-coder:7b
+# the pieces
+python -m agent.pipeline run    --run-id r1 --provider ollama
+python -m agent.pipeline status --run-id r1
+python -m agent.pipeline cancel --run-id r1 --job job-002-access-faulty
+python -m agent.report build|commit|verify --run-id r1
+python -m contracts.registry info
+python -m agent.app            # minimal results view on http://127.0.0.1:8765
 ```
 
-### Honest smoke-test result
+Foundry must be reachable (`~/.foundry/bin`), solc 0.8.28 installed by svm, and for
+`--provider ollama` a running Ollama with the model pulled (`qwen2.5-coder:7b` by default,
+`--model` or `OLLAMA_MODEL` to change). `--provider anthropic` needs `ANTHROPIC_API_KEY`.
 
-The local backend was run end to end against `VulnerableVault`: it generated
-exploit candidates, forge compiled and executed them, and real labels were
-written. On this reference victim `qwen2.5-coder:7b` did not drain the vault in
-6 attempts, so the run produced an honest `confirmed=false`. The end-to-end
-mechanism works; the 7B local model was not strong enough to write a passing
-reentrancy exploit within the retry budget. The committed `data/labels.csv`
-keeps only the confirmed `VulnerableVault` anchor (from the self-test reference
-exploit); the experimental local-model rows are not committed.
+## Modules
 
-### Corpus limitation (solc version mismatch)
+| file | role |
+|---|---|
+| `scan.py` | Slither (pinned solc) over the approved fixture sources → `Finding` records; fixture seeds as a second, named source (`fixture-seed`) |
+| `targets.py` | approved targets = committed recipes; findings join to a recipe by **source sha256 + category**, never by name |
+| `heuristic.py` | `heuristic:slither-impact-confidence-v1`, a fixed ordering rule. Not a trained model, not a probability |
+| `records.py` | `Finding`, `RankedCandidate`, untested `AttemptResult` with exactly the shared fields (schema `0.1.0-proposal`) |
+| `jobs.py` | durable job state machine: one JSON file per job, atomic writes, PENDING → RUNNING → DONE / FAILED / CANCELLED, retry back to PENDING, crash recovery, cancellation, per-job resource accounting |
+| `providers.py` | `MockProvider` (interface tests), `OllamaProvider`, `AnthropicProvider`; each reports model id, version / digest and token counts |
+| `bounded.py` | the bounded agent: prompt → proposal → `verification.attempt.run_attempt` → feedback; limits on tries, tokens and wall time |
+| `pipeline.py` | wires scan, ranking, jobs and the agent; every finding stays visible in `pipeline/summary.json` |
+| `report.py` | report (predictions kept apart from verdicts), registry commitment, verification |
+| `demo.py` | the single end-to-end command |
+| `app.py` | minimal upload / status / evidence page (standard library; a placeholder for the planned frontend) |
 
-Labeling the SolidiFI corpus is currently blocked by a compiler mismatch, not by
-the model. The corpus victims are written for solc 0.5.x, while the `exploits/`
-Foundry sandbox pins solc 0.8.28. Every corpus victim therefore fails to compile
-in the current sandbox regardless of which backend generates the exploit, so
-those victims label `confirmed=false` by construction. Confirming corpus
-findings needs the sandbox to support the 0.5.x victims (a matching solc
-version), which is future work and independent of the backend choice.
+## Rules the code enforces
 
-## Run it
+- Only the verifier decides. The model's text is never read as a result; CONFIRMED needs the trusted oracle and two fresh Anvil replays.
+- The prompt holds the target source, the property, the finding, the actor model and the proposal format. Reference proposals, reference check code and test data never enter it (`tests/agents/test_p31_jobs.py::PromptHygiene`).
+- The model can only submit data-only proposals (deploy / call from the actor account); senders, cheatcodes and node APIs are rejected by the P1 verifier.
+- Each try has a deterministic `attempt_id` (`<job_id>.t<n>`). On resume a finished attempt is adopted, a saved model answer is reused, and an interrupted attempt directory is moved aside, so nothing is verified twice and no outcome is duplicated.
+- Timeouts, rejections and infrastructure failures are null verdicts, never negatives. A verifier or provider infrastructure failure sends the job back for a bounded number of retries.
+- Untested findings keep a record: `NOT_SCHEDULED` (over budget, or covered by a higher-ranked finding on the same target and property) or `UNSUPPORTED_TARGET` (no approved recipe).
 
-From the repo root, with the venv active and Foundry on PATH:
+## Outputs (`artifacts/<run_id>/`)
+
+`scan/` findings and scan stages · `ranking/` candidates and plan · `jobs/` job files ·
+`agent/<job>/t<n>/` prompt, model answer, proposal · `verification/<attempt_id>/` P1 evidence bundles ·
+`pipeline/summary.json` · `report/` report.json, report.md, commitments.json (registry receipts, kept
+out of the report so its hash is not circular), verification.json.
+Registry state: `artifacts/registry/`.
+
+## Retired
+
+`run_agent.py` (with `prompts.py`, `sandbox.py`, `labels.py`) was the earlier prototype that treated a
+passing forge test as a confirmed label. Its entry point now exits with a pointer to `agent.demo`.
+
+## Tests
 
 ```bash
-# Live run against the Anthropic API (needs ANTHROPIC_API_KEY)
-python -m agent.run_agent --victim exploits/src/VulnerableVault.sol --vuln reentrancy --backend anthropic
+AMASCA_REQUIRE_TOOLCHAIN=1 python -m unittest discover -s tests/agents -v
 ```
-
-Set the key first if it is not already set (PowerShell):
-
-```powershell
-$env:ANTHROPIC_API_KEY = "sk-ant-..."
-```
-
-Offline self-test, which validates the whole sandbox and labeling path against
-real forge execution using a built-in reference exploit (no API key, no
-network):
-
-```bash
-python -m agent.run_agent --victim exploits/src/VulnerableVault.sol --vuln reentrancy --self-test
-```
-
-The self-test is not a mock: the label it writes still comes from a real
-`forge test` run. Only the source of the candidate exploit differs (a built-in
-reference instead of the LLM), and its label row is tagged
-`(self-test reference)` in the evidence column so it is distinguishable from a
-live LLM row.
-
-Useful flags: `--retries N` (default 3), `--model <id>`, `--labels <path>`.
-
-## Where labels land
-
-`data/labels.csv`, appended one row per victim. Module D only ever appends to
-`data/`; it never touches Module A's `data/findings.csv`. Schema:
-
-```
-contract, vuln_class, confirmed, attempts, invariant_asserted, evidence
-```
-
-## Adding another victim
-
-1. Put the victim contract in `exploits/src/` (or point `--victim` at any path;
-   the sandbox copies it into `src/generated/`).
-2. If it is a new vulnerability class, add an entry to `VULN_PROFILES` in
-   `agent/prompts.py` with a `summary`, a `description`, and the `invariant` the
-   exploit must assert (an `access-control` profile is already stubbed there).
-3. Run `python -m agent.run_agent --victim <path> --vuln <class>`.
-
-The prototype ships with reentrancy, the guaranteed-drainable case, because one
-end-to-end confirmed drain is enough to prove the loop.
