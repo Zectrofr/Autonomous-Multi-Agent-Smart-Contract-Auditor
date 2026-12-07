@@ -644,7 +644,24 @@ def build_parser() -> argparse.ArgumentParser:
     return parser
 
 
+RETIRED = """agent.run_agent is retired.
+
+This prototype treated a passing forge test as a confirmed label. That is not
+a verdict: CONFIRMED now requires the independent oracle and two fresh Anvil
+replays (verification/), and labels come from reviewed AttemptResults.
+Use the P3 pipeline instead:
+
+    python -m agent.demo --run-id <id> --provider ollama
+"""
+
+
 def main(argv=None) -> int:
+    print(RETIRED, file=sys.stderr)
+    return 2
+
+
+def _legacy_main(argv=None) -> int:
+    """The retired prototype loop, kept for reference only; nothing calls it."""
     args = build_parser().parse_args(argv)
 
     root = repo_root()
