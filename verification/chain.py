@@ -23,8 +23,9 @@ import socket
 import subprocess
 import time
 import urllib.request
-from typing import Any, Dict, List, Optional
+from typing import Sequence, Any, Dict, List, Optional
 
+from . import sandbox
 from .toolchain import EVM_VERSION, foundry_bin
 
 # Anvil's default test mnemonic accounts are used. Each check gets its own
@@ -33,15 +34,23 @@ DEFAULT_ACCOUNTS = 10
 DEFAULT_ACCOUNT_BALANCE_ETH = 10_000
 
 READ_METHODS = {
-    "eth_call", "eth_getBalance", "eth_getCode", "eth_blockNumber",
+    "eth_call", "eth_getBalance", "eth_getCode", "eth_getStorageAt", "eth_blockNumber",
     "eth_getTransactionReceipt", "eth_chainId", "eth_accounts",
 }
 WINDOW_METHODS = READ_METHODS | {"eth_sendTransaction"}
-SETUP_METHODS = WINDOW_METHODS | {"anvil_setBalance"}
+SETUP_METHODS = WINDOW_METHODS | {"anvil_setBalance", "anvil_setBlockTimestampInterval"}
 EVIDENCE_METHODS = READ_METHODS | {"debug_traceTransaction", "eth_getTransactionByHash",
                                    "eth_getBlockByNumber"}
 PHASE_METHODS = {"setup": SETUP_METHODS, "window": WINDOW_METHODS, "observe": READ_METHODS,
                  "evidence": EVIDENCE_METHODS}
+ALL_METHODS = sorted(set().union(*PHASE_METHODS.values()))
+# Deterministic chain time: a fixed genesis timestamp (the same instant route A warps to) and,
+# set by recipe.deploy() in the audited setup phase, a fixed 1 s step per block. Wall-clock
+# timestamps made gas (and so replay digests) depend on whether two blocks shared a second.
+GENESIS_TIMESTAMP = 1_700_000_000
+BLOCK_TIMESTAMP_INTERVAL_S = 1
+ANVIL_ARGS = ["--accounts", str(DEFAULT_ACCOUNTS), "--balance", str(DEFAULT_ACCOUNT_BALANCE_ETH),
+              "--hardfork", EVM_VERSION, "--chain-id", "31337", "--timestamp", str(GENESIS_TIMESTAMP), "--silent"]
 
 
 class PolicyViolation(RuntimeError):
@@ -59,20 +68,28 @@ def _free_port() -> int:
 
 
 class Anvil:
-    """A disposable local node. Use as a context manager."""
+    """A disposable local node. Use as a context manager.
 
-    def __init__(self, port: Optional[int] = None):
+    In container mode (verification.sandbox) this returns a sandbox.ContainerAnvil
+    instead: the same surface (url, argv), with the node isolated behind the
+    RPC allowlist proxy.
+    """
+
+    def __new__(cls, port: Optional[int] = None, extra_methods: Sequence[str] = ()):
+        # extra_methods: trusted callers only (the local registry needs anvil_dumpState /
+        # anvil_loadState to persist its chain). Attempts never pass any.
+        if sandbox.mode() == "container":
+            return sandbox.ContainerAnvil(ANVIL_ARGS, sorted(set(ALL_METHODS) | set(extra_methods)))
+        return super().__new__(cls)
+
+    def __init__(self, port: Optional[int] = None, extra_methods: Sequence[str] = ()):
         self.port = port or _free_port()
         self.url = f"http://127.0.0.1:{self.port}"
         self.proc: Optional[subprocess.Popen] = None
         self.argv: List[str] = []
 
     def __enter__(self) -> "Anvil":
-        self.argv = [
-            foundry_bin("anvil"), "--port", str(self.port), "--host", "127.0.0.1",
-            "--accounts", str(DEFAULT_ACCOUNTS), "--balance", str(DEFAULT_ACCOUNT_BALANCE_ETH),
-            "--hardfork", EVM_VERSION, "--chain-id", "31337", "--silent",
-        ]
+        self.argv = [foundry_bin("anvil"), "--port", str(self.port), "--host", "127.0.0.1", *ANVIL_ARGS]
         self.proc = subprocess.Popen(self.argv, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE)
         deadline = time.time() + 30
         while time.time() < deadline:
@@ -182,6 +199,10 @@ class Chain:
         tag = hex(block) if isinstance(block, int) else block
         return self.rpc("eth_call", [{"to": to, "data": data}, tag])
 
+    def storage(self, address: str, slot: int, block: Any = "latest") -> int:
+        tag = hex(block) if isinstance(block, int) else block
+        return int(self.rpc("eth_getStorageAt", [address, hex(slot), tag]), 16)
+
     def send(self, sender: str, to: Optional[str], data: str = "0x", value: int = 0,
              gas: int = 3_000_000) -> Dict[str, Any]:
         """Send a transaction from an unlocked dev account; return its receipt.
@@ -226,3 +247,6 @@ class ReadOnlyView:
 
     def call(self, to: str, data: str, block: int) -> str:
         return self._chain.call(to, data, block)
+
+    def storage(self, address: str, slot: int, block: int) -> int:
+        return self._chain.storage(address, slot, block)

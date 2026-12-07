@@ -153,7 +153,8 @@ class NoPrivilegedCallInWindow(unittest.TestCase):
             for run in (1, 2):
                 setup = load(attempt_dir(r) / f"route_b/run-{run}/setup.json")
                 audit = setup["setup_audit"]
-                self.assertEqual([a["method"] for a in audit], ["anvil_setBalance"], key)
+                self.assertEqual([a["method"] for a in audit],
+                                 ["anvil_setBlockTimestampInterval", "anvil_setBalance"], key)
                 self.assertTrue(all(a["phase"] == "setup" for a in audit), key)
                 self.assertTrue(all(a["seq"] <= setup["window_opened_at_rpc_seq"] for a in audit), key)
 
@@ -173,7 +174,7 @@ class NoPrivilegedCallInWindow(unittest.TestCase):
     def test_route_a_cheatcodes_only_in_setup(self):
         for key, r in RESULTS.items():
             res = load(attempt_dir(r) / "route_a/route_a_result.json")
-            self.assertEqual({a["cheatcode"] for a in res["setup_audit"]}, {"deal", "prank"}, key)
+            self.assertEqual({a["cheatcode"] for a in res["setup_audit"]}, {"warp", "deal", "prank"}, key)
             harness = (attempt_dir(r) / "route_a/project/test/AmascaHarness.t.sol").read_text(encoding="utf-8")
             window = harness.split("CHECK BOUNDARY", 1)[1].split("END OF CHECK WINDOW", 1)[0]
             self.assertNotIn("vm.deal", window)

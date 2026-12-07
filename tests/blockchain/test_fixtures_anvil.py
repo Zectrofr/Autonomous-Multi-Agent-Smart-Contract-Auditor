@@ -53,8 +53,10 @@ class ReferenceSequence(unittest.TestCase):
     def _run(self, cls, variant):
         r = run_check(recipe(cls, variant), CASES[cls])
         # Only the audited actor funding may use node management, and only in setup.
-        self.assertEqual([a["method"] for a in r["setup_audit"]], ["anvil_setBalance"])
-        self.assertEqual(r["setup_audit"][0]["params"][0], r["actor"])
+        self.assertEqual([a["method"] for a in r["setup_audit"]],
+                         ["anvil_setBlockTimestampInterval", "anvil_setBalance"])
+        self.assertEqual(r["setup_audit"][0]["params"], [1])
+        self.assertEqual(r["setup_audit"][1]["params"][0], r["actor"])
         self.assertNotEqual(r["verdict"], "CONFIRMED")              # P1.2 replay not done
         self.assertNotEqual(r["verdict"], "VERIFIED_NEGATIVE_SCOPE")
         self.assertTrue(r["oracle_id"].startswith(r["property_id"] + "@sha256:"))
