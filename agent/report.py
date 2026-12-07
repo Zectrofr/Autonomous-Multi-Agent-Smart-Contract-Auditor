@@ -124,7 +124,7 @@ def build_report(run_dir: Path) -> Dict[str, Any]:
         key = v["outcome"]
         counts[key] = counts.get(key, 0) + 1
     report = {"schema": REPORT_SCHEMA, "run_id": summary["run_id"], "pipeline": summary["pipeline"],
-              "generated_at": _dt.datetime.now(_dt.timezone.utc).isoformat(timespec="seconds"),
+              "written_at": _dt.datetime.now(_dt.timezone.utc).isoformat(timespec="seconds"),
               "disclaimer": DISCLAIMER,
               "ranking": {"model_id": summary["ranking_model"], "semantics": summary["ranking_note"]},
               "provider": summary.get("provider"), "counts": counts, "jobs": summary["jobs"],

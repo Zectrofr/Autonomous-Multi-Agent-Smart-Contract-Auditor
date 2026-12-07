@@ -1,6 +1,6 @@
 """Verifier-held local signing keys (backlog B1-2).
 
-Keys are generated once into a gitignored local keystore (.keystore/ by default) and reused.
+Keys are created once in a gitignored local keystore (.keystore/ by default) and reused.
 A private key is never returned by any public function, printed, or written to a log or an
 artifact: callers get an address and a sign(tx) callable. The keystore is for local Anvil and
 the planned Sepolia work (X2); it is not a secret-management system.
@@ -88,7 +88,7 @@ class Keystore:
 
 
 def actor_signer(name: str = "actor") -> Signer:
-    """The verifier's shared actor key (generated and persisted on first use)."""
+    """The verifier's shared actor key (created and persisted on first use)."""
     return Keystore().signer(name)
 
 

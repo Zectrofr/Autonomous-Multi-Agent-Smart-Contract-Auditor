@@ -62,7 +62,7 @@
     },
     {
       "path": "verification/keystore.py",
-      "sha256": "6640c84825b783d0f51c3b5fe72c888cd834f039901b5e6c7c793e4ed05f5097"
+      "sha256": "8b18d9f57fa52393076a3b4e346dab29ae40782751f6c37ca7b29f4cbd0a6e79"
     },
     {
       "path": "verification/lock.py",
