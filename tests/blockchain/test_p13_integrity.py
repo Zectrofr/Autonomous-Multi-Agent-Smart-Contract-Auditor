@@ -242,7 +242,12 @@ class RevertedAttempts(unittest.TestCase):
 @gate
 class Timeouts(unittest.TestCase):
     def test_forge_budget(self):
-        r = run("timeout:forge", RECIPES / "reentrancy-faulty.json", DRAIN, forge_timeout=1)
+        # The forge runner is replaced so the budget is hit regardless of machine speed.
+        def slow_forge(*args, timeout=None, **kw):
+            raise subprocess.TimeoutExpired(cmd=["forge", "test"], timeout=timeout)
+
+        with mock.patch("verification.attempt.run_route_a", side_effect=slow_forge):
+            r = run("timeout:forge", RECIPES / "reentrancy-faulty.json", DRAIN, forge_timeout=1)
         self.assertEqual(outcome(r), ("TIMEOUT", None, "TIME_BUDGET_EXCEEDED"))
         self.assertFalse((bundle(r) / "route_b").exists())
 
