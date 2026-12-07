@@ -46,7 +46,21 @@ The case's solc is in the recipe (`target.solc`), and the manifest records `tool
 (target, its EVM version, proposal and harness) in `environment_id`. EVM version: 0.8.28 → cancun; others use the compiler
 default unless the recipe sets one. Standard JSON needs solc ≥ 0.4.11, so two sources pinned to 0.4.2 and 0.4.10
 compile with 0.4.11; their provenance says so. Route A deploys the target from verifier-built creation bytecode, so
-0.4.x targets run under the 0.8.28 harness. Host and container builds give identical bytecode (tested).
+0.4.x targets run under the 0.8.28 harness.
+
+**Finding: same version number, different compiler.** The binary's own `--version` is what gets recorded, never the pin,
+because three official Windows builds differ from the Linux release they share a number with:
+
+| version | Linux release (container) | official Windows build (host) |
+|---|---|---|
+| 0.4.11 | `0.4.11+commit.68ef5810.Linux.g++` | `0.4.11+commit.68ef5810.mod.Windows.msvc` |
+| 0.4.15 | `0.4.15+commit.8b45bddb.Linux.g++` | `0.4.15-nightly.2017.8.10+commit.8b45bddb.Windows.msvc` (a prerelease: rejects `pragma ^0.4.15`) |
+| 0.4.24 | `0.4.24+commit.e67f0147.Linux.g++` | `0.4.24+commit.6ae8fb59.Windows.msvc` |
+
+Host mode refuses the 0.4.15 prerelease with a clear `ToolchainMissing` (use container mode). Executable code is identical
+in both modes for every case tested; only the metadata trailer differs, and only where the version strings differ.
+The first version of this branch recorded the pinned string instead of the measured one. Tests caught it before the PR,
+and the batch was re-run after the fix.
 
 ## Templates, review gate and lock
 
@@ -62,7 +76,7 @@ compile with 0.4.11; their provenance says so. Route A deploys the target from v
   `python -m verification.cases review <id> --reviewer NAME`, `python -m verification.lock --write`,
   `python -m verification.cases run --run-id <id>`.
 
-## Case batch funnel (run `p4-cases-20261208`, container mode)
+## Case batch funnel (run `p4-cases-20261208b`, container mode)
 
 Sources: SmartBugs Curated `230e649123477eff332742a59a1c7cc6dc286cab` (Apache-2.0), SolidiFI-benchmark
 `72ab2fc54b3f69f86692bbbd327b42659fb73612` (repo MIT; Etherscan host contracts keep their own, unstated licences,
@@ -130,6 +144,10 @@ No case that reached the verifier was excluded; none was forced.
   first unreviewed run. Anvil now starts at a fixed genesis timestamp (`1_700_000_000`, the instant route A warps to) and
   `recipe.deploy()` sets a 1 s block interval as an audited setup call. Both replays then gave identical digests.
 - **sb-unprotected0** legitimate check named the commented-out `changeOwner_fixed`; fixed to `changeOwner`.
+- **Measured compiler version** (above): builds recorded the pinned version string; now the binary's own report.
+- **Registry in container mode**: the local `AuditRegistry` node persists its chain with `anvil_dumpState` /
+  `anvil_loadState`, which the proxy blocked. Trusted callers can now add methods (`Anvil(extra_methods=...)`);
+  verification attempts never do.
 
 ## Reference triggers and leakage
 
@@ -149,6 +167,7 @@ verification/  sandbox.py rpc_proxy.py solc_fetch.py solc_pins.json cases.py    
                abi.py proposal.py legitimate.py lock.py trusted_set.py
                properties/__init__.py trusted_set.lock.json                            changed
 evidence/validate.py                                                                   unpinned case source allowed when scope says so
+contracts/registry.py                                                                  registry node may persist state in container mode
 agent/bounded.py                                                                       benchmark labels stripped from prompts
 tests/blockchain/test_p4_cases.py                                                      new
 tests/blockchain/test_p12_replay.py test_p13_integrity.py test_fixtures_anvil.py       audit/scope expectations
@@ -173,7 +192,32 @@ AMASCA_ISOLATION=host|container AMASCA_REQUIRE_TOOLCHAIN=1 python -m unittest di
 
 ## Tests
 
-TESTS_PLACEHOLDER
+Real output, 2026-12-08, Docker engine up, `AMASCA_REQUIRE_TOOLCHAIN=1 AMASCA_REQUIRE_CONTAINER=1`:
+
+| suite | host mode | container mode |
+|---|---|---|
+| `tests/blockchain` (incl. 16 new in `test_p4_cases.py`) | Ran 109 tests in 427.5s, OK | Ran 109 tests in 442.5s, OK |
+| `tests/agents` (incl. the extended leakage test) | Ran 35 tests in 200.6s, OK | Ran 35 tests in 221.8s, OK |
+| `python -m verification.lock --check` | LOCK OK (36 entries; no case files, none reviewed) | |
+
+The first full run of this branch failed: 2 failures + 3 errors (host) and 2 + 2 (container) in blockchain, 2 errors in
+agents (container). The causes were the recorded-vs-measured compiler version, review-gate test copies outside the repo,
+the registry's blocked state calls, and the lock test running before the new files were committed. All were fixed, then
+the suites were re-run in full.
+
+Batch evidence check: after run `p4-cases-20261208b`, `evidence.validate` re-run on all 32 attempt directories
+(16 cases × faulty / patched): 0 errors. Every built case: both legitimate checks passed, faulty UNCONFIRMED /
+EVIDENCE_INCOMPLETE with every route B replay and route A violated, patched UNCONFIRMED / NO_VIOLATION_ESTABLISHED.
+
+`test_p4_cases.py` covers:
+- the container gate (P1 fixture confirms in a container, pinned image recorded, host fallback labelled with its
+  own `environment_id`, proxy blocks management methods, Anvil has no egress, solc/forge have no network);
+- per-solc compiles for every case version plus 0.5.17 and 0.8.28 (measured version recorded, wrong and unpinned
+  versions refused, host prerelease refused, host and container executable code identical);
+- the review gate (an unreviewed copy and a reviewed-but-unlocked copy both stay UNCONFIRMED; only reviewed case files
+  are locked; rendered recipes match `case.json`);
+- one case per class end to end (pending review);
+- manifest and funnel reconciliation.
 
 ## Limitations
 

@@ -34,10 +34,10 @@
       "reference": "verification/reference/cases/sb-reentrance.json",
       "reference_outcome": {
         "faulty": {
-          "attempt_id": "sb-reentrance.faulty.sb-reentrance.20261207T204246Z.a40e1d",
-          "environment_id": "env:sha256:b62f1e9109bdb6681dfa0bd42c70ad3a762370919567530ac587f061650a8129",
+          "attempt_id": "sb-reentrance.faulty.sb-reentrance.20261207T213741Z.2e941d",
+          "environment_id": "env:sha256:7a0084a15164156b32c6c3e7d08c5d9ab7c4ce68309eb60373dc399cfdb87b69",
           "execution_status": "COMPLETED",
-          "manifest": "artifacts/p4-cases-20261208/verification/sb-reentrance.faulty.sb-reentrance.20261207T204246Z.a40e1d/manifest.json",
+          "manifest": "artifacts/p4-cases-20261208b/verification/sb-reentrance.faulty.sb-reentrance.20261207T213741Z.2e941d/manifest.json",
           "manifest_valid": true,
           "reason_code": "EVIDENCE_INCOMPLETE",
           "replays_violated": [
@@ -47,10 +47,10 @@
           "verdict": "UNCONFIRMED"
         },
         "patched": {
-          "attempt_id": "sb-reentrance.patched.sb-reentrance.20261207T204259Z.4c0200",
-          "environment_id": "env:sha256:b62f1e9109bdb6681dfa0bd42c70ad3a762370919567530ac587f061650a8129",
+          "attempt_id": "sb-reentrance.patched.sb-reentrance.20261207T213754Z.a2950d",
+          "environment_id": "env:sha256:7a0084a15164156b32c6c3e7d08c5d9ab7c4ce68309eb60373dc399cfdb87b69",
           "execution_status": "COMPLETED",
-          "manifest": "artifacts/p4-cases-20261208/verification/sb-reentrance.patched.sb-reentrance.20261207T204259Z.4c0200/manifest.json",
+          "manifest": "artifacts/p4-cases-20261208b/verification/sb-reentrance.patched.sb-reentrance.20261207T213754Z.a2950d/manifest.json",
           "manifest_valid": true,
           "reason_code": "NO_VIOLATION_ESTABLISHED",
           "replays_violated": [
@@ -106,10 +106,10 @@
       "reference": "verification/reference/cases/sb-simple-dao.json",
       "reference_outcome": {
         "faulty": {
-          "attempt_id": "sb-simple-dao.faulty.sb-simple-dao.20261207T204320Z.ef02c1",
-          "environment_id": "env:sha256:1d4924cfcf660dae7eb627809b6bd58428ad1c480d6286a563fbb521575e4c67",
+          "attempt_id": "sb-simple-dao.faulty.sb-simple-dao.20261207T213815Z.c56838",
+          "environment_id": "env:sha256:a56e0cbd74c329c359a8e1b9bfcfd50c5ca953a272275f8ec441d84cc65429b9",
           "execution_status": "COMPLETED",
-          "manifest": "artifacts/p4-cases-20261208/verification/sb-simple-dao.faulty.sb-simple-dao.20261207T204320Z.ef02c1/manifest.json",
+          "manifest": "artifacts/p4-cases-20261208b/verification/sb-simple-dao.faulty.sb-simple-dao.20261207T213815Z.c56838/manifest.json",
           "manifest_valid": true,
           "reason_code": "EVIDENCE_INCOMPLETE",
           "replays_violated": [
@@ -119,10 +119,10 @@
           "verdict": "UNCONFIRMED"
         },
         "patched": {
-          "attempt_id": "sb-simple-dao.patched.sb-simple-dao.20261207T204332Z.7c552a",
-          "environment_id": "env:sha256:1d4924cfcf660dae7eb627809b6bd58428ad1c480d6286a563fbb521575e4c67",
+          "attempt_id": "sb-simple-dao.patched.sb-simple-dao.20261207T213828Z.296c8d",
+          "environment_id": "env:sha256:a56e0cbd74c329c359a8e1b9bfcfd50c5ca953a272275f8ec441d84cc65429b9",
           "execution_status": "COMPLETED",
-          "manifest": "artifacts/p4-cases-20261208/verification/sb-simple-dao.patched.sb-simple-dao.20261207T204332Z.7c552a/manifest.json",
+          "manifest": "artifacts/p4-cases-20261208b/verification/sb-simple-dao.patched.sb-simple-dao.20261207T213828Z.296c8d/manifest.json",
           "manifest_valid": true,
           "reason_code": "NO_VIOLATION_ESTABLISHED",
           "replays_violated": [
@@ -177,10 +177,10 @@
       "reference": "verification/reference/cases/sb-reentrancy-dao.json",
       "reference_outcome": {
         "faulty": {
-          "attempt_id": "sb-reentrancy-dao.faulty.sb-reentrancy-dao.20261207T204353Z.f8a898",
-          "environment_id": "env:sha256:11f299d46e745fdfa250bc68d42cac2c8f319d74f63d0816695b1a547caf8fa1",
+          "attempt_id": "sb-reentrancy-dao.faulty.sb-reentrancy-dao.20261207T213849Z.6b0558",
+          "environment_id": "env:sha256:5ea54b56f302e7e1e3f6746d04e2775e86baa9035b8851dddb64ac5fb18a16f0",
           "execution_status": "COMPLETED",
-          "manifest": "artifacts/p4-cases-20261208/verification/sb-reentrancy-dao.faulty.sb-reentrancy-dao.20261207T204353Z.f8a898/manifest.json",
+          "manifest": "artifacts/p4-cases-20261208b/verification/sb-reentrancy-dao.faulty.sb-reentrancy-dao.20261207T213849Z.6b0558/manifest.json",
           "manifest_valid": true,
           "reason_code": "EVIDENCE_INCOMPLETE",
           "replays_violated": [
@@ -190,10 +190,10 @@
           "verdict": "UNCONFIRMED"
         },
         "patched": {
-          "attempt_id": "sb-reentrancy-dao.patched.sb-reentrancy-dao.20261207T204405Z.a1491c",
-          "environment_id": "env:sha256:11f299d46e745fdfa250bc68d42cac2c8f319d74f63d0816695b1a547caf8fa1",
+          "attempt_id": "sb-reentrancy-dao.patched.sb-reentrancy-dao.20261207T213902Z.f55b96",
+          "environment_id": "env:sha256:5ea54b56f302e7e1e3f6746d04e2775e86baa9035b8851dddb64ac5fb18a16f0",
           "execution_status": "COMPLETED",
-          "manifest": "artifacts/p4-cases-20261208/verification/sb-reentrancy-dao.patched.sb-reentrancy-dao.20261207T204405Z.a1491c/manifest.json",
+          "manifest": "artifacts/p4-cases-20261208b/verification/sb-reentrancy-dao.patched.sb-reentrancy-dao.20261207T213902Z.f55b96/manifest.json",
           "manifest_valid": true,
           "reason_code": "NO_VIOLATION_ESTABLISHED",
           "replays_violated": [
@@ -248,10 +248,10 @@
       "reference": "verification/reference/cases/sb-reentrancy-simple.json",
       "reference_outcome": {
         "faulty": {
-          "attempt_id": "sb-reentrancy-simple.faulty.sb-reentrancy-simple.20261207T204426Z.16a977",
-          "environment_id": "env:sha256:47c49f44c9fc1c0c30152e971ef0af6dd4dea1ad859e7a3d6934a6a040a5b951",
+          "attempt_id": "sb-reentrancy-simple.faulty.sb-reentrancy-simple.20261207T213923Z.854f97",
+          "environment_id": "env:sha256:106cb5a8f0726634b71e555992fd7885148267ff3881695e6ce34cae1cec3853",
           "execution_status": "COMPLETED",
-          "manifest": "artifacts/p4-cases-20261208/verification/sb-reentrancy-simple.faulty.sb-reentrancy-simple.20261207T204426Z.16a977/manifest.json",
+          "manifest": "artifacts/p4-cases-20261208b/verification/sb-reentrancy-simple.faulty.sb-reentrancy-simple.20261207T213923Z.854f97/manifest.json",
           "manifest_valid": true,
           "reason_code": "EVIDENCE_INCOMPLETE",
           "replays_violated": [
@@ -261,10 +261,10 @@
           "verdict": "UNCONFIRMED"
         },
         "patched": {
-          "attempt_id": "sb-reentrancy-simple.patched.sb-reentrancy-simple.20261207T204439Z.c907fb",
-          "environment_id": "env:sha256:47c49f44c9fc1c0c30152e971ef0af6dd4dea1ad859e7a3d6934a6a040a5b951",
+          "attempt_id": "sb-reentrancy-simple.patched.sb-reentrancy-simple.20261207T213937Z.26733a",
+          "environment_id": "env:sha256:106cb5a8f0726634b71e555992fd7885148267ff3881695e6ce34cae1cec3853",
           "execution_status": "COMPLETED",
-          "manifest": "artifacts/p4-cases-20261208/verification/sb-reentrancy-simple.patched.sb-reentrancy-simple.20261207T204439Z.c907fb/manifest.json",
+          "manifest": "artifacts/p4-cases-20261208b/verification/sb-reentrancy-simple.patched.sb-reentrancy-simple.20261207T213937Z.26733a/manifest.json",
           "manifest_valid": true,
           "reason_code": "NO_VIOLATION_ESTABLISHED",
           "replays_violated": [
@@ -320,10 +320,10 @@
       "reference": "verification/reference/cases/sb-etherstore.json",
       "reference_outcome": {
         "faulty": {
-          "attempt_id": "sb-etherstore.faulty.sb-etherstore.20261207T204500Z.a13184",
-          "environment_id": "env:sha256:1d4924cfcf660dae7eb627809b6bd58428ad1c480d6286a563fbb521575e4c67",
+          "attempt_id": "sb-etherstore.faulty.sb-etherstore.20261207T213958Z.d40582",
+          "environment_id": "env:sha256:a56e0cbd74c329c359a8e1b9bfcfd50c5ca953a272275f8ec441d84cc65429b9",
           "execution_status": "COMPLETED",
-          "manifest": "artifacts/p4-cases-20261208/verification/sb-etherstore.faulty.sb-etherstore.20261207T204500Z.a13184/manifest.json",
+          "manifest": "artifacts/p4-cases-20261208b/verification/sb-etherstore.faulty.sb-etherstore.20261207T213958Z.d40582/manifest.json",
           "manifest_valid": true,
           "reason_code": "EVIDENCE_INCOMPLETE",
           "replays_violated": [
@@ -333,10 +333,10 @@
           "verdict": "UNCONFIRMED"
         },
         "patched": {
-          "attempt_id": "sb-etherstore.patched.sb-etherstore.20261207T204512Z.542eea",
-          "environment_id": "env:sha256:1d4924cfcf660dae7eb627809b6bd58428ad1c480d6286a563fbb521575e4c67",
+          "attempt_id": "sb-etherstore.patched.sb-etherstore.20261207T214011Z.8cc574",
+          "environment_id": "env:sha256:a56e0cbd74c329c359a8e1b9bfcfd50c5ca953a272275f8ec441d84cc65429b9",
           "execution_status": "COMPLETED",
-          "manifest": "artifacts/p4-cases-20261208/verification/sb-etherstore.patched.sb-etherstore.20261207T204512Z.542eea/manifest.json",
+          "manifest": "artifacts/p4-cases-20261208b/verification/sb-etherstore.patched.sb-etherstore.20261207T214011Z.8cc574/manifest.json",
           "manifest_valid": true,
           "reason_code": "NO_VIOLATION_ESTABLISHED",
           "replays_violated": [
@@ -391,10 +391,10 @@
       "reference": "verification/reference/cases/sb-privatebank.json",
       "reference_outcome": {
         "faulty": {
-          "attempt_id": "sb-privatebank.faulty.sb-privatebank.20261207T204534Z.650d54",
-          "environment_id": "env:sha256:11f299d46e745fdfa250bc68d42cac2c8f319d74f63d0816695b1a547caf8fa1",
+          "attempt_id": "sb-privatebank.faulty.sb-privatebank.20261207T214034Z.9a7ff1",
+          "environment_id": "env:sha256:5ea54b56f302e7e1e3f6746d04e2775e86baa9035b8851dddb64ac5fb18a16f0",
           "execution_status": "COMPLETED",
-          "manifest": "artifacts/p4-cases-20261208/verification/sb-privatebank.faulty.sb-privatebank.20261207T204534Z.650d54/manifest.json",
+          "manifest": "artifacts/p4-cases-20261208b/verification/sb-privatebank.faulty.sb-privatebank.20261207T214034Z.9a7ff1/manifest.json",
           "manifest_valid": true,
           "reason_code": "EVIDENCE_INCOMPLETE",
           "replays_violated": [
@@ -404,10 +404,10 @@
           "verdict": "UNCONFIRMED"
         },
         "patched": {
-          "attempt_id": "sb-privatebank.patched.sb-privatebank.20261207T204547Z.fe5855",
-          "environment_id": "env:sha256:11f299d46e745fdfa250bc68d42cac2c8f319d74f63d0816695b1a547caf8fa1",
+          "attempt_id": "sb-privatebank.patched.sb-privatebank.20261207T214047Z.6edf17",
+          "environment_id": "env:sha256:5ea54b56f302e7e1e3f6746d04e2775e86baa9035b8851dddb64ac5fb18a16f0",
           "execution_status": "COMPLETED",
-          "manifest": "artifacts/p4-cases-20261208/verification/sb-privatebank.patched.sb-privatebank.20261207T204547Z.fe5855/manifest.json",
+          "manifest": "artifacts/p4-cases-20261208b/verification/sb-privatebank.patched.sb-privatebank.20261207T214047Z.6edf17/manifest.json",
           "manifest_valid": true,
           "reason_code": "NO_VIOLATION_ESTABLISHED",
           "replays_violated": [
@@ -462,10 +462,10 @@
       "reference": "verification/reference/cases/sb-personal-bank.json",
       "reference_outcome": {
         "faulty": {
-          "attempt_id": "sb-personal-bank.faulty.sb-personal-bank.20261207T204610Z.af9fd4",
-          "environment_id": "env:sha256:11f299d46e745fdfa250bc68d42cac2c8f319d74f63d0816695b1a547caf8fa1",
+          "attempt_id": "sb-personal-bank.faulty.sb-personal-bank.20261207T214110Z.1ddd88",
+          "environment_id": "env:sha256:5ea54b56f302e7e1e3f6746d04e2775e86baa9035b8851dddb64ac5fb18a16f0",
           "execution_status": "COMPLETED",
-          "manifest": "artifacts/p4-cases-20261208/verification/sb-personal-bank.faulty.sb-personal-bank.20261207T204610Z.af9fd4/manifest.json",
+          "manifest": "artifacts/p4-cases-20261208b/verification/sb-personal-bank.faulty.sb-personal-bank.20261207T214110Z.1ddd88/manifest.json",
           "manifest_valid": true,
           "reason_code": "EVIDENCE_INCOMPLETE",
           "replays_violated": [
@@ -475,10 +475,10 @@
           "verdict": "UNCONFIRMED"
         },
         "patched": {
-          "attempt_id": "sb-personal-bank.patched.sb-personal-bank.20261207T204622Z.4dfc59",
-          "environment_id": "env:sha256:11f299d46e745fdfa250bc68d42cac2c8f319d74f63d0816695b1a547caf8fa1",
+          "attempt_id": "sb-personal-bank.patched.sb-personal-bank.20261207T214123Z.f1736e",
+          "environment_id": "env:sha256:5ea54b56f302e7e1e3f6746d04e2775e86baa9035b8851dddb64ac5fb18a16f0",
           "execution_status": "COMPLETED",
-          "manifest": "artifacts/p4-cases-20261208/verification/sb-personal-bank.patched.sb-personal-bank.20261207T204622Z.4dfc59/manifest.json",
+          "manifest": "artifacts/p4-cases-20261208b/verification/sb-personal-bank.patched.sb-personal-bank.20261207T214123Z.f1736e/manifest.json",
           "manifest_valid": true,
           "reason_code": "NO_VIOLATION_ESTABLISHED",
           "replays_violated": [
@@ -533,10 +533,10 @@
       "reference": "verification/reference/cases/sb-incorrect-constructor-name1.json",
       "reference_outcome": {
         "faulty": {
-          "attempt_id": "sb-incorrect-constructor-name1.faulty.sb-incorrect-constructor-name1.20261207T204643Z.d96148",
-          "environment_id": "env:sha256:8787ea4b74221d3bf32f7cb716faef07d0a4002e1160b16fbc657cc4c06a8313",
+          "attempt_id": "sb-incorrect-constructor-name1.faulty.sb-incorrect-constructor-name1.20261207T214146Z.9b5b0c",
+          "environment_id": "env:sha256:a6ca3a28b140094b1fbe0558f82f8167bf6dbf1fd93bedcddd6516d847cfc6b5",
           "execution_status": "COMPLETED",
-          "manifest": "artifacts/p4-cases-20261208/verification/sb-incorrect-constructor-name1.faulty.sb-incorrect-constructor-name1.20261207T204643Z.d96148/manifest.json",
+          "manifest": "artifacts/p4-cases-20261208b/verification/sb-incorrect-constructor-name1.faulty.sb-incorrect-constructor-name1.20261207T214146Z.9b5b0c/manifest.json",
           "manifest_valid": true,
           "reason_code": "EVIDENCE_INCOMPLETE",
           "replays_violated": [
@@ -546,10 +546,10 @@
           "verdict": "UNCONFIRMED"
         },
         "patched": {
-          "attempt_id": "sb-incorrect-constructor-name1.patched.sb-incorrect-constructor-name1.20261207T204655Z.96b881",
-          "environment_id": "env:sha256:8787ea4b74221d3bf32f7cb716faef07d0a4002e1160b16fbc657cc4c06a8313",
+          "attempt_id": "sb-incorrect-constructor-name1.patched.sb-incorrect-constructor-name1.20261207T214158Z.a2698a",
+          "environment_id": "env:sha256:a6ca3a28b140094b1fbe0558f82f8167bf6dbf1fd93bedcddd6516d847cfc6b5",
           "execution_status": "COMPLETED",
-          "manifest": "artifacts/p4-cases-20261208/verification/sb-incorrect-constructor-name1.patched.sb-incorrect-constructor-name1.20261207T204655Z.96b881/manifest.json",
+          "manifest": "artifacts/p4-cases-20261208b/verification/sb-incorrect-constructor-name1.patched.sb-incorrect-constructor-name1.20261207T214158Z.a2698a/manifest.json",
           "manifest_valid": true,
           "reason_code": "NO_VIOLATION_ESTABLISHED",
           "replays_violated": [
@@ -604,10 +604,10 @@
       "reference": "verification/reference/cases/sb-unprotected0.json",
       "reference_outcome": {
         "faulty": {
-          "attempt_id": "sb-unprotected0.faulty.sb-unprotected0.20261207T204715Z.0b4599",
-          "environment_id": "env:sha256:47c49f44c9fc1c0c30152e971ef0af6dd4dea1ad859e7a3d6934a6a040a5b951",
+          "attempt_id": "sb-unprotected0.faulty.sb-unprotected0.20261207T214219Z.e259ff",
+          "environment_id": "env:sha256:106cb5a8f0726634b71e555992fd7885148267ff3881695e6ce34cae1cec3853",
           "execution_status": "COMPLETED",
-          "manifest": "artifacts/p4-cases-20261208/verification/sb-unprotected0.faulty.sb-unprotected0.20261207T204715Z.0b4599/manifest.json",
+          "manifest": "artifacts/p4-cases-20261208b/verification/sb-unprotected0.faulty.sb-unprotected0.20261207T214219Z.e259ff/manifest.json",
           "manifest_valid": true,
           "reason_code": "EVIDENCE_INCOMPLETE",
           "replays_violated": [
@@ -617,10 +617,10 @@
           "verdict": "UNCONFIRMED"
         },
         "patched": {
-          "attempt_id": "sb-unprotected0.patched.sb-unprotected0.20261207T204726Z.2d5f30",
-          "environment_id": "env:sha256:47c49f44c9fc1c0c30152e971ef0af6dd4dea1ad859e7a3d6934a6a040a5b951",
+          "attempt_id": "sb-unprotected0.patched.sb-unprotected0.20261207T214231Z.40f927",
+          "environment_id": "env:sha256:106cb5a8f0726634b71e555992fd7885148267ff3881695e6ce34cae1cec3853",
           "execution_status": "COMPLETED",
-          "manifest": "artifacts/p4-cases-20261208/verification/sb-unprotected0.patched.sb-unprotected0.20261207T204726Z.2d5f30/manifest.json",
+          "manifest": "artifacts/p4-cases-20261208b/verification/sb-unprotected0.patched.sb-unprotected0.20261207T214231Z.40f927/manifest.json",
           "manifest_valid": true,
           "reason_code": "NO_VIOLATION_ESTABLISHED",
           "replays_violated": [
@@ -675,10 +675,10 @@
       "reference": "verification/reference/cases/sb-multiowned.json",
       "reference_outcome": {
         "faulty": {
-          "attempt_id": "sb-multiowned.faulty.sb-multiowned.20261207T204746Z.f1fdee",
-          "environment_id": "env:sha256:4e558ffd47ad3aa4e9f249617f81454b90eccf68d8e2fb3c51590203c5f74806",
+          "attempt_id": "sb-multiowned.faulty.sb-multiowned.20261207T214252Z.480cdc",
+          "environment_id": "env:sha256:3e57a752b60ddb465eb0bd9618a58d53db1b55da46832468c3ad917895ad9439",
           "execution_status": "COMPLETED",
-          "manifest": "artifacts/p4-cases-20261208/verification/sb-multiowned.faulty.sb-multiowned.20261207T204746Z.f1fdee/manifest.json",
+          "manifest": "artifacts/p4-cases-20261208b/verification/sb-multiowned.faulty.sb-multiowned.20261207T214252Z.480cdc/manifest.json",
           "manifest_valid": true,
           "reason_code": "EVIDENCE_INCOMPLETE",
           "replays_violated": [
@@ -688,10 +688,10 @@
           "verdict": "UNCONFIRMED"
         },
         "patched": {
-          "attempt_id": "sb-multiowned.patched.sb-multiowned.20261207T204758Z.2dd62d",
-          "environment_id": "env:sha256:4e558ffd47ad3aa4e9f249617f81454b90eccf68d8e2fb3c51590203c5f74806",
+          "attempt_id": "sb-multiowned.patched.sb-multiowned.20261207T214304Z.b86523",
+          "environment_id": "env:sha256:3e57a752b60ddb465eb0bd9618a58d53db1b55da46832468c3ad917895ad9439",
           "execution_status": "COMPLETED",
-          "manifest": "artifacts/p4-cases-20261208/verification/sb-multiowned.patched.sb-multiowned.20261207T204758Z.2dd62d/manifest.json",
+          "manifest": "artifacts/p4-cases-20261208b/verification/sb-multiowned.patched.sb-multiowned.20261207T214304Z.b86523/manifest.json",
           "manifest_valid": true,
           "reason_code": "NO_VIOLATION_ESTABLISHED",
           "replays_violated": [
@@ -746,10 +746,10 @@
       "reference": "verification/reference/cases/sb-wallet-03-wrong-constructor.json",
       "reference_outcome": {
         "faulty": {
-          "attempt_id": "sb-wallet-03-wrong-constructor.faulty.sb-wallet-03-wrong-constructor.20261207T204818Z.5b6d0d",
-          "environment_id": "env:sha256:8787ea4b74221d3bf32f7cb716faef07d0a4002e1160b16fbc657cc4c06a8313",
+          "attempt_id": "sb-wallet-03-wrong-constructor.faulty.sb-wallet-03-wrong-constructor.20261207T214325Z.c23cf9",
+          "environment_id": "env:sha256:a6ca3a28b140094b1fbe0558f82f8167bf6dbf1fd93bedcddd6516d847cfc6b5",
           "execution_status": "COMPLETED",
-          "manifest": "artifacts/p4-cases-20261208/verification/sb-wallet-03-wrong-constructor.faulty.sb-wallet-03-wrong-constructor.20261207T204818Z.5b6d0d/manifest.json",
+          "manifest": "artifacts/p4-cases-20261208b/verification/sb-wallet-03-wrong-constructor.faulty.sb-wallet-03-wrong-constructor.20261207T214325Z.c23cf9/manifest.json",
           "manifest_valid": true,
           "reason_code": "EVIDENCE_INCOMPLETE",
           "replays_violated": [
@@ -759,10 +759,10 @@
           "verdict": "UNCONFIRMED"
         },
         "patched": {
-          "attempt_id": "sb-wallet-03-wrong-constructor.patched.sb-wallet-03-wrong-constructor.20261207T204830Z.006f25",
-          "environment_id": "env:sha256:8787ea4b74221d3bf32f7cb716faef07d0a4002e1160b16fbc657cc4c06a8313",
+          "attempt_id": "sb-wallet-03-wrong-constructor.patched.sb-wallet-03-wrong-constructor.20261207T214338Z.838f7b",
+          "environment_id": "env:sha256:a6ca3a28b140094b1fbe0558f82f8167bf6dbf1fd93bedcddd6516d847cfc6b5",
           "execution_status": "COMPLETED",
-          "manifest": "artifacts/p4-cases-20261208/verification/sb-wallet-03-wrong-constructor.patched.sb-wallet-03-wrong-constructor.20261207T204830Z.006f25/manifest.json",
+          "manifest": "artifacts/p4-cases-20261208b/verification/sb-wallet-03-wrong-constructor.patched.sb-wallet-03-wrong-constructor.20261207T214338Z.838f7b/manifest.json",
           "manifest_valid": true,
           "reason_code": "NO_VIOLATION_ESTABLISHED",
           "replays_violated": [
@@ -817,10 +817,10 @@
       "reference": "verification/reference/cases/sb-wallet-04-confused-sign.json",
       "reference_outcome": {
         "faulty": {
-          "attempt_id": "sb-wallet-04-confused-sign.faulty.sb-wallet-04-confused-sign.20261207T204848Z.9aef7e",
-          "environment_id": "env:sha256:8787ea4b74221d3bf32f7cb716faef07d0a4002e1160b16fbc657cc4c06a8313",
+          "attempt_id": "sb-wallet-04-confused-sign.faulty.sb-wallet-04-confused-sign.20261207T214359Z.c3bb62",
+          "environment_id": "env:sha256:a6ca3a28b140094b1fbe0558f82f8167bf6dbf1fd93bedcddd6516d847cfc6b5",
           "execution_status": "COMPLETED",
-          "manifest": "artifacts/p4-cases-20261208/verification/sb-wallet-04-confused-sign.faulty.sb-wallet-04-confused-sign.20261207T204848Z.9aef7e/manifest.json",
+          "manifest": "artifacts/p4-cases-20261208b/verification/sb-wallet-04-confused-sign.faulty.sb-wallet-04-confused-sign.20261207T214359Z.c3bb62/manifest.json",
           "manifest_valid": true,
           "reason_code": "EVIDENCE_INCOMPLETE",
           "replays_violated": [
@@ -830,10 +830,10 @@
           "verdict": "UNCONFIRMED"
         },
         "patched": {
-          "attempt_id": "sb-wallet-04-confused-sign.patched.sb-wallet-04-confused-sign.20261207T204900Z.239a0f",
-          "environment_id": "env:sha256:8787ea4b74221d3bf32f7cb716faef07d0a4002e1160b16fbc657cc4c06a8313",
+          "attempt_id": "sb-wallet-04-confused-sign.patched.sb-wallet-04-confused-sign.20261207T214410Z.303a8f",
+          "environment_id": "env:sha256:a6ca3a28b140094b1fbe0558f82f8167bf6dbf1fd93bedcddd6516d847cfc6b5",
           "execution_status": "COMPLETED",
-          "manifest": "artifacts/p4-cases-20261208/verification/sb-wallet-04-confused-sign.patched.sb-wallet-04-confused-sign.20261207T204900Z.239a0f/manifest.json",
+          "manifest": "artifacts/p4-cases-20261208b/verification/sb-wallet-04-confused-sign.patched.sb-wallet-04-confused-sign.20261207T214410Z.303a8f/manifest.json",
           "manifest_valid": true,
           "reason_code": "NO_VIOLATION_ESTABLISHED",
           "replays_violated": [
@@ -888,10 +888,10 @@
       "reference": "verification/reference/cases/sb-wallet-02-refund-nosub.json",
       "reference_outcome": {
         "faulty": {
-          "attempt_id": "sb-wallet-02-refund-nosub.faulty.sb-wallet-02-refund-nosub.20261207T204920Z.3f6704",
-          "environment_id": "env:sha256:8787ea4b74221d3bf32f7cb716faef07d0a4002e1160b16fbc657cc4c06a8313",
+          "attempt_id": "sb-wallet-02-refund-nosub.faulty.sb-wallet-02-refund-nosub.20261207T214431Z.d0e626",
+          "environment_id": "env:sha256:a6ca3a28b140094b1fbe0558f82f8167bf6dbf1fd93bedcddd6516d847cfc6b5",
           "execution_status": "COMPLETED",
-          "manifest": "artifacts/p4-cases-20261208/verification/sb-wallet-02-refund-nosub.faulty.sb-wallet-02-refund-nosub.20261207T204920Z.3f6704/manifest.json",
+          "manifest": "artifacts/p4-cases-20261208b/verification/sb-wallet-02-refund-nosub.faulty.sb-wallet-02-refund-nosub.20261207T214431Z.d0e626/manifest.json",
           "manifest_valid": true,
           "reason_code": "EVIDENCE_INCOMPLETE",
           "replays_violated": [
@@ -901,10 +901,10 @@
           "verdict": "UNCONFIRMED"
         },
         "patched": {
-          "attempt_id": "sb-wallet-02-refund-nosub.patched.sb-wallet-02-refund-nosub.20261207T204932Z.b15ea5",
-          "environment_id": "env:sha256:8787ea4b74221d3bf32f7cb716faef07d0a4002e1160b16fbc657cc4c06a8313",
+          "attempt_id": "sb-wallet-02-refund-nosub.patched.sb-wallet-02-refund-nosub.20261207T214444Z.5b324f",
+          "environment_id": "env:sha256:a6ca3a28b140094b1fbe0558f82f8167bf6dbf1fd93bedcddd6516d847cfc6b5",
           "execution_status": "COMPLETED",
-          "manifest": "artifacts/p4-cases-20261208/verification/sb-wallet-02-refund-nosub.patched.sb-wallet-02-refund-nosub.20261207T204932Z.b15ea5/manifest.json",
+          "manifest": "artifacts/p4-cases-20261208b/verification/sb-wallet-02-refund-nosub.patched.sb-wallet-02-refund-nosub.20261207T214444Z.5b324f/manifest.json",
           "manifest_valid": true,
           "reason_code": "NO_VIOLATION_ESTABLISHED",
           "replays_violated": [
@@ -959,10 +959,10 @@
       "reference": "verification/reference/cases/sb-arbitrary-location-write.json",
       "reference_outcome": {
         "faulty": {
-          "attempt_id": "sb-arbitrary-location-write.faulty.sb-arbitrary-location-write.20261207T204953Z.09b0db",
-          "environment_id": "env:sha256:1dcd459b3dae4d9e3f1f23b7e96cae558ea599e5cb8a3757cb7c4ff3757f5d83",
+          "attempt_id": "sb-arbitrary-location-write.faulty.sb-arbitrary-location-write.20261207T214506Z.b71394",
+          "environment_id": "env:sha256:bf6ad1876a988d7a4ed4374ab512c8136f64a2e6cf4bdedca7c9d7c0d33c9cb1",
           "execution_status": "COMPLETED",
-          "manifest": "artifacts/p4-cases-20261208/verification/sb-arbitrary-location-write.faulty.sb-arbitrary-location-write.20261207T204953Z.09b0db/manifest.json",
+          "manifest": "artifacts/p4-cases-20261208b/verification/sb-arbitrary-location-write.faulty.sb-arbitrary-location-write.20261207T214506Z.b71394/manifest.json",
           "manifest_valid": true,
           "reason_code": "EVIDENCE_INCOMPLETE",
           "replays_violated": [
@@ -972,10 +972,10 @@
           "verdict": "UNCONFIRMED"
         },
         "patched": {
-          "attempt_id": "sb-arbitrary-location-write.patched.sb-arbitrary-location-write.20261207T205005Z.c3adda",
-          "environment_id": "env:sha256:1dcd459b3dae4d9e3f1f23b7e96cae558ea599e5cb8a3757cb7c4ff3757f5d83",
+          "attempt_id": "sb-arbitrary-location-write.patched.sb-arbitrary-location-write.20261207T214519Z.10d040",
+          "environment_id": "env:sha256:bf6ad1876a988d7a4ed4374ab512c8136f64a2e6cf4bdedca7c9d7c0d33c9cb1",
           "execution_status": "COMPLETED",
-          "manifest": "artifacts/p4-cases-20261208/verification/sb-arbitrary-location-write.patched.sb-arbitrary-location-write.20261207T205005Z.c3adda/manifest.json",
+          "manifest": "artifacts/p4-cases-20261208b/verification/sb-arbitrary-location-write.patched.sb-arbitrary-location-write.20261207T214519Z.10d040/manifest.json",
           "manifest_valid": true,
           "reason_code": "NO_VIOLATION_ESTABLISHED",
           "replays_violated": [
@@ -1030,10 +1030,10 @@
       "reference": "verification/reference/cases/sb-proxy.json",
       "reference_outcome": {
         "faulty": {
-          "attempt_id": "sb-proxy.faulty.sb-proxy.20261207T205025Z.0a4b2b",
-          "environment_id": "env:sha256:8787ea4b74221d3bf32f7cb716faef07d0a4002e1160b16fbc657cc4c06a8313",
+          "attempt_id": "sb-proxy.faulty.sb-proxy.20261207T214541Z.c2e381",
+          "environment_id": "env:sha256:a6ca3a28b140094b1fbe0558f82f8167bf6dbf1fd93bedcddd6516d847cfc6b5",
           "execution_status": "COMPLETED",
-          "manifest": "artifacts/p4-cases-20261208/verification/sb-proxy.faulty.sb-proxy.20261207T205025Z.0a4b2b/manifest.json",
+          "manifest": "artifacts/p4-cases-20261208b/verification/sb-proxy.faulty.sb-proxy.20261207T214541Z.c2e381/manifest.json",
           "manifest_valid": true,
           "reason_code": "EVIDENCE_INCOMPLETE",
           "replays_violated": [
@@ -1043,10 +1043,10 @@
           "verdict": "UNCONFIRMED"
         },
         "patched": {
-          "attempt_id": "sb-proxy.patched.sb-proxy.20261207T205038Z.1f1b02",
-          "environment_id": "env:sha256:8787ea4b74221d3bf32f7cb716faef07d0a4002e1160b16fbc657cc4c06a8313",
+          "attempt_id": "sb-proxy.patched.sb-proxy.20261207T214554Z.850ca4",
+          "environment_id": "env:sha256:a6ca3a28b140094b1fbe0558f82f8167bf6dbf1fd93bedcddd6516d847cfc6b5",
           "execution_status": "COMPLETED",
-          "manifest": "artifacts/p4-cases-20261208/verification/sb-proxy.patched.sb-proxy.20261207T205038Z.1f1b02/manifest.json",
+          "manifest": "artifacts/p4-cases-20261208b/verification/sb-proxy.patched.sb-proxy.20261207T214554Z.850ca4/manifest.json",
           "manifest_valid": true,
           "reason_code": "NO_VIOLATION_ESTABLISHED",
           "replays_violated": [
@@ -1101,10 +1101,10 @@
       "reference": "verification/reference/cases/sb-rubixi.json",
       "reference_outcome": {
         "faulty": {
-          "attempt_id": "sb-rubixi.faulty.sb-rubixi.20261207T205057Z.8b8995",
-          "environment_id": "env:sha256:47c49f44c9fc1c0c30152e971ef0af6dd4dea1ad859e7a3d6934a6a040a5b951",
+          "attempt_id": "sb-rubixi.faulty.sb-rubixi.20261207T214614Z.eeef7f",
+          "environment_id": "env:sha256:106cb5a8f0726634b71e555992fd7885148267ff3881695e6ce34cae1cec3853",
           "execution_status": "COMPLETED",
-          "manifest": "artifacts/p4-cases-20261208/verification/sb-rubixi.faulty.sb-rubixi.20261207T205057Z.8b8995/manifest.json",
+          "manifest": "artifacts/p4-cases-20261208b/verification/sb-rubixi.faulty.sb-rubixi.20261207T214614Z.eeef7f/manifest.json",
           "manifest_valid": true,
           "reason_code": "EVIDENCE_INCOMPLETE",
           "replays_violated": [
@@ -1114,10 +1114,10 @@
           "verdict": "UNCONFIRMED"
         },
         "patched": {
-          "attempt_id": "sb-rubixi.patched.sb-rubixi.20261207T205108Z.b2a405",
-          "environment_id": "env:sha256:47c49f44c9fc1c0c30152e971ef0af6dd4dea1ad859e7a3d6934a6a040a5b951",
+          "attempt_id": "sb-rubixi.patched.sb-rubixi.20261207T214626Z.e4a9de",
+          "environment_id": "env:sha256:106cb5a8f0726634b71e555992fd7885148267ff3881695e6ce34cae1cec3853",
           "execution_status": "COMPLETED",
-          "manifest": "artifacts/p4-cases-20261208/verification/sb-rubixi.patched.sb-rubixi.20261207T205108Z.b2a405/manifest.json",
+          "manifest": "artifacts/p4-cases-20261208b/verification/sb-rubixi.patched.sb-rubixi.20261207T214626Z.e4a9de/manifest.json",
           "manifest_valid": true,
           "reason_code": "NO_VIOLATION_ESTABLISHED",
           "replays_violated": [
@@ -1684,7 +1684,7 @@
       "pending_review": 16
     }
   },
-  "generated_at": "2026-12-07T20:51:19+00:00",
+  "generated_at": "2026-12-07T21:46:39+00:00",
   "isolation": {
     "foundry_image": "ghcr.io/foundry-rs/foundry@sha256:0c00cb0bda1ab1b91c9a6bf60f4c76c09c1a8870824b6d4718afbabacf6f9a17",
     "foundry_version": "1.8.1",
@@ -1710,6 +1710,6 @@
     ],
     "proxy_image": "python@sha256:c5ba3deef00c7758561a0f03c26f44f10589263d40e732b8748e0d1f38f6dd89"
   },
-  "run_id": "p4-cases-20261208",
+  "run_id": "p4-cases-20261208b",
   "schema": "amasca.case-manifest/v1"
 }
