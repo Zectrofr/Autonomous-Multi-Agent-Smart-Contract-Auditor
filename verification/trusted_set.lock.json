@@ -22,7 +22,7 @@
     },
     {
       "path": "verification/chain.py",
-      "sha256": "e415f05fdc3ab549b6a2484fb67d3c24df0ad7c0ebbac9e08a07450ec7a4ed54"
+      "sha256": "324138f0d61bf7fe286739c9730e777c88cc0ce0ab011898b02fc0d4a279e417"
     },
     {
       "path": "verification/compiler.py",
@@ -61,6 +61,10 @@
       "sha256": "5aea5dab492cf70e22be87ebbe42870ffec5c0064834e87239d23c7d303d315a"
     },
     {
+      "path": "verification/keystore.py",
+      "sha256": "6640c84825b783d0f51c3b5fe72c888cd834f039901b5e6c7c793e4ed05f5097"
+    },
+    {
       "path": "verification/lock.py",
       "sha256": "b8970d6131bfedff84202ddfa313088add32db09790abfdbf1b8c616d00477b3"
     },
@@ -94,7 +98,7 @@
     },
     {
       "path": "verification/recipe.py",
-      "sha256": "342934bcfcff5b2f1778380d11642ad5146d08113d1a915fb6a4cdc7f8bfa339"
+      "sha256": "88c4fc0784129e92b5547479f3d8103b3954ca19b4a6f5897a8d5635a7bbe824"
     },
     {
       "path": "verification/recipes/access-faulty.json",
@@ -118,7 +122,7 @@
     },
     {
       "path": "verification/replay.py",
-      "sha256": "42e7426d178b073c649843ce41b068fef2f12f12e72a127ac9fdfc498bde5588"
+      "sha256": "058e92ad6c4a81fe240b9f30d1069b2ac13eb4c659413011bfda14de18776f04"
     },
     {
       "path": "verification/rpc_proxy.py",
@@ -138,7 +142,7 @@
     },
     {
       "path": "verification/trusted_set.py",
-      "sha256": "4985c51399832ee0a4b8cfbd3af71dabaf99eff272b06fc8ef61404c9f618025"
+      "sha256": "1c1e5bdf6477f21fa2b49ee0c73a1e7cb957a2a8645f73222ee4dc3a02c106f6"
     },
     {
       "path": "verification/verdicts.py",

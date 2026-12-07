@@ -116,20 +116,20 @@ class RegistryRules(unittest.TestCase):
     def test_authorization_append_only_and_revocation(self):
         h = lambda c: "0x" + c * 64  # noqa: E731
         with LocalRegistry(self.dir) as reg:
-            outsider = reg.rpc("eth_accounts", [])[5]
+            outsider = "outsider"   # a keystore key the registry never authorised
             r = reg.raw_send(outsider, SIG_COMMIT, h("a"), h("b"), h("c"), h("d"), 1, 0)
             self.assertFalse(receipt_ok(r), "non-issuer commit must revert")
             rid, _ = reg.commit(target_id=h("a"), runtime_code_hash=h("b"), manifest_hash=h("c"),
                                 report_hash=h("d"), verdict="CONFIRMED")
             # a second record for the same target must name the current latest record
-            r = reg.raw_send(reg.issuer, SIG_COMMIT, h("a"), h("b"), h("e"), h("d"), 2, 0)
+            r = reg.raw_send(reg.issuer_name, SIG_COMMIT, h("a"), h("b"), h("e"), h("d"), 2, 0)
             self.assertFalse(receipt_ok(r), "silent replacement must revert")
             self.assertFalse(receipt_ok(reg.raw_send(outsider, SIG_REVOKE, rid, h("f"))))
             reg.revoke(rid, h("f"))
             rec = reg.get(rid)
             self.assertTrue(rec["revoked"])
             self.assertEqual(rec["manifest_hash"], "sha256:" + "c" * 64)    # content unchanged
-            self.assertFalse(receipt_ok(reg.raw_send(reg.issuer, SIG_REVOKE, rid, h("f"))))
+            self.assertFalse(receipt_ok(reg.raw_send(reg.issuer_name, SIG_REVOKE, rid, h("f"))))
             self.assertEqual(reg.count(), 1)
 
 

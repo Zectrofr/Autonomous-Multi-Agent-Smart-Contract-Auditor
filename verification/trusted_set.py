@@ -47,6 +47,7 @@ TRUSTED_CODE = (
     "verification/toolchain.py",
     "verification/solc_pins.json",
     "verification/sandbox.py",
+    "verification/keystore.py",
     "verification/rpc_proxy.py",
 )
 

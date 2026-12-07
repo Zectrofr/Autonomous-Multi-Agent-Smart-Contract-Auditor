@@ -25,6 +25,8 @@ import time
 import urllib.request
 from typing import Sequence, Any, Dict, List, Optional
 
+from eth_account import Account
+
 from . import sandbox
 from .toolchain import EVM_VERSION, foundry_bin
 
@@ -36,8 +38,11 @@ DEFAULT_ACCOUNT_BALANCE_ETH = 10_000
 READ_METHODS = {
     "eth_call", "eth_getBalance", "eth_getCode", "eth_getStorageAt", "eth_blockNumber",
     "eth_getTransactionReceipt", "eth_chainId", "eth_accounts",
+    "eth_getTransactionCount", "eth_gasPrice",      # nonce/gas for the actor's signed raw txs
 }
-WINDOW_METHODS = READ_METHODS | {"eth_sendTransaction"}
+# The actor sends signed raw transactions (verifier-held key, no unlocked account). Legacy
+# eth_sendTransaction stays allowed for the trusted setup senders only (deployer / honest).
+WINDOW_METHODS = READ_METHODS | {"eth_sendTransaction", "eth_sendRawTransaction"}
 SETUP_METHODS = WINDOW_METHODS | {"anvil_setBalance", "anvil_setBlockTimestampInterval"}
 EVIDENCE_METHODS = READ_METHODS | {"debug_traceTransaction", "eth_getTransactionByHash",
                                    "eth_getBlockByNumber"}
@@ -138,6 +143,7 @@ class Chain:
         self.url = url
         self.phase = "setup"
         self.actor: Optional[str] = None
+        self.actor_signer = None            # set by the replay driver: the actor signs its own raw txs
         self.audit: List[Dict[str, Any]] = []   # every privileged/setup call
         self.rpc_log: List[Dict[str, Any]] = []
         self.window_txs: List[str] = []         # tx hashes sent inside the window
@@ -175,12 +181,20 @@ class Chain:
             sender = str(params[0].get("from", "")).lower()
             if sender != self.actor:
                 raise PolicyViolation(f"window transaction from {sender}, only the actor {self.actor} may send")
+        if method == "eth_sendRawTransaction" and self.phase == "window":
+            try:
+                recovered = Account.recover_transaction(params[0]).lower()
+            except Exception as exc:
+                raise PolicyViolation(f"window raw transaction could not be recovered: {exc}")
+            if recovered != self.actor:
+                raise PolicyViolation(f"window raw transaction signed by {recovered}, "
+                                      f"only the actor {self.actor} may send")
         self._seq += 1
         self.rpc_log.append({"seq": self._seq, "phase": self.phase, "method": method})
         if self.phase == "setup" and method.startswith("anvil_"):
             self.audit.append({"seq": self._seq, "phase": self.phase, "method": method, "params": params})
         result = _post(self.url, method, params)
-        if method == "eth_sendTransaction" and self.phase == "window":
+        if method in ("eth_sendTransaction", "eth_sendRawTransaction") and self.phase == "window":
             self.window_txs.append(result)
         return result
 
@@ -210,10 +224,15 @@ class Chain:
         Anvil automines, so the receipt is available immediately. A reverted
         transaction returns a receipt with status 0x0; it is not an exception.
         """
-        tx = {"from": sender, "data": data, "value": hex(value), "gas": hex(gas)}
-        if to is not None:
-            tx["to"] = to
-        tx_hash = self.rpc("eth_sendTransaction", [tx])
+        if self.phase == "window" and self.actor_signer is not None and sender.lower() == self.actor:
+            # the actor signs its own transaction; no unlocked dev account is used in the window
+            raw = self._sign_actor_tx(to, data, value, gas)
+            tx_hash = self.rpc("eth_sendRawTransaction", [raw])
+        else:
+            tx = {"from": sender, "data": data, "value": hex(value), "gas": hex(gas)}
+            if to is not None:
+                tx["to"] = to
+            tx_hash = self.rpc("eth_sendTransaction", [tx])
         receipt = None
         deadline = time.time() + 30
         while receipt is None and time.time() < deadline:
@@ -226,6 +245,15 @@ class Chain:
 
     def set_balance(self, address: str, wei: int) -> None:
         self.rpc("anvil_setBalance", [address, hex(wei)])
+
+    def _sign_actor_tx(self, to: Optional[str], data: str, value: int, gas: int) -> str:
+        tx = {"value": value, "gas": gas, "gasPrice": int(self.rpc("eth_gasPrice", []), 16),
+              "nonce": int(self.rpc("eth_getTransactionCount", [self.actor, "pending"]), 16),
+              "chainId": int(self.rpc("eth_chainId", []), 16), "data": data}
+        if to is not None:
+            tx["to"] = to
+        raw = self.actor_signer.sign(tx)
+        return raw if raw.startswith("0x") else "0x" + raw
 
 
 def receipt_ok(receipt: Dict[str, Any]) -> bool:

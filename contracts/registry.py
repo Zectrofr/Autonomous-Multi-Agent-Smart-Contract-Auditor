@@ -1,10 +1,10 @@
 """Local AuditRegistry: deploy, commit, read, persist (P3.3).
 
 The registry lives on a local Anvil node whose state is saved between runs
-(anvil_dumpState / anvil_loadState) under artifacts/registry/. Account 0 is
-the admin, account 1 the authorized issuer (local dev accounts; signed raw
-transactions are backlog B1-2). Registry signing happens here, outside the
-verification workers.
+(anvil_dumpState / anvil_loadState) under artifacts/registry/. The admin and the authorized issuer are verifier-held keys from the local
+keystore; every registry transaction is signed (eth_sendRawTransaction), with
+no unlocked dev accounts. Registry signing happens here, outside the
+verification workers. Groundwork for the Sepolia registry (X2).
 
     python -m contracts.registry info
 """
@@ -21,6 +21,7 @@ from typing import Any, Dict, List, Optional, Tuple
 from evidence.canonical import canonical_sha256, sha256_file
 from verification.chain import Anvil, _post, receipt_ok
 from verification.compiler import compile_contract
+from verification.keystore import Keystore, Signer
 from verification.recipe import REPO_ROOT
 
 SOURCE = Path(__file__).with_name("AuditRegistry.sol")
@@ -65,28 +66,39 @@ def _words(data: str) -> List[str]:
     return [data[i:i + 64] for i in range(0, len(data), 64)]
 
 
-# The registry persists its local chain between runs: in container mode its node must also
-# allow the state dump/load calls (never granted to verification attempts).
-REGISTRY_NODE_METHODS = ("anvil_dumpState", "anvil_loadState")
+# The registry signs its own raw transactions (verifier-held keys) and persists its chain
+# between runs. In container mode its node must allow these methods (never granted to
+# verification attempts): state dump/load, raw-tx submission and the nonce/gas/funding calls.
+REGISTRY_NODE_METHODS = ("anvil_dumpState", "anvil_loadState", "anvil_setBalance",
+                         "eth_sendRawTransaction", "eth_getTransactionCount", "eth_gasPrice",
+                         "eth_getTransactionByHash")
+FUND_WEI = 100 * 10 ** 18
 
 
 class LocalRegistry:
     """Context manager: starts Anvil, restores saved state, deploys on first use, saves state on exit."""
 
-    def __init__(self, state_dir: Optional[Path] = None):
+    def __init__(self, state_dir: Optional[Path] = None, keystore_dir: Optional[Path] = None):
         self.dir = Path(state_dir) if state_dir else DEFAULT_DIR
         self.info_path = self.dir / "registry.json"
         self.state_path = self.dir / "anvil_state.hex"
         self.anvil: Optional[Anvil] = None
         self.info: Dict[str, Any] = {}
         self.art = compile_contract(SOURCE, "AuditRegistry")
+        self.keys = Keystore(keystore_dir)
+        self.admin_signer = self.keys.signer("registry-admin")
+        self.issuer_signer = self.keys.signer("registry-issuer")
+        self.admin = self.admin_signer.address
+        self.issuer = self.issuer_signer.address
+        self.issuer_name = "registry-issuer"
+        self._funded: set = set()
 
     # ---- lifecycle ---------------------------------------------------------
     def __enter__(self) -> "LocalRegistry":
         self.anvil = Anvil(extra_methods=REGISTRY_NODE_METHODS).__enter__()
         try:
-            accounts = self.rpc("eth_accounts", [])
-            self.admin, self.issuer = accounts[0].lower(), accounts[1].lower()
+            for signer in (self.admin_signer, self.issuer_signer):
+                self._fund(signer.address)
             if self.state_path.is_file():
                 if not self.info_path.is_file():
                     raise RegistryError(f"{self.state_path} exists without {self.info_path}")
@@ -117,13 +129,25 @@ class LocalRegistry:
     def rpc(self, method: str, params: list) -> Any:
         return _post(self.anvil.url, method, params)
 
-    def _send(self, sender: str, to: Optional[str], data: str) -> Dict[str, Any]:
-        tx = {"from": sender, "data": data, "gas": hex(GAS)}
-        if to:
+    def _fund(self, address: str) -> None:
+        # The registry's own node: an audited management call to fund a verifier-held key so it
+        # can pay gas. Verification attempts never get anvil_setBalance.
+        if address not in self._funded:
+            self.rpc("anvil_setBalance", [address, hex(FUND_WEI)])
+            self._funded.add(address)
+
+    def _send_signed(self, signer: Signer, to: Optional[str], data: str) -> Dict[str, Any]:
+        """Sign a raw transaction with a verifier-held key and submit it. No unlocked accounts."""
+        self._fund(signer.address)
+        tx = {"value": 0, "gas": GAS, "gasPrice": int(self.rpc("eth_gasPrice", []), 16),
+              "nonce": int(self.rpc("eth_getTransactionCount", [signer.address, "pending"]), 16),
+              "chainId": int(self.rpc("eth_chainId", []), 16), "data": data}
+        if to is not None:
             tx["to"] = to
-        h = self.rpc("eth_sendTransaction", [tx])
-        deadline = time.time() + 30
-        while time.time() < deadline:            # anvil automines; the receipt can lag a moment
+        raw = signer.sign(tx)
+        h = self.rpc("eth_sendRawTransaction", [raw if raw.startswith("0x") else "0x" + raw])
+        deadline = time.time() + 30            # anvil automines; the receipt can lag a moment
+        while time.time() < deadline:
             receipt = self.rpc("eth_getTransactionReceipt", [h])
             if receipt is not None:
                 return receipt
@@ -138,14 +162,15 @@ class LocalRegistry:
                                             "latest"]))
 
     def _deploy(self) -> None:
-        r = self._send(self.admin, None, self.art.bytecode)
+        r = self._send_signed(self.admin_signer, None, self.art.bytecode)
         if not receipt_ok(r):
             raise RegistryError("registry deployment reverted")
         address = r["contractAddress"].lower()
         self.info = {"address": address, "chain_id": int(self.rpc("eth_chainId", []), 16),
                      "admin": self.admin, "issuer": self.issuer, "source": SOURCE.relative_to(REPO_ROOT).as_posix(),
-                     "source_sha256": self.art.source_sha256, "deploy_tx": r["transactionHash"]}
-        r2 = self._send(self.admin, address, self._calldata(SIG_SET_ISSUER, self.issuer, True))
+                     "source_sha256": self.art.source_sha256, "deploy_tx": r["transactionHash"],
+                     "signing": "raw transactions signed by verifier-held keys (local keystore)"}
+        r2 = self._send_signed(self.admin_signer, address, self._calldata(SIG_SET_ISSUER, self.issuer, True))
         if not receipt_ok(r2):
             raise RegistryError("setIssuer reverted")
         self.info["runtime_code_sha256"] = canonical_sha256(self.rpc("eth_getCode", [address, "latest"]).lower())
@@ -154,20 +179,21 @@ class LocalRegistry:
 
     # ---- API ---------------------------------------------------------------
     def commit(self, *, target_id: str, runtime_code_hash: str, manifest_hash: str, report_hash: str,
-               verdict: Optional[str], sender: Optional[str] = None,
+               verdict: Optional[str], sender: Optional[Signer] = None,
                supersede: bool = True) -> Tuple[int, Dict[str, Any]]:
         """Commit a record. With supersede=True a previous record for the target is superseded explicitly."""
-        sender = sender or self.issuer
-        prev = self.latest(sender, target_id) if supersede else 0
+        signer = sender or self.issuer_signer
+        prev = self.latest(signer.address, target_id) if supersede else 0
         data = self._calldata(SIG_COMMIT, target_id, runtime_code_hash, manifest_hash, report_hash,
                               VERDICT_CODE[verdict], prev)
-        r = self._send(sender, self.info["address"], data)
+        r = self._send_signed(signer, self.info["address"], data)
         if not receipt_ok(r):
             raise RegistryError(f"commit reverted (tx {r['transactionHash']})")
         return self.count(), {"tx": r["transactionHash"], "block": int(r["blockNumber"], 16), "supersedes": prev}
 
-    def revoke(self, record_id: int, reason_hash: str, sender: Optional[str] = None) -> Dict[str, Any]:
-        r = self._send(sender or self.issuer, self.info["address"], self._calldata(SIG_REVOKE, record_id, reason_hash))
+    def revoke(self, record_id: int, reason_hash: str, sender: Optional[Signer] = None) -> Dict[str, Any]:
+        r = self._send_signed(sender or self.issuer_signer, self.info["address"],
+                              self._calldata(SIG_REVOKE, record_id, reason_hash))
         if not receipt_ok(r):
             raise RegistryError(f"revoke reverted (tx {r['transactionHash']})")
         return {"tx": r["transactionHash"]}
@@ -189,9 +215,10 @@ class LocalRegistry:
                 "superseded_by": int(self._call(SIG_SUPERSEDED_BY, record_id)[0], 16),
                 "revoked": bool(int(self._call(SIG_REVOKED, record_id)[0], 16))}
 
-    def raw_send(self, sender: str, sig: str, *args: Any) -> Dict[str, Any]:
-        """For tests: send any registry call from any account and return the receipt."""
-        return self._send(sender, self.info["address"], self._calldata(sig, *args))
+    def raw_send(self, signer_name: str, sig: str, *args: Any) -> Dict[str, Any]:
+        """For tests: sign and send a registry call from any keystore key, return the receipt."""
+        return self._send_signed(self.keys.signer(signer_name), self.info["address"],
+                                 self._calldata(sig, *args))
 
 
 def main(argv=None) -> int:

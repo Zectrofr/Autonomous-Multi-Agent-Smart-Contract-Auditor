@@ -228,7 +228,8 @@ def deploy(chain: Chain, recipe: Recipe) -> Deployment:
     # setup_receipts[0] stays the target deployment (route B attribution reads it).
     dep = Deployment(
         recipe=recipe, artifact=artifact, target=target, deployer=deployer,
-        honest_users=[accounts[i] for i in acc["honest_users"]], actor=accounts[acc["actor"]],
+        honest_users=[accounts[i] for i in acc["honest_users"]],
+        actor=(chain.actor_signer.address if getattr(chain, "actor_signer", None) else accounts[acc["actor"]]),
         setup_receipts=[receipt, *aux_receipts], aux=aux,
     )
     for step in recipe["setup"]:

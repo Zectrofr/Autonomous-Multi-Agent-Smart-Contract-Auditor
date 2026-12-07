@@ -21,3 +21,6 @@ data/raw/
 .idea/
 .DS_Store
 Thumbs.db
+
+# Local signing keys (never committed)
+/.keystore/
