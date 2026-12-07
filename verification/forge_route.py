@@ -241,7 +241,7 @@ def _clean_env() -> Dict[str, str]:
             if not k.upper().startswith(("FOUNDRY_", "DAPP_", "ETH_RPC_URL"))}
 
 
-def _forge(args: List[str], root: Path, timeout: int) -> subprocess.CompletedProcess:
+def _forge(args: List[str], root: Path, timeout: float) -> subprocess.CompletedProcess:
     return subprocess.run([foundry_bin("forge"), *args, "--root", str(root)],
                           capture_output=True, text=True, encoding="utf-8", errors="replace",
                           timeout=timeout, env=_clean_env())
@@ -269,7 +269,7 @@ def _cheatcode_misuse(traces: List[Any]) -> List[str]:
 
 def run_route_a(recipe: Recipe, proposal: Proposal, target: Artifact,
                 proposal_builds: Dict[int, Artifact], out_dir: Path,
-                timeout: int = FORGE_TIMEOUT_S) -> Dict[str, Any]:
+                timeout: float = FORGE_TIMEOUT_S) -> Dict[str, Any]:
     out_dir = Path(out_dir)
     project = out_dir / "project"
     (project / "src").mkdir(parents=True, exist_ok=False)

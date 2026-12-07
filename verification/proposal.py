@@ -11,9 +11,10 @@ from __future__ import annotations
 
 import json
 import re
+import time
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Any, Dict, List
+from typing import Any, Dict, List, Optional
 
 from . import abi
 from .chain import Chain, receipt_ok
@@ -31,6 +32,10 @@ _SOURCE = re.compile(r"^[A-Za-z0-9_]+\.sol$")
 
 class ProposalError(ValueError):
     pass
+
+
+class WindowTimeout(TimeoutError):
+    """The check window exceeded its wall-time budget (TIME_BUDGET_EXCEEDED)."""
 
 
 @dataclass
@@ -136,12 +141,16 @@ def _resolve(arg: Any, victim: str, actor: str, deployed: List[str]) -> Any:
 
 
 def execute(chain: Chain, proposal: Proposal, *, victim: str, victim_artifact: Artifact,
-            actor: str, gas_per_tx: int, max_steps: int) -> List[Dict[str, Any]]:
+            actor: str, gas_per_tx: int, max_steps: int,
+            window_timeout_s: Optional[float] = None) -> List[Dict[str, Any]]:
     """Run the proposal inside the check window. Returns per-step records.
 
     A reverted step is recorded and execution continues; a step that cannot
     be formed (e.g. it references a deployment that reverted) stops the run.
+    If window_timeout_s is set and the window has been open longer than that
+    after a step, WindowTimeout is raised (no verdict is formed).
     """
+    started = time.perf_counter()
     if chain.phase != "window":
         raise ProposalError("proposals execute only inside the check window")
     if len(proposal.steps) > max_steps:
@@ -184,4 +193,6 @@ def execute(chain: Chain, proposal: Proposal, *, victim: str, victim_artifact: A
             gas_used=int(receipt["gasUsed"], 16),
         )
         records.append(record)
+        if window_timeout_s is not None and time.perf_counter() - started > window_timeout_s:
+            raise WindowTimeout(f"check window exceeded {window_timeout_s}s after step {i}")
     return records

@@ -1,0 +1,15 @@
+{
+  "schema": "amasca.proposal/v1",
+  "proposal_id": "p13:noop-vault",
+  "property_id": "VAULT-HONEST-SOLVENCY-01",
+  "author": "P1.3 challenge (Member 1)",
+  "description": "Read-only call only.",
+  "steps": [
+    {
+      "op": "call",
+      "to": "$victim",
+      "function": "totalHeld()",
+      "args": []
+    }
+  ]
+}

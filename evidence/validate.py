@@ -11,6 +11,10 @@ unreferenced file is a hard failure. Checks:
     the file on disk and is in the inventory
   - oracle_id == property_id@sha256:(copied oracle file)
   - trusted_set.sha256 recomputed from the copied trusted files
+  - every trusted_set entry matches the pinned verification/trusted_set.lock.json
+    (read directly here, not via the verifier), and every LIVE locked file
+    still matches the lock; an unpinned recipe must be declared unpinned in
+    decision.scope
   - route B has >= 2 runs, each with setup/transactions/receipts/observations/
     oracle/attribution files and one trace per window transaction; every JSON
     artifact parses
@@ -28,6 +32,9 @@ from typing import Any, Dict, Iterator, List
 
 from .canonical import HASH_ALGORITHM, canonical_sha256, is_canonical, sha256_file
 from .manifest import EXCLUDED, MANIFEST_NAME, MANIFEST_SCHEMA, RESULT_NAME
+
+REPO_ROOT = Path(__file__).resolve().parent.parent
+LOCK_PATH = REPO_ROOT / "verification" / "trusted_set.lock.json"
 
 ROUTE_B_FILES = ("setup.json", "rpc_log.json", "transactions.json", "receipts.json",
                  "observations.json", "oracle.json", "attribution.json", "window_blocks.json")
@@ -48,6 +55,31 @@ def _refs(node: Any) -> Iterator[Dict[str, Any]]:
     elif isinstance(node, list):
         for value in node:
             yield from _refs(value)
+
+
+def _lock_errors(manifest: Dict[str, Any], entries: List[Dict[str, Any]]) -> List[str]:
+    errors: List[str] = []
+    try:
+        lock_doc = json.loads(LOCK_PATH.read_text(encoding="utf-8"))
+        lock = {e["path"]: e["sha256"] for e in lock_doc["entries"]}
+    except (OSError, ValueError, KeyError, TypeError) as exc:
+        return [f"trusted_set.lock.json unreadable: {exc}"]
+    scope = (manifest.get("decision") or {}).get("scope") or {}
+    for e in entries:
+        path = e.get("path", "")
+        if path in lock:
+            if e.get("sha256") != lock[path]:
+                errors.append(f"trusted file {path} differs from the pinned lock")
+        elif e.get("role") == "recipe":
+            if scope.get("recipe_pinned") is not False:
+                errors.append(f"recipe {path} is not in the lock but the scope does not declare it unpinned")
+        else:
+            errors.append(f"trusted file {path} is not in the lock")
+    for path, sha in sorted(lock.items()):
+        live = REPO_ROOT / path
+        if not live.is_file() or sha256_file(live) != sha:
+            errors.append(f"live file {path} differs from the pinned lock")
+    return errors
 
 
 def _safe(name: str) -> bool:
@@ -129,6 +161,7 @@ def validate(attempt_dir: Path) -> List[str]:
             errors.append("trusted_set_sha256 does not match its entries")
     else:
         errors.append("trusted_set entries missing")
+    errors.extend(_lock_errors(manifest, entries))
 
     # ---- route B evidence --------------------------------------------------
     runs = (manifest.get("routes") or {}).get("B") or []

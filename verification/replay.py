@@ -23,7 +23,7 @@ import dataclasses
 import hashlib
 import time
 from pathlib import Path
-from typing import Any, Dict, List
+from typing import Any, Dict, List, Optional
 
 from evidence.canonical import canonical_sha256, write_canonical
 
@@ -45,7 +45,8 @@ def _code_sha256(code_hex: str) -> str:
     return hashlib.sha256(bytes.fromhex(code_hex[2:] if code_hex.startswith("0x") else code_hex)).hexdigest()
 
 
-def run_once(recipe: Recipe, proposal: Proposal, out_dir: Path, run_index: int) -> Dict[str, Any]:
+def run_once(recipe: Recipe, proposal: Proposal, out_dir: Path, run_index: int,
+             window_timeout_s: Optional[float] = None) -> Dict[str, Any]:
     out_dir = Path(out_dir)
     out_dir.mkdir(parents=True, exist_ok=False)
     model = recipe.actor_model
@@ -65,7 +66,7 @@ def run_once(recipe: Recipe, proposal: Proposal, out_dir: Path, run_index: int) 
         chain.enter_window(dep.actor)
         steps = execute(chain, proposal, victim=dep.target, victim_artifact=dep.artifact,
                         actor=dep.actor, gas_per_tx=int(model["gas_per_tx"]),
-                        max_steps=int(model["max_steps"]))
+                        max_steps=int(model["max_steps"]), window_timeout_s=window_timeout_s)
 
         chain.enter_observe()
         post_block = chain.block_number()
