@@ -1,0 +1,27 @@
+{
+  "schema": "amasca.template/v1",
+  "template_id": "reentrancy-honest-solvency/v1",
+  "class": "reentrancy",
+  "property_id": "HONEST-DEPOSITOR-SOLVENCY-02",
+  "description": "Honest depositors keep their money: during the actor's window the target must not lose ether while ending below the honest users' recorded balances.",
+  "accounts": {"deployer": 0, "honest_users": [1, 2], "actor": 9},
+  "actor_model": {
+    "privilege": "unprivileged_eoa",
+    "funding_wei": "10000000000000000000",
+    "max_steps": 4,
+    "gas_per_tx": 3000000,
+    "impersonation": false,
+    "storage_edits": false,
+    "balance_edits": false,
+    "node_management": false
+  },
+  "case_parameters": {
+    "target": "contract, solc (pinned), optional evm_version / constructor_args / value_wei",
+    "aux": "optional helper contracts from the same source, deployed first by the deployer",
+    "setup": "trusted steps: honest deposits (and any deployer initialisation), before the window",
+    "params.recorded": "where an honest user's recorded balance lives: {kind: call, signature, word} or {kind: mapping, slot, word}",
+    "legitimate": "an honest user withdraws their own balance: steps + expect (sender_received, target_paid, recorded_after, oracle_not_violated)",
+    "actor_model": "optional overrides (gas_per_tx, max_steps)"
+  },
+  "required_params": ["recorded"]
+}

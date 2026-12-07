@@ -16,6 +16,8 @@ from typing import Dict
 _MODULES = {
     "VAULT-HONEST-SOLVENCY-01": "vault_honest_solvency",
     "OWNER-INTEGRITY-01": "owner_integrity",
+    "HONEST-DEPOSITOR-SOLVENCY-02": "honest_solvency",
+    "ACCESS-INTEGRITY-02": "access_integrity",
 }
 
 PROPERTY_IDS = tuple(_MODULES)

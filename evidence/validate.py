@@ -73,6 +73,9 @@ def _lock_errors(manifest: Dict[str, Any], entries: List[Dict[str, Any]]) -> Lis
         elif e.get("role") == "recipe":
             if scope.get("recipe_pinned") is not False:
                 errors.append(f"recipe {path} is not in the lock but the scope does not declare it unpinned")
+        elif e.get("role") == "fixture_source" and path.startswith("verification/cases/"):
+            if scope.get("recipe_pinned") is not False:
+                errors.append(f"case source {path} is not in the lock but the scope does not declare it unpinned")
         else:
             errors.append(f"trusted file {path} is not in the lock")
     for path, sha in sorted(lock.items()):

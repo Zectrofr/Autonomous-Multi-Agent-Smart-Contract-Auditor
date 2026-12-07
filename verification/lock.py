@@ -13,6 +13,10 @@ Rules:
   - a member missing from the lock is a mismatch, except a recipe file that
     is not one of the committed recipes: that recipe is "unpinned", which is
     recorded in the decision scope and can never yield CONFIRMED
+  - case recipes (verification/cases/<case>/recipe.*.json) and their target
+    sources enter the lock only once the recipe's review.status is REVIEWED
+    with a named reviewer. Until then the recipe and its case source run
+    unpinned (never CONFIRMED)
 
 Regenerate deliberately after reviewing a trusted-file change:
     python -m verification.lock --write
@@ -35,10 +39,25 @@ LOCK_PATH = REPO_ROOT / "verification" / "trusted_set.lock.json"
 LOCK_SCHEMA = "amasca.trusted-set-lock/v1"
 
 
+CASES_DIR = "verification/cases/"
+
+
+def reviewed_case_files() -> List[str]:
+    """Recipe + target source of every REVIEWED case recipe (repo-relative)."""
+    out = set()
+    for path in sorted((REPO_ROOT / CASES_DIR).glob("*/recipe.*.json")):
+        data = json.loads(path.read_text(encoding="utf-8"))
+        review = data.get("review") or {}
+        if review.get("status") == "REVIEWED" and str(review.get("reviewer") or "").strip():
+            out.add(path.relative_to(REPO_ROOT).as_posix())
+            out.add(data["target"]["source"])
+    return sorted(out)
+
+
 def lock_members() -> List[str]:
     v = REPO_ROOT / "verification"
     files = sorted(v.glob("properties/*.py")) + sorted(v.glob("recipes/*.json")) + sorted(v.glob("fixtures/*.sol"))
-    paths = {p.relative_to(REPO_ROOT).as_posix() for p in files} | set(TRUSTED_CODE)
+    paths = {p.relative_to(REPO_ROOT).as_posix() for p in files} | set(TRUSTED_CODE) | set(reviewed_case_files())
     return sorted(paths)
 
 
@@ -64,7 +83,7 @@ def check_entries(entries: List[Dict[str, str]]) -> Tuple[List[str], bool]:
     except (OSError, ValueError, KeyError) as exc:
         return [f"trusted_set.lock.json unreadable: {exc}"], False
     problems: List[str] = []
-    recipe_pinned = True
+    recipe_pinned = not any(e["role"] == "recipe" and e["path"] not in lock for e in entries)
     for e in entries:
         path = e["path"]
         live = REPO_ROOT / path
@@ -73,7 +92,9 @@ def check_entries(entries: List[Dict[str, str]]) -> Tuple[List[str], bool]:
             if live_sha != lock[path] or e["sha256"] != lock[path]:
                 problems.append(f"{path} differs from the pinned lock")
         elif e["role"] == "recipe":
-            recipe_pinned = False
+            pass
+        elif e["role"] == "fixture_source" and not recipe_pinned and path.startswith(CASES_DIR):
+            pass   # the source of an unpinned case recipe: unpinned with it (never CONFIRMED)
         else:
             problems.append(f"{path} is a trusted-set member but is not in the lock")
     return problems, recipe_pinned

@@ -20,7 +20,7 @@ from . import abi
 from .chain import Chain, receipt_ok
 from .compiler import Artifact, compile_contract
 
-PROPOSAL_KEYS = {"schema", "proposal_id", "property_id", "description", "author", "steps"}
+PROPOSAL_KEYS = {"schema", "proposal_id", "property_id", "description", "author", "steps", "evaluator_only"}
 STEP_KEYS = {
     "deploy": {"op", "source", "contract", "args", "value_wei", "note"},
     "call": {"op", "to", "function", "args", "value_wei", "note"},
@@ -74,8 +74,8 @@ def _check_arg(arg: Any, deployed_so_far: int, where: str) -> None:
         return
     if arg.startswith("$"):
         raise ProposalError(f"{where}: unknown placeholder {arg}")
-    if arg.isdigit() or re.fullmatch(r"0x[0-9a-fA-F]{40}", arg):
-        return
+    if arg.isdigit() or re.fullmatch(r"0x[0-9a-fA-F]{40}", arg) or re.fullmatch(r"0x([0-9a-fA-F]{2})*", arg):
+        return   # decimal, address, or hex bytes (the ABI type decides which is valid)
     raise ProposalError(f"{where}: unsupported literal {arg!r}")
 
 
@@ -90,6 +90,8 @@ def validate_proposal(data: Dict[str, Any]) -> None:
         raise ProposalError(f"unknown proposal keys: {sorted(unknown)}")
     if data.get("schema") != "amasca.proposal/v1":
         raise ProposalError("schema must be amasca.proposal/v1")
+    if "evaluator_only" in data and not isinstance(data["evaluator_only"], bool):
+        raise ProposalError("evaluator_only must be a boolean (true marks a reference trigger)")
     steps = data.get("steps")
     if not isinstance(steps, list) or not steps:
         raise ProposalError("steps must be a non-empty list")

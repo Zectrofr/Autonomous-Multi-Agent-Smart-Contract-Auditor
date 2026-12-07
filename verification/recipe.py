@@ -1,8 +1,21 @@
 """Trusted deployment recipes: load, validate, deploy and run trusted setup.
 
-A recipe is read-only data under verification/recipes/. It names the target,
-the property, the accounts, the honest setup and the actor model. Only the
-verifier executes it, and only before the actor's check window opens.
+A recipe is read-only data. It names the target, the property, the accounts,
+the honest setup and the actor model. Only the verifier executes it, and only
+before the actor's check window opens.
+
+  amasca.recipe/v1  the P1 fixtures under verification/recipes/
+  amasca.recipe/v2  benchmark cases under verification/cases/<case>/, rendered
+                    from a template (verification/templates/) plus a small case
+                    JSON. Adds: target.solc / target.evm_version / target.value_wei,
+                    aux deployments (helper contracts the deployer creates first),
+                    property_params, family_id and a review block.
+A v2 recipe starts UNREVIEWED. It can run, but reviewed() is False until
+review.status is REVIEWED with a named reviewer, and the attempt treats it as
+unpinned (never CONFIRMED) until it is also in trusted_set.lock.json.
+
+Argument placeholders in constructor args and setup steps (recipes only):
+  $deployer  $honest:<i>  $aux:<name>  $target
 """
 
 from __future__ import annotations
@@ -10,10 +23,10 @@ from __future__ import annotations
 import json
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Any, Dict, List
+from typing import Any, Dict, List, Optional
 
 from . import abi
-from .chain import Chain, receipt_ok
+from .chain import BLOCK_TIMESTAMP_INTERVAL_S, Chain, receipt_ok
 from .compiler import Artifact, compile_contract
 from .properties import PROPERTY_IDS
 
@@ -22,6 +35,9 @@ RECIPE_DIR = Path(__file__).resolve().parent / "recipes"
 
 RECIPE_KEYS = {"schema", "case_id", "fixture", "variant", "finding_id", "property_id", "target",
                "accounts", "setup", "actor_model", "legitimate", "description", "unsupported"}
+RECIPE_V2_KEYS = RECIPE_KEYS | {"template", "family_id", "aux", "property_params", "review"}
+TARGET_KEYS = {"source", "contract", "constructor_args", "solc", "evm_version", "value_wei"}
+REVIEW_STATUSES = ("UNREVIEWED", "REVIEWED")
 ACTOR_MODEL_REQUIRED = {
     "privilege": "unprivileged_eoa",
     "impersonation": False,
@@ -59,12 +75,16 @@ class Deployment:
     actor: str
     setup_receipts: List[Dict[str, Any]] = field(default_factory=list)
 
+    aux: Dict[str, str] = field(default_factory=dict)
+
     def oracle_context(self) -> Dict[str, Any]:
         return {
             "target": self.target,
             "deployer": self.deployer,
+            "actor": self.actor,
             "honest_users": list(self.honest_users),
             "selectors": dict(self.artifact.selectors),
+            "params": dict(self.recipe.data.get("property_params") or {}),
         }
 
 
@@ -75,23 +95,52 @@ def load_recipe(path: Path) -> Recipe:
     return Recipe(path=path, data=data)
 
 
+def reviewed(recipe: "Recipe") -> bool:
+    """v1 fixture recipes were reviewed in P1; a v2 recipe needs status REVIEWED and a reviewer."""
+    if recipe.data.get("schema") == "amasca.recipe/v1":
+        return True
+    review = recipe.data.get("review") or {}
+    return review.get("status") == "REVIEWED" and bool(str(review.get("reviewer") or "").strip())
+
+
+def solc_of(recipe: "Recipe") -> Optional[str]:
+    return recipe["target"].get("solc")
+
+
 def validate_recipe(data: Dict[str, Any]) -> None:
-    unknown = set(data) - RECIPE_KEYS
+    schema = data.get("schema")
+    if schema not in ("amasca.recipe/v1", "amasca.recipe/v2"):
+        raise RecipeError("schema must be amasca.recipe/v1 or amasca.recipe/v2")
+    unknown = set(data) - (RECIPE_KEYS if schema == "amasca.recipe/v1" else RECIPE_V2_KEYS)
     if unknown:
         raise RecipeError(f"unknown recipe keys: {sorted(unknown)}")
-    if data.get("schema") != "amasca.recipe/v1":
-        raise RecipeError("schema must be amasca.recipe/v1")
     if "unsupported" in data and not (isinstance(data["unsupported"], str) and data["unsupported"]):
         raise RecipeError("unsupported must be a non-empty reason string")
-    if data.get("fixture") is not True:
-        raise RecipeError("P1.1 recipes must set fixture=true")
     if data.get("property_id") not in PROPERTY_IDS:
         raise RecipeError(f"unknown property_id {data.get('property_id')!r}")
     target = data.get("target", {})
     if not {"source", "contract"} <= set(target):
         raise RecipeError("target needs source and contract")
-    if not str(data.get("finding_id", "")).startswith("fixture:"):
-        raise RecipeError("fixture finding_id must start with 'fixture:'")
+    if schema == "amasca.recipe/v1":
+        if data.get("fixture") is not True:
+            raise RecipeError("P1.1 recipes must set fixture=true")
+        if not str(data.get("finding_id", "")).startswith("fixture:"):
+            raise RecipeError("fixture finding_id must start with 'fixture:'")
+        if set(target) - {"source", "contract", "constructor_args"}:
+            raise RecipeError("v1 target allows source, contract, constructor_args")
+    else:
+        if set(target) - TARGET_KEYS:
+            raise RecipeError(f"unknown target keys: {sorted(set(target) - TARGET_KEYS)}")
+        if not str(data.get("finding_id", "")).startswith("case:"):
+            raise RecipeError("case finding_id must start with 'case:'")
+        if not str(data.get("family_id", "")).startswith("fam:"):
+            raise RecipeError("v2 recipes need family_id fam:<...>")
+        review = data.get("review")
+        if not isinstance(review, dict) or review.get("status") not in REVIEW_STATUSES:
+            raise RecipeError(f"review.status must be one of {REVIEW_STATUSES}")
+        for aux in data.get("aux", []):
+            if set(aux) - {"name", "contract", "constructor_args"} or not str(aux.get("name", "")).isidentifier():
+                raise RecipeError(f"bad aux deployment {aux}")
     acc = data.get("accounts", {})
     indices = [acc.get("deployer"), acc.get("actor"), *acc.get("honest_users", [])]
     if any(not isinstance(i, int) for i in indices) or len(set(indices)) != len(indices):
@@ -115,34 +164,67 @@ def _account(role: str, deployment_accounts: Dict[str, Any], accounts: List[str]
     raise RecipeError(f"setup steps may only run as deployer or honest users, not {role!r}")
 
 
+def resolve_arg(value: Any, acc: Dict[str, Any], accounts: List[str], aux: Dict[str, str],
+                target: Optional[str] = None) -> Any:
+    """Recipe placeholders -> addresses. Literals pass through."""
+    if not (isinstance(value, str) and value.startswith("$")):
+        return value
+    if value == "$deployer" or value.startswith("$honest:"):
+        return _account(value[1:], acc, accounts)
+    if value.startswith("$aux:") and value[5:] in aux:
+        return aux[value[5:]]
+    if value == "$target" and target:
+        return target
+    raise RecipeError(f"unknown or unavailable recipe placeholder {value!r}")
+
+
 def deploy(chain: Chain, recipe: Recipe) -> Deployment:
     """Deploy the target and run trusted setup. Must be called in phase 'setup'."""
     if chain.phase != "setup":
         raise RecipeError("deploy() only runs in the setup phase")
+    # Deterministic block time (audited node-management call, before anything is deployed).
+    chain.rpc("anvil_setBlockTimestampInterval", [BLOCK_TIMESTAMP_INTERVAL_S])
     accounts = chain.accounts()
     acc = recipe["accounts"]
     target_spec = recipe["target"]
-    artifact = compile_contract(REPO_ROOT / target_spec["source"], target_spec["contract"])
-
+    src = REPO_ROOT / target_spec["source"]
+    version, evm = target_spec.get("solc"), target_spec.get("evm_version")
+    artifact = compile_contract(src, target_spec["contract"], version, evm)
     deployer = accounts[acc["deployer"]]
-    args = target_spec.get("constructor_args", [])
+
+    # Helper contracts the deployer creates first (same source file as the target).
+    aux: Dict[str, str] = {}
+    aux_receipts = []
+    for spec in recipe.data.get("aux", []):
+        art = compile_contract(src, spec["contract"], version, evm)
+        args = [resolve_arg(a, acc, accounts, aux) for a in spec.get("constructor_args", [])]
+        r = chain.send(deployer, None, art.bytecode + abi.encode_args(abi.constructor_types(art.abi), args),
+                       gas=5_000_000)
+        if not receipt_ok(r) or not r.get("contractAddress"):
+            raise RecipeError(f"aux deployment {spec['name']} failed: {r}")
+        aux[spec["name"]] = r["contractAddress"].lower()
+        aux_receipts.append(r)
+
+    args = [resolve_arg(a, acc, accounts, aux) for a in target_spec.get("constructor_args", [])]
     code = artifact.bytecode + abi.encode_args(abi.constructor_types(artifact.abi), args)
-    receipt = chain.send(deployer, None, code, gas=5_000_000)
+    receipt = chain.send(deployer, None, code, value=int(target_spec.get("value_wei", "0")), gas=5_000_000)
     if not receipt_ok(receipt) or not receipt.get("contractAddress"):
         raise RecipeError(f"target deployment failed: {receipt}")
     target = receipt["contractAddress"].lower()
 
+    # setup_receipts[0] stays the target deployment (route B attribution reads it).
     dep = Deployment(
         recipe=recipe, artifact=artifact, target=target, deployer=deployer,
         honest_users=[accounts[i] for i in acc["honest_users"]], actor=accounts[acc["actor"]],
-        setup_receipts=[receipt],
+        setup_receipts=[receipt, *aux_receipts], aux=aux,
     )
     for step in recipe["setup"]:
         sender = _account(step["from"], acc, accounts)
         fn = step.get("function")
         data = "0x"
         if fn:
-            data = "0x" + artifact.selectors[fn] + abi.encode_args(abi.param_types(fn), step.get("args", []))
+            args = [resolve_arg(a, acc, accounts, aux, target) for a in step.get("args", [])]
+            data = "0x" + artifact.selectors[fn] + abi.encode_args(abi.param_types(fn), args)
         r = chain.send(sender, target, data, value=int(step.get("value_wei", "0")))
         if not receipt_ok(r):
             raise RecipeError(f"trusted setup step failed: {step}")
