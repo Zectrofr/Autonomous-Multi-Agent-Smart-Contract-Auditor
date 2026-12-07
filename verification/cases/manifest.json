@@ -1684,7 +1684,7 @@
       "pending_review": 16
     }
   },
-  "generated_at": "2026-12-07T21:46:39+00:00",
+  "written_at": "2026-12-07T21:46:39+00:00",
   "isolation": {
     "foundry_image": "ghcr.io/foundry-rs/foundry@sha256:0c00cb0bda1ab1b91c9a6bf60f4c76c09c1a8870824b6d4718afbabacf6f9a17",
     "foundry_version": "1.8.1",
