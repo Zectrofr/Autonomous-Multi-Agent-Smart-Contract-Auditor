@@ -72,5 +72,40 @@ class ExportShape(unittest.TestCase):
         self.assertIsNone(by["u3"]["manifest_valid"])
 
 
+class ExportReadsCanonicalResults(unittest.TestCase):
+    """A real run stores a compact pointer in the summary; the full AttemptResult is on disk."""
+
+    def test_job_result_path_and_untested_marker_are_read(self):
+        root = Path(tempfile.mkdtemp())
+        run = root / "r2"
+        adir = run / "verification" / "job-1.t2"
+        adir.mkdir(parents=True)
+        full = _result("job-1.t2", "f:job", "UNCONFIRMED", "COMPLETED", "NO_VIOLATION_ESTABLISHED")
+        (adir / "attempt_result.json").write_text(json.dumps(full), encoding="utf-8")
+        udir = run / "pipeline" / "untested"
+        udir.mkdir(parents=True)
+        (udir / "f_un.json").write_text(json.dumps(
+            _result("untested.1", "f:un", None, "NOT_TESTED", "UNSUPPORTED_TARGET", valid=None)),
+            encoding="utf-8")
+        rows = [
+            {"rank": 1, "finding_id": "f:job", "decision": "job", "case_id": None,
+             "outcome": {"attempt_id": "job-1.t2", "execution_status": "COMPLETED", "verdict": "UNCONFIRMED",
+                         "reason_code": "NO_VIOLATION_ESTABLISHED",
+                         "result_path": "artifacts/r2/verification/job-1.t2/manifest.json"}},
+            {"rank": 2, "finding_id": "f:un", "decision": "unsupported", "case_id": None,
+             "outcome": {"attempt_id": "untested.1", "execution_status": "NOT_TESTED",
+                         "verdict": None, "reason_code": "UNSUPPORTED_TARGET"}},
+        ]
+        (run / "pipeline").mkdir(exist_ok=True)
+        (run / "pipeline" / "summary.json").write_text(json.dumps({"rows": rows}), encoding="utf-8")
+        out = export_run("r2", root)
+        recs = {json.loads(l)["attempt_id"]: json.loads(l)
+                for l in Path(out["attempts_jsonl"]).read_text().splitlines()}
+        # the compact summary pointer lacks oracle_id; the canonical file on disk has it
+        self.assertEqual(recs["job-1.t2"]["oracle_id"], full["oracle_id"])
+        self.assertEqual(recs["job-1.t2"]["evidence_manifest_ref"]["path"], full["evidence_manifest_ref"]["path"])
+        self.assertEqual(recs["untested.1"]["execution_status"], "NOT_TESTED")
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -60,7 +60,23 @@ def collect(run_dir: Path) -> List[Dict[str, Any]]:
         outcome = row.get("outcome")
         if not outcome:
             continue
-        result = _attempt_result(outcome)
+        # The summary row carries only a compact pointer. The canonical AttemptResult (all shared
+        # fields) is written per attempt next to its manifest, or, for untested findings, in the
+        # untested marker. Read it from there so the export is exactly what the verifier recorded.
+        source = None
+        if row.get("decision") == "job":
+            result_path = outcome.get("result_path")   # <run>/verification/<attempt>/manifest.json
+            if result_path:
+                cand = Path(result_path).with_name("attempt_result.json")
+                if not cand.is_absolute() and not cand.is_file():
+                    cand = run_dir / Path(*Path(result_path).parts[-3:]).with_name("attempt_result.json")
+                if cand.is_file():
+                    source = json.loads(cand.read_text(encoding="utf-8"))
+        else:
+            marker = run_dir / "pipeline" / "untested" / f"{row['finding_id'].replace(':', '_')}.json"
+            if marker.is_file():
+                source = json.loads(marker.read_text(encoding="utf-8"))
+        result = _attempt_result(source if source is not None else outcome)
         target = by_case.get(row.get("case_id"))
         ref = result.get("evidence_manifest_ref") or {}
         sidecar = {
