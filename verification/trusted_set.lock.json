@@ -18,7 +18,7 @@
     },
     {
       "path": "verification/attempt.py",
-      "sha256": "c339cc1e72285b8bfd69c3b27277c830f5df2a596559630ed7ce062cadbb9d08"
+      "sha256": "26e4bf63f9887982f4e48d885becdba637a94d70577cfb1b5ea3f64749b4ed0f"
     },
     {
       "path": "verification/chain.py",
@@ -54,7 +54,7 @@
     },
     {
       "path": "verification/forge_route.py",
-      "sha256": "d066e7d1b86acd4227f3ef19bb734623355b22dac2ef0679533e0927d5a27b33"
+      "sha256": "e575ab737c4c244b853d506e7dbe64e59da29733029bf0a1727bcb997c0fb22e"
     },
     {
       "path": "verification/harness.py",
@@ -94,7 +94,7 @@
     },
     {
       "path": "verification/recipe.py",
-      "sha256": "712563d5c3ed5cb2ec213f3b7c47e96403dc64ef26d5f7799598b96640dcaca3"
+      "sha256": "342934bcfcff5b2f1778380d11642ad5146d08113d1a915fb6a4cdc7f8bfa339"
     },
     {
       "path": "verification/recipes/access-faulty.json",

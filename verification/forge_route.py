@@ -34,13 +34,14 @@ from .chain import DEFAULT_ACCOUNT_BALANCE_ETH, GENESIS_TIMESTAMP
 from .compiler import Artifact, compile_contract
 from .policy import CHEATCODE_ADDRESS
 from .proposal import Proposal
-from .recipe import REPO_ROOT, Recipe
+from .recipe import REPO_ROOT, Recipe, step_delay_s
 from .toolchain import EVM_VERSION, SOLC_VERSION, foundry_bin
 
 ROUTE_A = "A:forge-simulation"
 TEMPLATE = Path(__file__).resolve().parent / "forge" / "foundry.toml"
 PRANK_SELECTOR = "47e50cce"   # prank(address,address)
 LOAD_SELECTOR = "667f9d70"    # load(address,bytes32): read-only storage read by the harness oracle
+WARP_SELECTOR = "e5d6bf02"    # warp(uint256): only with a recipe time policy, written by the harness
 EXECUTION_CHEATCODES = (PRANK_SELECTOR, LOAD_SELECTOR)
 VIOLATED_REASON = "AMASCA:VIOLATED"
 FORGE_TIMEOUT_S = 300
@@ -291,8 +292,12 @@ def generate_harness(recipe: Recipe, proposal: Proposal, target: Artifact,
     step_meta: List[Dict[str, Any]] = []
     artifacts_by_ref: Dict[str, Artifact] = {"$victim": target}
     n_deployed = 0
+    delay = step_delay_s(recipe)
     for i, step in enumerate(proposal.steps):
         value = int(step.get("value_wei", "0"))
+        if delay:
+            # recipe time policy: step i runs (i+1)*delay after setup, as in route B (one block per step)
+            w(f"        vm.warp({HARNESS_TIMESTAMP + (i + 1) * delay}); // recipe time policy\n")
         if step["op"] == "deploy":
             art = proposal_builds[i]
             types = abi.constructor_types(art.abi)
@@ -344,7 +349,11 @@ def generate_harness(recipe: Recipe, proposal: Proposal, target: Artifact,
     }
 }
 ''')
-    return {"source": "".join(lines), "setup_audit": audit, "steps": step_meta}
+    time_policy = None
+    if delay:
+        time_policy = {"step_delay_s": delay,
+                       "warps": [HARNESS_TIMESTAMP + (i + 1) * delay for i in range(len(proposal.steps))]}
+    return {"source": "".join(lines), "setup_audit": audit, "steps": step_meta, "time_policy": time_policy}
 
 
 # ------------------------------------------------------------------- running
@@ -362,7 +371,8 @@ def _forge(args: List[str], root: Path, timeout: float) -> subprocess.CompletedP
                           timeout=timeout, env=_clean_env())
 
 
-def _cheatcode_misuse(traces: List[Any]) -> List[str]:
+def _cheatcode_misuse(traces: List[Any], allow_warp: bool = False) -> List[str]:
+    allowed = EXECUTION_CHEATCODES + ((WARP_SELECTOR,) if allow_warp else ())
     problems = []
     for kind, trace in traces:
         arena = trace.get("arena", [])
@@ -377,7 +387,7 @@ def _cheatcode_misuse(traces: List[Any]) -> List[str]:
             data = str(t.get("data", "")).lower().removeprefix("0x")
             if caller != harness:
                 problems.append(f"{kind}: cheatcode called by {caller}, not the harness")
-            elif kind == "Execution" and not data.startswith(EXECUTION_CHEATCODES):
+            elif kind == "Execution" and not data.startswith(allowed):
                 problems.append(f"{kind}: harness used cheatcode 0x{data[:8]} inside the check window")
     return problems
 
@@ -439,7 +449,7 @@ def run_route_a(recipe: Recipe, proposal: Proposal, target: Artifact,
     if len(suites) != 1:
         raise ForgeRouteError("harness test result not found in forge output")
     res = suites[0]["test_results"]["test_amasca_check()"]
-    misuse = _cheatcode_misuse(res.get("traces") or [])
+    misuse = _cheatcode_misuse(res.get("traces") or [], allow_warp=bool(gen.get("time_policy")))
     if misuse:
         raise ForgePolicyViolation("; ".join(misuse))
 
@@ -458,6 +468,7 @@ def run_route_a(recipe: Recipe, proposal: Proposal, target: Artifact,
         "forge_reason": reason,
         "harness_logs": res.get("decoded_logs", []),
         "setup_audit": gen["setup_audit"],
+        "time_policy": gen.get("time_policy"),
         "steps": gen["steps"],
         "effective_config": effective,
         "wall_time_ms": int((time.perf_counter() - t0) * 1000),
