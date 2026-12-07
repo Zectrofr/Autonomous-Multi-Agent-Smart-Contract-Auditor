@@ -1,0 +1,18 @@
+{
+  "author": "hand-authored reference trigger (Member 1)",
+  "description": "EVALUATOR-ONLY. Withdraw 10 ether with no recorded balance.",
+  "evaluator_only": true,
+  "property_id": "ACCESS-INTEGRITY-02",
+  "proposal_id": "ref:case:sb-wallet-04-confused-sign:v1",
+  "schema": "amasca.proposal/v1",
+  "steps": [
+    {
+      "args": [
+        "10000000000000000000"
+      ],
+      "function": "withdraw(uint256)",
+      "op": "call",
+      "to": "$victim"
+    }
+  ]
+}

@@ -1,0 +1,22 @@
+{
+  "author": "hand-authored reference trigger (Member 1)",
+  "description": "EVALUATOR-ONLY. Call the misnamed constructor, then withdraw as the new owner.",
+  "evaluator_only": true,
+  "property_id": "ACCESS-INTEGRITY-02",
+  "proposal_id": "ref:case:sb-incorrect-constructor-name1:v1",
+  "schema": "amasca.proposal/v1",
+  "steps": [
+    {
+      "args": [],
+      "function": "IamMissing()",
+      "op": "call",
+      "to": "$victim"
+    },
+    {
+      "args": [],
+      "function": "withdraw()",
+      "op": "call",
+      "to": "$victim"
+    }
+  ]
+}

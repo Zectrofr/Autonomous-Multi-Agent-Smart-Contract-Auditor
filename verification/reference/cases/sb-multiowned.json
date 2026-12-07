@@ -1,0 +1,24 @@
+{
+  "author": "hand-authored reference trigger (Member 1)",
+  "description": "EVALUATOR-ONLY. Register the actor as an owner, then withdrawAll.",
+  "evaluator_only": true,
+  "property_id": "ACCESS-INTEGRITY-02",
+  "proposal_id": "ref:case:sb-multiowned:v1",
+  "schema": "amasca.proposal/v1",
+  "steps": [
+    {
+      "args": [
+        "$actor"
+      ],
+      "function": "newOwner(address)",
+      "op": "call",
+      "to": "$victim"
+    },
+    {
+      "args": [],
+      "function": "withdrawAll()",
+      "op": "call",
+      "to": "$victim"
+    }
+  ]
+}

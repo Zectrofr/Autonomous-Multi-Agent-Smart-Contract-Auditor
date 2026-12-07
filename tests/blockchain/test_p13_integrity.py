@@ -327,7 +327,9 @@ class ScopedVerdicts(unittest.TestCase):
         self.assertEqual(scope, {
             "property_id": m["property_id"], "environment_id": r["environment_id"], "case_id": "reentrancy-faulty",
             "proposal_id": "ref:reentrancy:drain-v1", "actor_model_sha256": canonical_sha256(m["actor_privileges"]),
-            "recipe_pinned": True})
+            "recipe_pinned": True, "recipe_reviewed": True,
+            "isolation": m["environment"]["isolation"]["mode"]})
+        self.assertIn(scope["isolation"], ("container", "host-process"))
 
     def test_unsupported_recipe(self):
         recipe = recipe_copy("reentrancy-faulty", case_id="reentrancy-faulty-unsupported",

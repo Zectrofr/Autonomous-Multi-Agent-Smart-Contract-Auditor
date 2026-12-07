@@ -1,0 +1,35 @@
+{
+  "author": "hand-authored reference trigger (Member 1)",
+  "description": "EVALUATOR-ONLY. Deploy the re-entrancy driver bound to the target, stake 1 ether, withdraw and re-enter, then collect.",
+  "evaluator_only": true,
+  "property_id": "HONEST-DEPOSITOR-SOLVENCY-02",
+  "proposal_id": "ref:case:sb-reentrancy-simple:v1",
+  "schema": "amasca.proposal/v1",
+  "steps": [
+    {
+      "args": [
+        "$victim",
+        "0xc0e317fb",
+        "0x5fd8c710",
+        "12",
+        false
+      ],
+      "contract": "ReentrancyDriver",
+      "op": "deploy",
+      "source": "ReentrancyDriver.sol"
+    },
+    {
+      "args": [],
+      "function": "attack()",
+      "op": "call",
+      "to": "$deployed:0",
+      "value_wei": "1000000000000000000"
+    },
+    {
+      "args": [],
+      "function": "collect()",
+      "op": "call",
+      "to": "$deployed:0"
+    }
+  ]
+}

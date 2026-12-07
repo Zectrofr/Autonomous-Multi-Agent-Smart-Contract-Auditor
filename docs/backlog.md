@@ -6,7 +6,7 @@ Logged instead of done, per the build-first rule. Integrity rules are never defe
 
 | id | item | from |
 |---|---|---|
-| B1-1 | Run Anvil / forge in isolated workers with process, memory, disk and network limits and a restricted RPC proxy (spec p.4). Today they are host processes; the method policy lives in the Python client. | P1.1, P1.2, P1.3 |
+| B1-1 | **Done in P4** (`verification/sandbox.py`): solc, forge and Anvil run in pinned-digest containers with memory/CPU/pids/time limits, read-only rootfs, no network for solc/forge, and Anvil reachable only through an allowlisting RPC proxy. Host processes remain as the labelled fallback. Open: disk quota (tmpfs size only) and a warm worker pool (B4-5). | P1.1, P1.2, P1.3 |
 | B1-2 | Send window transactions as raw transactions signed by a verifier-held key instead of Anvil's unlocked dev account. | P1.1 |
 | B1-3 | Sign the evidence manifest (and later commit it to the registry); today it proves internal consistency only. | P1.2 |
 | B1-4 | Record the lock's own sha256 in each manifest, so a bundle can be validated against the lock it was produced under after a deliberate lock regeneration (today validation uses the current lock, so old bundles turn INVALID). | P1.3 |
@@ -15,7 +15,7 @@ Logged instead of done, per the build-first rule. Integrity rules are never defe
 | B1-7 | Independent validation runs in a separate process from a fresh copy, but from the same checkout. Run it from a clean clone or a second machine. | P1.3 |
 | B1-8 | Window budget is checked after each step; a single hung RPC is bounded only by the client's 60 s HTTP timeout. Add a per-call deadline. | P1.3 |
 | B1-9 | On a forge timeout only the forge process is killed; child solc processes may outlive it briefly on Windows. Kill the process tree. | P1.3 |
-| B1-10 | ABI encoder supports only `address`, `uint256` and `bool`. | P1.1 |
+| B1-10 | ABI encoder supports `address`, `uint256`, `bool` and (P4) dynamic `bytes`. Still missing: `string`, arrays, fixed `bytesN`, other int widths. | P1.1 |
 | B1-11 | P1.3 suite takes about 2.5 min (full blockchain suite about 3.8 min); share Anvil-free cases or parallelise if it slows the loop. | P1.3 |
 
 ## Member 1 (P3 pipeline)
@@ -24,8 +24,20 @@ Logged instead of done, per the build-first rule. Integrity rules are never defe
 |---|---|---|
 | B3-1 | `agent/app.py` is a standard-library placeholder page. Replace it with the planned TypeScript frontend over a small API (joint decision with Member 2). | P3.3 |
 | B3-2 | The registry signs with Anvil's unlocked dev accounts (same as B1-2) and persists through `anvil_dumpState` / `anvil_loadState`. Use a verifier-held issuer key and signed raw transactions. | P3.3 |
-| B3-3 | Agent workers are host processes (B1-1 still open). Model output only reaches the verifier as data-only proposals plus Solidity that the P1 policy compiles and checks, but solc and forge still run unsandboxed. | P3.2 |
+| B3-3 | Agent workers are host processes (B1-1 now covers solc/forge/Anvil; the agent process itself is not containerised). Model output only reaches the verifier as data-only proposals plus Solidity that the P1 policy compiles and checks, but solc and forge still run unsandboxed. | P3.2 |
 | B3-4 | A resumed try that adopts a finished attempt does not re-add that try's token counts to the job totals (they stay in the AttemptResult and completion.json). | P3.2 |
 | B3-5 | Every try copies the whole trusted set and runs route A plus two replays (about 20-30 s). Fine for fixtures; profile before scaling. | P3.2 |
 | B3-6 | Fixture-seed findings get a constant heuristic score (0.5). Replace the heuristic with the trained ranker once reviewed labels exist (P4). | P3.1 |
 | B3-7 | Uploads in the minimal view are scanned only; testing an arbitrary contract needs a recipe (setup, actor model, property) for it. | P3.3 |
+
+## Member 1 (P4 case scaling)
+
+| id | item | from |
+|---|---|---|
+| B4-1 | Time-dependent cases (e.g. the Put/Collect time-lock honeypots) are excluded: route A runs the whole window at one block timestamp. Add a per-step `vm.warp` / Anvil timestamp policy that both routes share. | P4 |
+| B4-2 | All 16 case recipes are UNREVIEWED, so the batch accepts none. Review them with `docs/member1/case-review-sheet.md`, then `cases review`, `lock --write`, `cases run`. A second reviewer before the set is frozen for P6 is recommended. | P4 |
+| B4-3 | Excluded picks were compile-checked once while authoring; their sources are not in the repository. Re-run those checks from a pinned dataset fetch inside `verification.cases run`. | P4 |
+| B4-4 | The case set is not wired into the agent pipeline yet (`agent/targets.py` reads only `verification/recipes/`). Add case recipes as approved targets once the scanner integration lands. | P4 |
+| B4-5 | Container mode starts three containers per Anvil replay (node, proxy, network) and one per solc/forge call; about 2-4 s overhead each. Reuse a warm worker pool if the batch grows. | P4 |
+| B4-6 | SolidiFI host contracts have an ambiguous licence ("retain their original licenses"); their sources are referenced by path and sha256 only, never copied. | P4 |
+| B4-7 | Only 0.4.x cases were accepted. 0.5.x is covered by compile tests; add a 0.5.x / 0.8.x base case per class when the corpus offers one with an honest deposit path. | P4 |

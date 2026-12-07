@@ -44,6 +44,10 @@ TRUSTED_CODE = (
     "verification/trusted_set.py",
     "verification/lock.py",
     "verification/redecide.py",
+    "verification/toolchain.py",
+    "verification/solc_pins.json",
+    "verification/sandbox.py",
+    "verification/rpc_proxy.py",
 )
 
 

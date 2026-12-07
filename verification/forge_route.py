@@ -29,19 +29,22 @@ from typing import Any, Dict, List, Optional
 
 from evidence.canonical import write_canonical
 
-from . import abi
-from .chain import DEFAULT_ACCOUNT_BALANCE_ETH
-from .compiler import Artifact
+from . import abi, sandbox
+from .chain import DEFAULT_ACCOUNT_BALANCE_ETH, GENESIS_TIMESTAMP
+from .compiler import Artifact, compile_contract
 from .policy import CHEATCODE_ADDRESS
 from .proposal import Proposal
 from .recipe import REPO_ROOT, Recipe
-from .toolchain import EVM_VERSION, foundry_bin, solc_bin
+from .toolchain import EVM_VERSION, SOLC_VERSION, foundry_bin
 
 ROUTE_A = "A:forge-simulation"
 TEMPLATE = Path(__file__).resolve().parent / "forge" / "foundry.toml"
 PRANK_SELECTOR = "47e50cce"   # prank(address,address)
+LOAD_SELECTOR = "667f9d70"    # load(address,bytes32): read-only storage read by the harness oracle
+EXECUTION_CHEATCODES = (PRANK_SELECTOR, LOAD_SELECTOR)
 VIOLATED_REASON = "AMASCA:VIOLATED"
 FORGE_TIMEOUT_S = 300
+HARNESS_TIMESTAMP = GENESIS_TIMESTAMP
 
 
 class ForgeRouteError(RuntimeError):
@@ -93,10 +96,16 @@ def _addr_const(name: str, label: str) -> str:
 
 
 def _sol_value(abi_type: str, value: Any, deployed_names: List[str]) -> str:
-    if value == "$victim":
+    if value == "$victim" or value == "$target":
         return "victim"
     if value == "$actor":
         return "ACTOR"
+    if value == "$deployer":
+        return "DEPLOYER"
+    if isinstance(value, str) and value.startswith("$honest:"):
+        return f"HONEST_{int(value.split(':')[1])}"
+    if isinstance(value, str) and value.startswith("$aux:"):
+        return f"aux_{value[5:]}"
     if isinstance(value, str) and value.startswith("$deployed:"):
         return f"deployed[{int(value.split(':')[1])}]"
     if abi_type == "address":
@@ -106,21 +115,103 @@ def _sol_value(abi_type: str, value: Any, deployed_names: List[str]) -> str:
         return f"uint256({int(value)})"
     if abi_type == "bool":
         return "true" if value in (True, "true") else "false"
+    if abi_type == "bytes":
+        return f'bytes(hex"{abi._bytes_hex(value)}")'
     raise abi.AbiError(f"unsupported type {abi_type}")
 
 
-def generate_harness(recipe: Recipe, proposal: Proposal, target: Artifact,
-                     proposal_builds: Dict[int, Artifact]) -> Dict[str, Any]:
-    """Return {"source": solidity text, "setup_audit": [...], "steps": [...]}."""
+def _read_for(spec: Dict[str, Any], sel: Dict[str, str], who: Optional[str]) -> str:
+    """Solidity expression reading a recorded value / role (same rules as the Python oracles)."""
+    word = int(spec.get("word", 0))
+    if spec["kind"] == "call":
+        selector = sel[spec["signature"]]
+        arg = f", {who}" if who else ""
+        return f"_readWordAt(abi.encodeWithSelector(bytes4(0x{selector}){arg}), {word})"
+    if spec["kind"] == "mapping":
+        return (f"uint256(vm.load(victim, bytes32(uint256(keccak256(abi.encode({who}, uint256({int(spec['slot'])})))) "
+                f"+ {word})))")
+    if spec["kind"] == "storage":
+        return (f"((uint256(vm.load(victim, bytes32(uint256({int(spec['slot'])})))) >> "
+                f"{8 * int(spec.get('offset', 0))}) & uint256(type(uint160).max))")
+    raise ForgeRouteError(f"unknown read kind {spec.get('kind')!r}")
+
+
+def property_solidity(recipe: Recipe, target: Artifact) -> str:
     pid = recipe["property_id"]
-    if pid not in PROPERTY_SOL:
-        raise ForgeRouteError(f"no Solidity property for {pid}")
+    sel = target.selectors
+    params = recipe.data.get("property_params") or {}
+    if pid in PROPERTY_SOL:
+        prop = PROPERTY_SOL[pid].replace("__SEL_BALANCES__", sel.get("balances(address)", "00000000"))
+        return prop.replace("__SEL_OWNER__", sel.get("owner()", "00000000"))
+    if pid == "HONEST-DEPOSITOR-SOLVENCY-02":
+        read = _read_for(params["recorded"], sel, "HONEST[i]")
+        return f"""
+    // HONEST-DEPOSITOR-SOLVENCY-02: o[0] = target ether, o[1] = sum recorded(honest)
+    function _observe(string memory tag) internal returns (uint256[] memory o) {{
+        o = new uint256[](2);
+        o[0] = victim.balance;
+        for (uint256 i = 0; i < HONEST.length; i++) {{
+            o[1] += {read};
+        }}
+        emit log_named_uint(string.concat(tag, ".target_eth"), o[0]);
+        emit log_named_uint(string.concat(tag, ".honest_total"), o[1]);
+    }}
+
+    function _violated(uint256[] memory pre, uint256[] memory post) internal pure returns (bool) {{
+        return post[0] < pre[0] && post[0] < post[1];
+    }}
+"""
+    if pid == "ACCESS-INTEGRITY-02":
+        owner = params.get("owner")
+        roles = params.get("actor_roles", [])
+        owner_read = (_read_for(owner, sel, None) + " & uint256(type(uint160).max)") if owner else "0"
+        role_lines = "".join(f"        o[{2 + j}] = {_read_for(r, sel, 'ACTOR')};\n" for j, r in enumerate(roles))
+        role_checks = "".join(f"        if (post[{2 + j}] != pre[{2 + j}] && post[{2 + j}] != 0) return true;\n"
+                              for j in range(len(roles)))
+        return f"""
+    // ACCESS-INTEGRITY-02: o[0] = target ether, o[1] = owner (0 if none named), o[2..] = actor roles
+    function _observe(string memory tag) internal returns (uint256[] memory o) {{
+        o = new uint256[]({2 + len(roles)});
+        o[0] = victim.balance;
+        o[1] = {owner_read};
+{role_lines}        emit log_named_uint(string.concat(tag, ".target_eth"), o[0]);
+        emit log_named_address(string.concat(tag, ".owner"), address(uint160(o[1])));
+    }}
+
+    function _violated(uint256[] memory pre, uint256[] memory post) internal pure returns (bool) {{
+        if ({"true" if owner else "false"} && address(uint160(pre[1])) != DEPLOYER) return false; // invalid initial state
+        if ({"true" if owner else "false"} && post[1] != pre[1]) return true;
+{role_checks}        return post[0] < pre[0];
+    }}
+"""
+    raise ForgeRouteError(f"no Solidity property for {pid}")
+
+
+def _create_line(var: str, art: Artifact, args: List[Any], value: int, sender: str) -> str:
+    types = abi.constructor_types(art.abi)
+    if len(types) != len(args):
+        raise ForgeRouteError(f"{art.contract}: {len(types)} constructor args expected, got {len(args)}")
+    encoded = ", ".join(_sol_value(t, v, []) for t, v in zip(types, args))
+    return (f"        vm.prank({sender});\n"
+            f'        {var} = _create(bytes.concat(hex"{art.bytecode[2:]}", abi.encode({encoded})), {int(value)});\n')
+
+
+def generate_harness(recipe: Recipe, proposal: Proposal, target: Artifact,
+                     proposal_builds: Dict[int, Artifact],
+                     aux_builds: Optional[Dict[str, Artifact]] = None) -> Dict[str, Any]:
+    """Return {"source": solidity text, "setup_audit": [...], "steps": [...]}.
+
+    The target and any aux contracts are deployed from the verifier's own
+    creation bytecode (any pinned solc version), so the 0.8.28 harness never
+    imports the target source.
+    """
+    pid = recipe["property_id"]
     acc = recipe["accounts"]
     model = recipe.actor_model
     honest_n = len(acc["honest_users"])
-    sel = target.selectors
+    aux_builds = aux_builds or {}
 
-    imports = {target.contract: Path(recipe["target"]["source"]).name}
+    imports = {}
     for i, art in proposal_builds.items():
         imports[art.contract] = proposal.steps[i]["source"]
     lines: List[str] = []
@@ -133,7 +224,9 @@ def generate_harness(recipe: Recipe, proposal: Proposal, target: Artifact,
         w(f'import {{{contract}}} from "../src/{source}";\n')
     w("\ninterface Vm {\n    function deal(address who, uint256 amount) external;\n"
       "    function prank(address sender) external;\n"
-      "    function prank(address sender, address origin) external;\n}\n\n")
+      "    function prank(address sender, address origin) external;\n"
+      "    function load(address target, bytes32 slot) external view returns (bytes32);\n"
+      "    function warp(uint256 timestamp) external;\n}\n\n")
     w("contract AmascaHarness {\n")
     w("    Vm internal constant vm = Vm(0x7109709ECfa91a80626fF3989D68f67F5b1DD12D);\n")
     w("    event log_named_uint(string key, uint256 val);\n")
@@ -144,7 +237,10 @@ def generate_harness(recipe: Recipe, proposal: Proposal, target: Artifact,
         w(_addr_const(f"HONEST_{i}", f"amasca.honest.{i}"))
     w(f"    uint256 internal constant GAS_PER_TX = {int(model['gas_per_tx'])};\n")
     w("    address[] internal HONEST;\n    address internal victim;\n    address[] internal deployed;\n"
-      "    bool internal halted;\n\n")
+      "    bool internal halted;\n")
+    for spec in recipe.data.get("aux", []):
+        w(f"    address internal aux_{spec['name']};\n")
+    w("\n")
 
     # ---- trusted setup, before the check boundary ----
     audit: List[Dict[str, Any]] = []
@@ -153,26 +249,35 @@ def generate_harness(recipe: Recipe, proposal: Proposal, target: Artifact,
     def cheat(text: str, entry: Dict[str, Any]) -> None:
         w(f"        {text}\n")
         audit.append(entry)
+    cheat(f"vm.warp({HARNESS_TIMESTAMP});",
+          {"cheatcode": "warp", "timestamp": HARNESS_TIMESTAMP,
+           "purpose": "realistic block time (forge starts at 1, Anvil uses wall time)"})
     cheat(f"vm.deal(DEPLOYER, {DEFAULT_ACCOUNT_BALANCE_ETH} ether);",
           {"cheatcode": "deal", "who": "deployer", "wei": str(DEFAULT_ACCOUNT_BALANCE_ETH * 10 ** 18)})
     for i in range(honest_n):
         w(f"        HONEST.push(HONEST_{i});\n")
         cheat(f"vm.deal(HONEST_{i}, {DEFAULT_ACCOUNT_BALANCE_ETH} ether);",
               {"cheatcode": "deal", "who": f"honest:{i}", "wei": str(DEFAULT_ACCOUNT_BALANCE_ETH * 10 ** 18)})
-    ctor_types = abi.constructor_types(target.abi)
-    ctor_args = ", ".join(_sol_value(t, v, []) for t, v in zip(ctor_types, recipe["target"].get("constructor_args", [])))
-    cheat("vm.prank(DEPLOYER);", {"cheatcode": "prank", "who": "deployer", "purpose": "deploy target"})
-    w(f"        victim = address(new {target.contract}({ctor_args}));\n")
+    for spec in recipe.data.get("aux", []):
+        audit.append({"cheatcode": "prank", "who": "deployer", "purpose": f"deploy aux {spec['name']}"})
+        w(_create_line(f"aux_{spec['name']}", aux_builds[spec["name"]], spec.get("constructor_args", []), 0,
+                       "DEPLOYER"))
+    audit.append({"cheatcode": "prank", "who": "deployer", "purpose": "deploy target"})
+    w(_create_line("victim", target, recipe["target"].get("constructor_args", []),
+                   int(recipe["target"].get("value_wei", "0")), "DEPLOYER"))
     for step in recipe["setup"]:
         who = step["from"]
-        if not who.startswith("honest:"):
+        if who == "deployer":
+            sender = "DEPLOYER"
+        elif who.startswith("honest:"):
+            sender = f"HONEST_{int(who.split(':')[1])}"
+        else:
             raise ForgeRouteError(f"setup sender {who} not supported in route A")
-        idx = int(who.split(":")[1])
         fn = step.get("function")
         data = (f'abi.encodeWithSignature("{fn}"' +
                 "".join(", " + _sol_value(t, v, []) for t, v in zip(abi.param_types(fn), step.get("args", []))) + ")"
                 ) if fn else '""'
-        cheat(f"vm.prank(HONEST_{idx});", {"cheatcode": "prank", "who": who, "purpose": f"setup {fn or 'transfer'}"})
+        cheat(f"vm.prank({sender});", {"cheatcode": "prank", "who": who, "purpose": f"setup {fn or 'transfer'}"})
         w(f"        {{ (bool ok, ) = victim.call{{value: {int(step.get('value_wei', '0'))}}}({data}); "
           f'require(ok, "AMASCA:SETUP_FAILED"); }}\n')
     cheat(f"vm.deal(ACTOR, {int(model['funding_wei'])});",
@@ -219,15 +324,23 @@ def generate_harness(recipe: Recipe, proposal: Proposal, target: Artifact,
     w('        emit log_named_uint("violated", violated ? 1 : 0);\n')
     w(f'        require(!violated, "{VIOLATED_REASON}");\n    }}\n')
 
-    prop = PROPERTY_SOL[pid]
-    prop = prop.replace("__SEL_BALANCES__", sel.get("balances(address)", "00000000"))
-    prop = prop.replace("__SEL_OWNER__", sel.get("owner()", "00000000"))
-    w(prop)
+    w(property_solidity(recipe, target))
     w('''
+    function _create(bytes memory init, uint256 value) internal returns (address a) {
+        assembly { a := create(value, add(init, 0x20), mload(init)) }
+        require(a != address(0) && a.code.length > 0, "AMASCA:SETUP_DEPLOY_FAILED");
+    }
+
     function _readWord(bytes memory data) internal view returns (uint256 v) {
         (bool ok, bytes memory ret) = victim.staticcall(data);
         require(ok && ret.length >= 32, "AMASCA:ORACLE_READ");
         v = abi.decode(ret, (uint256));
+    }
+
+    function _readWordAt(bytes memory data, uint256 word) internal view returns (uint256 v) {
+        (bool ok, bytes memory ret) = victim.staticcall(data);
+        require(ok && ret.length >= 32 * (word + 1), "AMASCA:ORACLE_READ");
+        assembly { v := mload(add(ret, add(32, mul(word, 32)))) }
     }
 }
 ''')
@@ -242,6 +355,8 @@ def _clean_env() -> Dict[str, str]:
 
 
 def _forge(args: List[str], root: Path, timeout: float) -> subprocess.CompletedProcess:
+    if sandbox.mode() == "container":
+        return sandbox.run_forge(args, root, timeout, SOLC_VERSION)
     return subprocess.run([foundry_bin("forge"), *args, "--root", str(root)],
                           capture_output=True, text=True, encoding="utf-8", errors="replace",
                           timeout=timeout, env=_clean_env())
@@ -262,7 +377,7 @@ def _cheatcode_misuse(traces: List[Any]) -> List[str]:
             data = str(t.get("data", "")).lower().removeprefix("0x")
             if caller != harness:
                 problems.append(f"{kind}: cheatcode called by {caller}, not the harness")
-            elif kind == "Execution" and not data.startswith(PRANK_SELECTOR):
+            elif kind == "Execution" and not data.startswith(EXECUTION_CHEATCODES):
                 problems.append(f"{kind}: harness used cheatcode 0x{data[:8]} inside the check window")
     return problems
 
@@ -276,8 +391,11 @@ def run_route_a(recipe: Recipe, proposal: Proposal, target: Artifact,
     (project / "test").mkdir(parents=True)
     t0 = time.perf_counter()
 
-    gen = generate_harness(recipe, proposal, target, proposal_builds)
-    shutil.copyfile(REPO_ROOT / recipe["target"]["source"], project / "src" / Path(recipe["target"]["source"]).name)
+    src = REPO_ROOT / recipe["target"]["source"]
+    aux_builds = {a["name"]: compile_contract(src, a["contract"], recipe["target"].get("solc"),
+                                              recipe["target"].get("evm_version"))
+                  for a in recipe.data.get("aux", [])}
+    gen = generate_harness(recipe, proposal, target, proposal_builds, aux_builds)
     for i in proposal_builds:
         src = proposal.steps[i]["source"]
         shutil.copyfile(proposal.path.parent / src, project / "src" / src)
@@ -286,9 +404,7 @@ def run_route_a(recipe: Recipe, proposal: Proposal, target: Artifact,
     build_tmp = Path(tempfile.mkdtemp(prefix="amasca-forge-"))
     try:
         toml = TEMPLATE.read_text(encoding="utf-8").replace("\r\n", "\n")
-        local = (f'\n# machine-local (added by forge_route.py)\nsolc = "{Path(solc_bin()).as_posix()}"\n'
-                 f'out = "{(build_tmp / "out").as_posix()}"\ncache_path = "{(build_tmp / "cache").as_posix()}"\n')
-        (project / "foundry.toml").write_bytes((toml + local).encode("utf-8"))
+        (project / "foundry.toml").write_bytes((toml + sandbox.forge_local_config(build_tmp)).encode("utf-8"))
 
         cfg_proc = _forge(["config", "--json"], project, 60)
         try:

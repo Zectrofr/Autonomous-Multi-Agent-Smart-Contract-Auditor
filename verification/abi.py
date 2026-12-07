@@ -1,7 +1,8 @@
-"""Minimal ABI encoding for the static types the fixtures use.
+"""Minimal ABI encoding for the types the fixtures and cases use.
 
 Selectors come from solc's methodIdentifiers (no keccak needed here).
-Supported argument types: address, uint256, bool.
+Supported argument types: address, uint256, bool (static) and bytes (dynamic,
+given as a 0x-prefixed even-length hex string).
 """
 
 from __future__ import annotations
@@ -10,7 +11,8 @@ import re
 from typing import List, Sequence
 
 _SIG = re.compile(r"^([A-Za-z_][A-Za-z0-9_]*)\(([^()]*)\)$")
-SUPPORTED = {"address", "uint256", "bool"}
+SUPPORTED = {"address", "uint256", "bool", "bytes"}
+DYNAMIC = {"bytes"}
 
 
 class AbiError(ValueError):
@@ -57,10 +59,28 @@ def encode_word(abi_type: str, value) -> str:
     raise AbiError(f"unsupported type {abi_type}")
 
 
+def _bytes_hex(value) -> str:
+    if not isinstance(value, str) or not re.fullmatch(r"0x([0-9a-fA-F]{2})*", value):
+        raise AbiError(f"bad bytes value {value!r} (0x-prefixed even-length hex)")
+    return value[2:].lower()
+
+
 def encode_args(types: Sequence[str], values: Sequence) -> str:
     if len(types) != len(values):
         raise AbiError(f"expected {len(types)} args, got {len(values)}")
-    return "".join(encode_word(t, v) for t, v in zip(types, values))
+    head, tail = [], []
+    tail_offset = 32 * len(types)
+    for t, v in zip(types, values):
+        if t in DYNAMIC:
+            data = _bytes_hex(v)
+            n = len(data) // 2
+            padded = data + "0" * ((-len(data)) % 64)
+            head.append(format(tail_offset, "064x"))
+            tail.append(format(n, "064x") + padded)
+            tail_offset += 32 + len(padded) // 2
+        else:
+            head.append(encode_word(t, v))
+    return "".join(head) + "".join(tail)
 
 
 def decode_uint(data: str) -> int:

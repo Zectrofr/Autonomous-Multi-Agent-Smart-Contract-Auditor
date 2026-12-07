@@ -65,6 +65,11 @@ def _words(data: str) -> List[str]:
     return [data[i:i + 64] for i in range(0, len(data), 64)]
 
 
+# The registry persists its local chain between runs: in container mode its node must also
+# allow the state dump/load calls (never granted to verification attempts).
+REGISTRY_NODE_METHODS = ("anvil_dumpState", "anvil_loadState")
+
+
 class LocalRegistry:
     """Context manager: starts Anvil, restores saved state, deploys on first use, saves state on exit."""
 
@@ -78,7 +83,7 @@ class LocalRegistry:
 
     # ---- lifecycle ---------------------------------------------------------
     def __enter__(self) -> "LocalRegistry":
-        self.anvil = Anvil().__enter__()
+        self.anvil = Anvil(extra_methods=REGISTRY_NODE_METHODS).__enter__()
         try:
             accounts = self.rpc("eth_accounts", [])
             self.admin, self.issuer = accounts[0].lower(), accounts[1].lower()

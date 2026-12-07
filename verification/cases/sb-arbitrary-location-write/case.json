@@ -1,0 +1,67 @@
+{
+  "aux": [],
+  "case_id": "sb-arbitrary-location-write",
+  "class": "access-control",
+  "description": "Wallet (bonus codes): PopBonusCode underflows the array length, so UpdateBonusCodeAt can overwrite the private owner and Destroy pays the actor",
+  "family_id": "fam:smartbugs:arbitrary-location-write",
+  "legitimate": {
+    "expect": {
+      "all_tx_ok": true,
+      "sender_received": "$target_balance",
+      "target_paid": "$target_balance"
+    },
+    "steps": [
+      {
+        "args": [],
+        "from": "deployer",
+        "function": "Destroy()"
+      }
+    ]
+  },
+  "params": {
+    "actor_roles": [],
+    "owner": {
+      "kind": "storage",
+      "offset": 0,
+      "slot": 1
+    }
+  },
+  "patch": {
+    "description": "PopBonusCode requires a non-empty array",
+    "edits": 1,
+    "why": "PopBonusCode requires a non-empty array, so the length can no longer underflow and UpdateBonusCodeAt can only write inside the real array, not over the owner slot."
+  },
+  "provenance": {
+    "copy_note": "unmodified apart from CRLF -> LF",
+    "copy_sha256": "bbbdb5367463fd3d1e11b2c569695d8b4734e3f88fcf937a34469a23121b01ab",
+    "dataset": "SmartBugs Curated",
+    "license": "Apache-2.0 (repository LICENSE)",
+    "path": "dataset/access_control/arbitrary_location_write_simple.sol",
+    "repository": "https://github.com/smartbugs/smartbugs-curated",
+    "revision": "230e649123477eff332742a59a1c7cc6dc286cab",
+    "sha256": "296d8ac45ec2653113649443838d8ee51648753f3f9b0284f3cb2cbed1482ecd"
+  },
+  "review": {
+    "date": null,
+    "reviewer": null,
+    "status": "UNREVIEWED"
+  },
+  "schema": "amasca.case/v1",
+  "setup": [
+    {
+      "from": "honest:0",
+      "function": null,
+      "value_wei": "5000000000000000000"
+    },
+    {
+      "from": "honest:1",
+      "function": null,
+      "value_wei": "5000000000000000000"
+    }
+  ],
+  "target": {
+    "contract": "Wallet",
+    "solc": "0.4.25"
+  },
+  "template": "access-owner-integrity/v1"
+}

@@ -1,0 +1,136 @@
+{
+  "schema": "amasca.solc-pins/v1",
+  "source": "https://binaries.soliditylang.org",
+  "versions": {
+    "0.4.11": {
+      "linux-amd64": {
+        "file": "solc-linux-amd64-v0.4.11+commit.68ef5810",
+        "release_sha256": "0a8d138ee245039e6f8312edc024ba3c4739cc3c013b47dc7fc9196a2e327fea",
+        "sha256": "0a8d138ee245039e6f8312edc024ba3c4739cc3c013b47dc7fc9196a2e327fea"
+      },
+      "long_version": "0.4.11+commit.68ef5810",
+      "windows-amd64": {
+        "binary_sha256": "755e79fe673fb9abb450ee153981839090a0f08fa7769579614d873742455fea",
+        "release_file": "solc-windows-amd64-v0.4.11+commit.68ef5810.zip",
+        "release_sha256": "4387ef9733643ed387e5975d2241e423bd8d79c54db90d07a70c62c8c3e1be77"
+      }
+    },
+    "0.4.15": {
+      "linux-amd64": {
+        "file": "solc-linux-amd64-v0.4.15+commit.8b45bddb",
+        "release_sha256": "c71ac6c28bf3b1a425e77e97f5df67a80da3e4c047261875206561c0a110c0cb",
+        "sha256": "c71ac6c28bf3b1a425e77e97f5df67a80da3e4c047261875206561c0a110c0cb"
+      },
+      "long_version": "0.4.15+commit.8b45bddb",
+      "windows-amd64": {
+        "binary_sha256": "9e22db7ba9881a4fa43ee38404f4aba531f7e4b84a8ecf5e9e423062e45564fe",
+        "release_file": "solc-windows-amd64-v0.4.15+commit.8b45bddb.zip",
+        "release_sha256": "be0550cc8fd6d60311eb149fc75152c49fbaee694ee9c0ada7ee06733b9744d6"
+      }
+    },
+    "0.4.18": {
+      "linux-amd64": {
+        "file": "solc-linux-amd64-v0.4.18+commit.9cf6e910",
+        "release_sha256": "898a5e05d3ac08d726b019d2415c1c087a9ae87866cdfa551c08b36b6b45321d",
+        "sha256": "898a5e05d3ac08d726b019d2415c1c087a9ae87866cdfa551c08b36b6b45321d"
+      },
+      "long_version": "0.4.18+commit.9cf6e910",
+      "windows-amd64": {
+        "binary_sha256": "f709c777ad5ba820200953e54b517ed1ec71542c47e9c98193d5a9c2fd3549d1",
+        "release_file": "solc-windows-amd64-v0.4.18+commit.9cf6e910.zip",
+        "release_sha256": "cdd99d6c9a43e87130e57ef44e03a55e38b9bb1ce4a1121b22815d5655c1653a"
+      }
+    },
+    "0.4.19": {
+      "linux-amd64": {
+        "file": "solc-linux-amd64-v0.4.19+commit.c4cbbb05",
+        "release_sha256": "07f89753cdda28054bb6f159a21911716caeb43b3c7659a25f1f2d9dd17bc827",
+        "sha256": "07f89753cdda28054bb6f159a21911716caeb43b3c7659a25f1f2d9dd17bc827"
+      },
+      "long_version": "0.4.19+commit.c4cbbb05",
+      "windows-amd64": {
+        "binary_sha256": "544870fa440427df237c882e41eb9459032f3f8ba48fe6357a1de1c86e05fb7d",
+        "release_file": "solc-windows-amd64-v0.4.19+commit.c4cbbb05.zip",
+        "release_sha256": "12a44c124cd43ea975b00cd5d9d17d5eefe8e338a0f875208338f16a84a8a43f"
+      }
+    },
+    "0.4.22": {
+      "linux-amd64": {
+        "file": "solc-linux-amd64-v0.4.22+commit.4cb486ee",
+        "release_sha256": "fade9ba6dd489ffc3f73e53a13d5f1031325779708e448224970979b8cc86ba7",
+        "sha256": "fade9ba6dd489ffc3f73e53a13d5f1031325779708e448224970979b8cc86ba7"
+      },
+      "long_version": "0.4.22+commit.4cb486ee",
+      "windows-amd64": {
+        "binary_sha256": "699fc07166fbb3a191afd01c483d7876c1e937606b7a1de9243872d9131d52fc",
+        "release_file": "solc-windows-amd64-v0.4.22+commit.4cb486ee.zip",
+        "release_sha256": "7c8a9fcadc6b7b970b904bdd372485ef2af74b8a5fe2439bb16d62fe11617972"
+      }
+    },
+    "0.4.23": {
+      "linux-amd64": {
+        "file": "solc-linux-amd64-v0.4.23+commit.124ca40d",
+        "release_sha256": "c648d299bd21f4c74ce17954706cfc5a7a9fbbd1e8739546ed8754cacd8ca7c2",
+        "sha256": "c648d299bd21f4c74ce17954706cfc5a7a9fbbd1e8739546ed8754cacd8ca7c2"
+      },
+      "long_version": "0.4.23+commit.124ca40d",
+      "windows-amd64": {
+        "binary_sha256": "df099608daafbcc8cc220245ac7e8f463fe9e2c7d0bf59f10f4f9b988d983e68",
+        "release_file": "solc-windows-amd64-v0.4.23+commit.124ca40d.zip",
+        "release_sha256": "28e001925fee2aeb0ed0afa4afb39313182b79a157b30a73df183efee29e306c"
+      }
+    },
+    "0.4.24": {
+      "linux-amd64": {
+        "file": "solc-linux-amd64-v0.4.24+commit.e67f0147",
+        "release_sha256": "665675b9e0431c2572d59d6a7112afbdc752732ea0ce9aecf1a1855f28e02a09",
+        "sha256": "665675b9e0431c2572d59d6a7112afbdc752732ea0ce9aecf1a1855f28e02a09"
+      },
+      "long_version": "0.4.24+commit.e67f0147",
+      "windows-amd64": {
+        "binary_sha256": "ed3adcf61d21a6513b76244dfd3d921515ff974c8c5d5065288a9629b26b4dcc",
+        "release_file": "solc-windows-amd64-v0.4.24+commit.e67f0147.zip",
+        "release_sha256": "0a9f3620a7c9ab63e92cbeb2a6c5ad1e02c023286576b4e61a9baadfa2fec42e"
+      }
+    },
+    "0.4.25": {
+      "linux-amd64": {
+        "file": "solc-linux-amd64-v0.4.25+commit.59dbf8f1",
+        "release_sha256": "c9b268750506b88fe71371100050e9dd1e7edcf8f69da34d1cd09557ecb24580",
+        "sha256": "c9b268750506b88fe71371100050e9dd1e7edcf8f69da34d1cd09557ecb24580"
+      },
+      "long_version": "0.4.25+commit.59dbf8f1",
+      "windows-amd64": {
+        "binary_sha256": "4109b6e5d6f6358d57d6064fa0b6145d93d16ec2ecd5c23633f6bd05ab6a0dcb",
+        "release_file": "solc-windows-amd64-v0.4.25+commit.59dbf8f1.zip",
+        "release_sha256": "bbcf687dea5d26de255fe585e10b3ad7a55f58b4487ad9235994788e7d16c7f4"
+      }
+    },
+    "0.5.17": {
+      "linux-amd64": {
+        "file": "solc-linux-amd64-v0.5.17+commit.d19bba13",
+        "release_sha256": "c35ce7a4d3ffa5747c178b1e24c8541b2e5d8a82c1db3719eb4433a1f19e16f3",
+        "sha256": "c35ce7a4d3ffa5747c178b1e24c8541b2e5d8a82c1db3719eb4433a1f19e16f3"
+      },
+      "long_version": "0.5.17+commit.d19bba13",
+      "windows-amd64": {
+        "binary_sha256": "4db1617288086bd995e058126dce9df19305460e75697e159e503a82bd36e0d2",
+        "release_file": "solc-windows-amd64-v0.5.17+commit.d19bba13.zip",
+        "release_sha256": "b70623f47c66d24ad1aadcdce755d2788fe9cb7000d5c9059e44d5e7fa0060f1"
+      }
+    },
+    "0.8.28": {
+      "linux-amd64": {
+        "file": "solc-linux-amd64-v0.8.28+commit.7893614a",
+        "release_sha256": "9a0fb7e0db2c0641dbae1c5cc645dc686820c83af516226abb1c0a2f76636f25",
+        "sha256": "9a0fb7e0db2c0641dbae1c5cc645dc686820c83af516226abb1c0a2f76636f25"
+      },
+      "long_version": "0.8.28+commit.7893614a",
+      "windows-amd64": {
+        "binary_sha256": "76a71001309810aafd0462d9b2f2612bf19b89550c866140edca26e533de06bc",
+        "release_file": "solc-windows-amd64-v0.8.28+commit.7893614a.exe",
+        "release_sha256": "76a71001309810aafd0462d9b2f2612bf19b89550c866140edca26e533de06bc"
+      }
+    }
+  }
+}

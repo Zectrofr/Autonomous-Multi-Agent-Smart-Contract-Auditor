@@ -1,0 +1,58 @@
+{
+  "aux": [],
+  "case_id": "sb-proxy",
+  "class": "access-control",
+  "description": "Proxy: forward() delegatecalls any callee for anyone, so a callee can overwrite the private owner",
+  "family_id": "fam:smartbugs:proxy",
+  "legitimate": {
+    "expect": {
+      "all_tx_ok": true,
+      "owner_after": "$deployer"
+    },
+    "steps": [
+      {
+        "args": [
+          "$deployer",
+          "0x"
+        ],
+        "from": "deployer",
+        "function": "forward(address,bytes)"
+      }
+    ]
+  },
+  "params": {
+    "actor_roles": [],
+    "owner": {
+      "kind": "storage",
+      "offset": 0,
+      "slot": 0
+    }
+  },
+  "patch": {
+    "description": "forward() is owner-only",
+    "edits": 1,
+    "why": "forward() is owner-only, so an outsider can no longer delegatecall code that rewrites the owner slot."
+  },
+  "provenance": {
+    "copy_note": "unmodified apart from CRLF -> LF",
+    "copy_sha256": "3016dcfca8050200ae9e64d9bfced9bfb6cb106268c10d714aa13d386c1d1e11",
+    "dataset": "SmartBugs Curated",
+    "license": "Apache-2.0 (repository LICENSE)",
+    "path": "dataset/access_control/proxy.sol",
+    "repository": "https://github.com/smartbugs/smartbugs-curated",
+    "revision": "230e649123477eff332742a59a1c7cc6dc286cab",
+    "sha256": "64ff12b96d0abc010d2eef81928c1a6b8b4d1a0180c6b2d6da24d6146646903a"
+  },
+  "review": {
+    "date": null,
+    "reviewer": null,
+    "status": "UNREVIEWED"
+  },
+  "schema": "amasca.case/v1",
+  "setup": [],
+  "target": {
+    "contract": "Proxy",
+    "solc": "0.4.24"
+  },
+  "template": "access-owner-integrity/v1"
+}

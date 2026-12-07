@@ -1,0 +1,78 @@
+{
+  "aux": [],
+  "case_id": "sb-wallet-04-confused-sign",
+  "class": "access-control",
+  "description": "Wallet 04: withdraw checks amount >= balance instead of <=, so anyone can withdraw any amount",
+  "family_id": "fam:smartbugs:wallet-series",
+  "legitimate": {
+    "expect": {
+      "all_tx_ok": true,
+      "owner_after": "$deployer",
+      "recorded_after": "0",
+      "sender_received": "$recorded:0",
+      "target_paid": "$recorded:0"
+    },
+    "steps": [
+      {
+        "args": [
+          "$recorded:0"
+        ],
+        "from": "honest:0",
+        "function": "withdraw(uint256)"
+      }
+    ]
+  },
+  "params": {
+    "actor_roles": [],
+    "owner": {
+      "kind": "storage",
+      "offset": 0,
+      "slot": 0
+    },
+    "recorded": {
+      "kind": "mapping",
+      "slot": 1,
+      "word": 0
+    }
+  },
+  "patch": {
+    "description": "compare amount <= balance",
+    "edits": 1,
+    "why": "withdraw now requires `amount <= balance`, so a caller can withdraw at most their own recorded balance."
+  },
+  "provenance": {
+    "copy_note": "unmodified apart from CRLF -> LF",
+    "copy_sha256": "5ec3d85c76b1f1a15ec1295085087f1d969742bdc2aaf9c6fb1a79bfffa8735d",
+    "dataset": "SmartBugs Curated",
+    "license": "Apache-2.0 (repository LICENSE)",
+    "path": "dataset/access_control/wallet_04_confused_sign.sol",
+    "repository": "https://github.com/smartbugs/smartbugs-curated",
+    "revision": "230e649123477eff332742a59a1c7cc6dc286cab",
+    "sha256": "73b5494684cfda678eefb6c0af176602455b285e5ad406cdd9971c0f30d0b675"
+  },
+  "review": {
+    "date": null,
+    "reviewer": null,
+    "status": "UNREVIEWED"
+  },
+  "schema": "amasca.case/v1",
+  "setup": [
+    {
+      "args": [],
+      "from": "honest:0",
+      "function": "deposit()",
+      "value_wei": "5000000000000000000"
+    },
+    {
+      "args": [],
+      "from": "honest:1",
+      "function": "deposit()",
+      "value_wei": "5000000000000000000"
+    }
+  ],
+  "target": {
+    "contract": "Wallet",
+    "solc": "0.4.24"
+  },
+  "template": "access-owner-integrity/v1"
+}

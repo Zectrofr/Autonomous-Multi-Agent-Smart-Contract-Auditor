@@ -1,0 +1,91 @@
+{
+  "accounts": {
+    "actor": 9,
+    "deployer": 0,
+    "honest_users": [
+      1,
+      2
+    ]
+  },
+  "actor_model": {
+    "balance_edits": false,
+    "funding_wei": "10000000000000000000",
+    "gas_per_tx": 3000000,
+    "impersonation": false,
+    "max_steps": 4,
+    "node_management": false,
+    "privilege": "unprivileged_eoa",
+    "storage_edits": false
+  },
+  "aux": [],
+  "case_id": "sb-wallet-03-wrong-constructor.faulty",
+  "description": "Wallet 03: the intended constructor initWallet() is public, so anyone can become creator and migrateTo (faulty version)",
+  "family_id": "fam:smartbugs:wallet-series",
+  "finding_id": "case:access-control:sb-wallet-03-wrong-constructor:faulty",
+  "fixture": false,
+  "legitimate": {
+    "expect": {
+      "all_tx_ok": true,
+      "owner_after": "$deployer",
+      "recorded_after": "0",
+      "sender_received": "$recorded:0",
+      "target_paid": "$recorded:0"
+    },
+    "kind": "steps",
+    "steps": [
+      {
+        "args": [
+          "$recorded:0"
+        ],
+        "from": "honest:0",
+        "function": "withdraw(uint256)"
+      }
+    ]
+  },
+  "property_id": "ACCESS-INTEGRITY-02",
+  "property_params": {
+    "actor_roles": [],
+    "owner": {
+      "kind": "storage",
+      "offset": 0,
+      "slot": 0
+    },
+    "recorded": {
+      "kind": "mapping",
+      "slot": 1,
+      "word": 0
+    }
+  },
+  "review": {
+    "date": null,
+    "reviewer": null,
+    "status": "UNREVIEWED"
+  },
+  "schema": "amasca.recipe/v2",
+  "setup": [
+    {
+      "args": [],
+      "from": "deployer",
+      "function": "initWallet()"
+    },
+    {
+      "args": [],
+      "from": "honest:0",
+      "function": "deposit()",
+      "value_wei": "5000000000000000000"
+    },
+    {
+      "args": [],
+      "from": "honest:1",
+      "function": "deposit()",
+      "value_wei": "5000000000000000000"
+    }
+  ],
+  "target": {
+    "contract": "Wallet",
+    "solc": "0.4.24",
+    "source": "verification/cases/sb-wallet-03-wrong-constructor/faulty.sol"
+  },
+  "template": "access-owner-integrity/v1",
+  "variant": "faulty"
+}

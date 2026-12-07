@@ -38,9 +38,11 @@ from .forge_route import FORGE_TIMEOUT_S, ROUTE_A, ForgePolicyViolation, ForgeRo
 from .policy import check_proposal
 from .properties import oracle_id
 from .proposal import ProposalError, WindowTimeout, load_proposal
-from .recipe import REPO_ROOT, RecipeError, load_recipe
+from .recipe import REPO_ROOT, RecipeError, load_recipe, reviewed
 from .replay import ROUTE_B, run_once
-from .toolchain import EVM_VERSION, ToolchainMissing, versions
+from . import sandbox
+from .sandbox import SandboxError
+from .toolchain import EVM_VERSION, SOLC_VERSION, ToolchainMissing, host_reported_version, versions
 from .trusted_set import set_sha256, trusted_set_entries
 
 SCHEMA_VERSION = "0.1.0-proposal"
@@ -74,6 +76,13 @@ def _slug(text: str) -> str:
 def _new_attempt_id(case_id: str, proposal_id: str) -> str:
     stamp = _dt.datetime.now(_dt.timezone.utc).strftime("%Y%m%dT%H%M%SZ")
     return f"{case_id}.{_slug(proposal_id)}.{stamp}.{secrets.token_hex(3)}"
+
+
+def _harness_solc_version() -> str:
+    from . import sandbox
+    if sandbox.mode() == "container":
+        return sandbox.solc_reported_version(SOLC_VERSION)
+    return host_reported_version(SOLC_VERSION)
 
 
 def run_attempt(recipe_path: Path, proposal_path: Optional[Path], run_id: str, *,
@@ -114,6 +123,8 @@ def run_attempt(recipe_path: Path, proposal_path: Optional[Path], run_id: str, *
     entries = trusted_set_entries(pid, recipe.path)
     ts_sha = set_sha256(entries)
     lock_problems, recipe_pinned = check_entries(entries)   # live files vs trusted_set.lock.json
+    recipe_reviewed = reviewed(recipe)
+    recipe_pinned = recipe_pinned and recipe_reviewed       # an UNREVIEWED recipe never confirms
     model = recipe.actor_model
     # Attempt metadata: recorded in the evidence manifest, never in the AttemptResult.
     meta: Dict[str, Any] = {
@@ -177,7 +188,8 @@ def run_attempt(recipe_path: Path, proposal_path: Optional[Path], run_id: str, *
 
         # ---- build + static policy ------------------------------------------
         try:
-            target = compile_contract(REPO_ROOT / recipe["target"]["source"], recipe["target"]["contract"])
+            target = compile_contract(REPO_ROOT / recipe["target"]["source"], recipe["target"]["contract"],
+                                      recipe["target"].get("solc"), recipe["target"].get("evm_version"))
             built, rejection = check_proposal(proposal)
         except CompileError as exc:
             raise _Null(V.COMPILATION_FAILED, str(exc))
@@ -212,12 +224,17 @@ def run_attempt(recipe_path: Path, proposal_path: Optional[Path], run_id: str, *
             runs.append(run_once(recipe, proposal, attempt_dir / "route_b" / f"run-{n}", n,
                                  window_timeout_s=window_timeout_s))
 
+        solc_versions = {"target": target.solc_long_version,
+                         "target_evm_version": target.settings.get("evmVersion", "compiler-default"),
+                         "proposal_and_harness": _harness_solc_version()}
         environment = {
             "solc": tool_versions["solc"], "evm_version": EVM_VERSION,
+            "solc_versions": solc_versions,
             "foundry": {k: tool_versions[k] for k in ("anvil", "forge", "cast")},
             "python": platform.python_version(), "platform": platform.system(),
             "anvil_args": runs[0]["anvil_argv_without_port"] if runs else None,
             "forge_effective_config": (route_a_summary or {}).get("effective_config"),
+            "isolation": sandbox.isolation_record(),
         }
         environment_id = "env:sha256:" + canonical_sha256(environment)
         comparison = {
@@ -251,7 +268,9 @@ def run_attempt(recipe_path: Path, proposal_path: Optional[Path], run_id: str, *
                 "build": [ref(attempt_dir, p) for p in sorted((attempt_dir / "build").glob("*.json"))],
             },
             "toolchain": {"solc": tool_versions["solc"], "evm_version": EVM_VERSION,
-                          "foundry": environment["foundry"], "python": environment["python"]},
+                          "solc_versions": solc_versions,
+                          "foundry": environment["foundry"], "python": environment["python"],
+                          "isolation": environment["isolation"]},
             "environment_id": environment_id, "environment": environment,
             "setup_audit": {
                 "route_A": (route_a_summary or {}).get("setup_audit"),
@@ -274,7 +293,7 @@ def run_attempt(recipe_path: Path, proposal_path: Optional[Path], run_id: str, *
             "replay_comparison": ref(attempt_dir, attempt_dir / "replay_comparison.json"),
             "decision": {"verdict": provisional["verdict"], "reason_code": provisional["reason_code"],
                          "explanation": provisional["explanation"], "checks": provisional["checks"],
-                         "scope": _scope(meta, environment_id, model, recipe_pinned),
+                         "scope": _scope(meta, environment_id, model, recipe_pinned, recipe_reviewed),
                          "stage": "pre_manifest_validation"},
             "replay_command": f"python -m verification.run --recipe {rel_recipe} --proposal {rel_prop} "
                               f"--run-id <new-run-id>",
@@ -302,14 +321,14 @@ def run_attempt(recipe_path: Path, proposal_path: Optional[Path], run_id: str, *
     except (subprocess.TimeoutExpired, WindowTimeout) as exc:
         decision = {"verdict": None, "reason_code": V.TIME_BUDGET_EXCEEDED, "explanation": str(exc)[:2000], "checks": {}}
         status = V.EXECUTION_STATUS_FOR_NULL[V.TIME_BUDGET_EXCEEDED]
-    except (ToolchainMissing, RpcError, OSError) as exc:
+    except (ToolchainMissing, RpcError, SandboxError, OSError) as exc:
         decision = {"verdict": None, "reason_code": V.ENVIRONMENT_FAILURE, "explanation": str(exc)[:2000], "checks": {}}
         status = V.EXECUTION_STATUS_FOR_NULL[V.ENVIRONMENT_FAILURE]
 
     V.check_pair(decision["verdict"], decision["reason_code"])
     if manifest_ref is None:
         manifest_ref = _null_manifest(attempt_dir, meta, entries, route_a_summary, decision,
-                                      _scope(meta, environment_id, model, recipe_pinned))
+                                      _scope(meta, environment_id, model, recipe_pinned, recipe_reviewed))
     result: Dict[str, Any] = {
         "schema_version": SCHEMA_VERSION,
         "attempt_id": attempt_id,
@@ -328,11 +347,12 @@ def run_attempt(recipe_path: Path, proposal_path: Optional[Path], run_id: str, *
 
 
 def _scope(meta: Dict[str, Any], environment_id: Optional[str], model: Dict[str, Any],
-           recipe_pinned: bool) -> Dict[str, Any]:
+           recipe_pinned: bool, recipe_reviewed: bool = True) -> Dict[str, Any]:
     """What a verdict is about: one property, one environment, one case, one sequence, one actor model."""
     return {"property_id": meta["property_id"], "environment_id": environment_id, "case_id": meta["case_id"],
             "proposal_id": meta["proposal_id"], "actor_model_sha256": canonical_sha256(dict(model)),
-            "recipe_pinned": recipe_pinned}
+            "recipe_pinned": recipe_pinned, "recipe_reviewed": recipe_reviewed,
+            "isolation": sandbox.isolation_record()["mode"]}
 
 
 def not_scheduled(recipe_path: Path, run_id: str, reason: str, *,

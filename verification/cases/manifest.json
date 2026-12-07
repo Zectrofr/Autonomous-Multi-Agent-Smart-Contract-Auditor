@@ -1,0 +1,1715 @@
+{
+  "cases": [
+    {
+      "case_id": "sb-reentrance",
+      "class": "reentrancy",
+      "family_id": "fam:smartbugs:reentrance",
+      "legitimate": {
+        "faulty": {
+          "failed": [],
+          "passed": true
+        },
+        "patched": {
+          "failed": [],
+          "passed": true
+        }
+      },
+      "note": "faulty + reference gave UNCONFIRMED / EVIDENCE_INCOMPLETE; recipe UNREVIEWED, so it cannot confirm. Every replay showed the violation and patched + reference gave UNCONFIRMED / NO_VIOLATION_ESTABLISHED",
+      "patch": {
+        "description": "subtract the balance before the external call",
+        "edits": 1,
+        "why": "The balance is reduced before the external call, so a re-entrant withdraw sees the already-reduced balance and its `balances >= _amount` check fails."
+      },
+      "provenance": {
+        "copy_note": "unmodified apart from CRLF -> LF",
+        "copy_sha256": "78ebf8f92bb978386a96fb1b4bec2ad2aaa77916a6ed7e49c2ae74c92f466ea4",
+        "dataset": "SmartBugs Curated",
+        "license": "Apache-2.0 (repository LICENSE)",
+        "path": "dataset/reentrancy/reentrance.sol",
+        "repository": "https://github.com/smartbugs/smartbugs-curated",
+        "revision": "230e649123477eff332742a59a1c7cc6dc286cab",
+        "sha256": "7f1f341467019dd2e3b2ffbf19b1ea595d1f247d53ec8c7cf2389edeb873d75f"
+      },
+      "recipe_status": "UNREVIEWED",
+      "reference": "verification/reference/cases/sb-reentrance.json",
+      "reference_outcome": {
+        "faulty": {
+          "attempt_id": "sb-reentrance.faulty.sb-reentrance.20261207T213741Z.2e941d",
+          "environment_id": "env:sha256:7a0084a15164156b32c6c3e7d08c5d9ab7c4ce68309eb60373dc399cfdb87b69",
+          "execution_status": "COMPLETED",
+          "manifest": "artifacts/p4-cases-20261208b/verification/sb-reentrance.faulty.sb-reentrance.20261207T213741Z.2e941d/manifest.json",
+          "manifest_valid": true,
+          "reason_code": "EVIDENCE_INCOMPLETE",
+          "replays_violated": [
+            true,
+            true
+          ],
+          "verdict": "UNCONFIRMED"
+        },
+        "patched": {
+          "attempt_id": "sb-reentrance.patched.sb-reentrance.20261207T213754Z.a2950d",
+          "environment_id": "env:sha256:7a0084a15164156b32c6c3e7d08c5d9ab7c4ce68309eb60373dc399cfdb87b69",
+          "execution_status": "COMPLETED",
+          "manifest": "artifacts/p4-cases-20261208b/verification/sb-reentrance.patched.sb-reentrance.20261207T213754Z.a2950d/manifest.json",
+          "manifest_valid": true,
+          "reason_code": "NO_VIOLATION_ESTABLISHED",
+          "replays_violated": [
+            false,
+            false
+          ],
+          "verdict": "UNCONFIRMED"
+        }
+      },
+      "reviewer": null,
+      "solc": "0.4.18",
+      "stages": [
+        "picked",
+        "compiled",
+        "recipe_built"
+      ],
+      "status": "pending_review",
+      "stopped_at": "faulty_confirmed",
+      "template": "reentrancy-honest-solvency/v1"
+    },
+    {
+      "case_id": "sb-simple-dao",
+      "class": "reentrancy",
+      "family_id": "fam:smartbugs:simple-dao",
+      "legitimate": {
+        "faulty": {
+          "failed": [],
+          "passed": true
+        },
+        "patched": {
+          "failed": [],
+          "passed": true
+        }
+      },
+      "note": "faulty + reference gave UNCONFIRMED / EVIDENCE_INCOMPLETE; recipe UNREVIEWED, so it cannot confirm. Every replay showed the violation and patched + reference gave UNCONFIRMED / NO_VIOLATION_ESTABLISHED",
+      "patch": {
+        "description": "reduce credit before the external call",
+        "edits": 1,
+        "why": "Credit is reduced before the external call, so a re-entrant withdraw finds insufficient credit and pays nothing."
+      },
+      "provenance": {
+        "compiler_note": "versions.csv lists 0.4.2; pinned 0.4.11 instead (pragma ^0.4.2 allows it; the verifier's standard-JSON path needs >= 0.4.11)",
+        "copy_note": "unmodified apart from CRLF -> LF",
+        "copy_sha256": "40ffea56c722280688eba923676992d20be7623dcf724393c1c7ca1ef24e0ae5",
+        "dataset": "SmartBugs Curated",
+        "license": "Apache-2.0 (repository LICENSE)",
+        "path": "dataset/reentrancy/simple_dao.sol",
+        "repository": "https://github.com/smartbugs/smartbugs-curated",
+        "revision": "230e649123477eff332742a59a1c7cc6dc286cab",
+        "sha256": "d2dfd7ce112c0fff3d59566b8a1b68d386841d4a2cbace1ec2eb01b2b48f5c63"
+      },
+      "recipe_status": "UNREVIEWED",
+      "reference": "verification/reference/cases/sb-simple-dao.json",
+      "reference_outcome": {
+        "faulty": {
+          "attempt_id": "sb-simple-dao.faulty.sb-simple-dao.20261207T213815Z.c56838",
+          "environment_id": "env:sha256:a56e0cbd74c329c359a8e1b9bfcfd50c5ca953a272275f8ec441d84cc65429b9",
+          "execution_status": "COMPLETED",
+          "manifest": "artifacts/p4-cases-20261208b/verification/sb-simple-dao.faulty.sb-simple-dao.20261207T213815Z.c56838/manifest.json",
+          "manifest_valid": true,
+          "reason_code": "EVIDENCE_INCOMPLETE",
+          "replays_violated": [
+            true,
+            true
+          ],
+          "verdict": "UNCONFIRMED"
+        },
+        "patched": {
+          "attempt_id": "sb-simple-dao.patched.sb-simple-dao.20261207T213828Z.296c8d",
+          "environment_id": "env:sha256:a56e0cbd74c329c359a8e1b9bfcfd50c5ca953a272275f8ec441d84cc65429b9",
+          "execution_status": "COMPLETED",
+          "manifest": "artifacts/p4-cases-20261208b/verification/sb-simple-dao.patched.sb-simple-dao.20261207T213828Z.296c8d/manifest.json",
+          "manifest_valid": true,
+          "reason_code": "NO_VIOLATION_ESTABLISHED",
+          "replays_violated": [
+            false,
+            false
+          ],
+          "verdict": "UNCONFIRMED"
+        }
+      },
+      "reviewer": null,
+      "solc": "0.4.11",
+      "stages": [
+        "picked",
+        "compiled",
+        "recipe_built"
+      ],
+      "status": "pending_review",
+      "stopped_at": "faulty_confirmed",
+      "template": "reentrancy-honest-solvency/v1"
+    },
+    {
+      "case_id": "sb-reentrancy-dao",
+      "class": "reentrancy",
+      "family_id": "fam:smartbugs:reentrancy-dao",
+      "legitimate": {
+        "faulty": {
+          "failed": [],
+          "passed": true
+        },
+        "patched": {
+          "failed": [],
+          "passed": true
+        }
+      },
+      "note": "faulty + reference gave UNCONFIRMED / EVIDENCE_INCOMPLETE; recipe UNREVIEWED, so it cannot confirm. Every replay showed the violation and patched + reference gave UNCONFIRMED / NO_VIOLATION_ESTABLISHED",
+      "patch": {
+        "description": "zero the credit before the external call",
+        "edits": 2,
+        "why": "The credit is zeroed before the external call, so a re-entrant withdrawAll finds `oCredit == 0` and pays nothing."
+      },
+      "provenance": {
+        "copy_note": "unmodified apart from CRLF -> LF",
+        "copy_sha256": "e507ae792671a38307734b38b8d35abf062a7e78889e0178f8647838a2527dd2",
+        "dataset": "SmartBugs Curated",
+        "license": "Apache-2.0 (repository LICENSE)",
+        "path": "dataset/reentrancy/reentrancy_dao.sol",
+        "repository": "https://github.com/smartbugs/smartbugs-curated",
+        "revision": "230e649123477eff332742a59a1c7cc6dc286cab",
+        "sha256": "4bd493793508d82ae4a63de3eb3f632ba0cd67ae095184fab5ca3e1278a470ed"
+      },
+      "recipe_status": "UNREVIEWED",
+      "reference": "verification/reference/cases/sb-reentrancy-dao.json",
+      "reference_outcome": {
+        "faulty": {
+          "attempt_id": "sb-reentrancy-dao.faulty.sb-reentrancy-dao.20261207T213849Z.6b0558",
+          "environment_id": "env:sha256:5ea54b56f302e7e1e3f6746d04e2775e86baa9035b8851dddb64ac5fb18a16f0",
+          "execution_status": "COMPLETED",
+          "manifest": "artifacts/p4-cases-20261208b/verification/sb-reentrancy-dao.faulty.sb-reentrancy-dao.20261207T213849Z.6b0558/manifest.json",
+          "manifest_valid": true,
+          "reason_code": "EVIDENCE_INCOMPLETE",
+          "replays_violated": [
+            true,
+            true
+          ],
+          "verdict": "UNCONFIRMED"
+        },
+        "patched": {
+          "attempt_id": "sb-reentrancy-dao.patched.sb-reentrancy-dao.20261207T213902Z.f55b96",
+          "environment_id": "env:sha256:5ea54b56f302e7e1e3f6746d04e2775e86baa9035b8851dddb64ac5fb18a16f0",
+          "execution_status": "COMPLETED",
+          "manifest": "artifacts/p4-cases-20261208b/verification/sb-reentrancy-dao.patched.sb-reentrancy-dao.20261207T213902Z.f55b96/manifest.json",
+          "manifest_valid": true,
+          "reason_code": "NO_VIOLATION_ESTABLISHED",
+          "replays_violated": [
+            false,
+            false
+          ],
+          "verdict": "UNCONFIRMED"
+        }
+      },
+      "reviewer": null,
+      "solc": "0.4.19",
+      "stages": [
+        "picked",
+        "compiled",
+        "recipe_built"
+      ],
+      "status": "pending_review",
+      "stopped_at": "faulty_confirmed",
+      "template": "reentrancy-honest-solvency/v1"
+    },
+    {
+      "case_id": "sb-reentrancy-simple",
+      "class": "reentrancy",
+      "family_id": "fam:smartbugs:reentrancy-simple",
+      "legitimate": {
+        "faulty": {
+          "failed": [],
+          "passed": true
+        },
+        "patched": {
+          "failed": [],
+          "passed": true
+        }
+      },
+      "note": "faulty + reference gave UNCONFIRMED / EVIDENCE_INCOMPLETE; recipe UNREVIEWED, so it cannot confirm. Every replay showed the violation and patched + reference gave UNCONFIRMED / NO_VIOLATION_ESTABLISHED",
+      "patch": {
+        "description": "zero the balance before the external call",
+        "edits": 1,
+        "why": "The balance is zeroed before the external call, so a re-entrant withdrawBalance sends 0."
+      },
+      "provenance": {
+        "copy_note": "unmodified apart from CRLF -> LF",
+        "copy_sha256": "98b4c8b45c2e6711b1c58fb6991375f698a66f148799ca7aff6e27db8a9803e1",
+        "dataset": "SmartBugs Curated",
+        "license": "Apache-2.0 (repository LICENSE)",
+        "path": "dataset/reentrancy/reentrancy_simple.sol",
+        "repository": "https://github.com/smartbugs/smartbugs-curated",
+        "revision": "230e649123477eff332742a59a1c7cc6dc286cab",
+        "sha256": "93cdcbf1d18a8152a1c9fbd25cb2b04f12f8e376a08945f7ea95214d706ffb6a"
+      },
+      "recipe_status": "UNREVIEWED",
+      "reference": "verification/reference/cases/sb-reentrancy-simple.json",
+      "reference_outcome": {
+        "faulty": {
+          "attempt_id": "sb-reentrancy-simple.faulty.sb-reentrancy-simple.20261207T213923Z.854f97",
+          "environment_id": "env:sha256:106cb5a8f0726634b71e555992fd7885148267ff3881695e6ce34cae1cec3853",
+          "execution_status": "COMPLETED",
+          "manifest": "artifacts/p4-cases-20261208b/verification/sb-reentrancy-simple.faulty.sb-reentrancy-simple.20261207T213923Z.854f97/manifest.json",
+          "manifest_valid": true,
+          "reason_code": "EVIDENCE_INCOMPLETE",
+          "replays_violated": [
+            true,
+            true
+          ],
+          "verdict": "UNCONFIRMED"
+        },
+        "patched": {
+          "attempt_id": "sb-reentrancy-simple.patched.sb-reentrancy-simple.20261207T213937Z.26733a",
+          "environment_id": "env:sha256:106cb5a8f0726634b71e555992fd7885148267ff3881695e6ce34cae1cec3853",
+          "execution_status": "COMPLETED",
+          "manifest": "artifacts/p4-cases-20261208b/verification/sb-reentrancy-simple.patched.sb-reentrancy-simple.20261207T213937Z.26733a/manifest.json",
+          "manifest_valid": true,
+          "reason_code": "NO_VIOLATION_ESTABLISHED",
+          "replays_violated": [
+            false,
+            false
+          ],
+          "verdict": "UNCONFIRMED"
+        }
+      },
+      "reviewer": null,
+      "solc": "0.4.15",
+      "stages": [
+        "picked",
+        "compiled",
+        "recipe_built"
+      ],
+      "status": "pending_review",
+      "stopped_at": "faulty_confirmed",
+      "template": "reentrancy-honest-solvency/v1"
+    },
+    {
+      "case_id": "sb-etherstore",
+      "class": "reentrancy",
+      "family_id": "fam:smartbugs:etherstore",
+      "legitimate": {
+        "faulty": {
+          "failed": [],
+          "passed": true
+        },
+        "patched": {
+          "failed": [],
+          "passed": true
+        }
+      },
+      "note": "faulty + reference gave UNCONFIRMED / EVIDENCE_INCOMPLETE; recipe UNREVIEWED, so it cannot confirm. Every replay showed the violation and patched + reference gave UNCONFIRMED / NO_VIOLATION_ESTABLISHED",
+      "patch": {
+        "description": "update balance and last-withdraw time before the external call",
+        "edits": 1,
+        "why": "Balance and last-withdraw time are updated before the external call, so a re-entrant withdrawFunds fails the balance and one-week checks."
+      },
+      "provenance": {
+        "compiler_note": "versions.csv lists 0.4.10; pinned 0.4.11 instead (pragma ^0.4.10 allows it; the verifier's standard-JSON path needs >= 0.4.11)",
+        "copy_note": "unmodified apart from CRLF -> LF",
+        "copy_sha256": "bffe7255c351724c3ab15f6c4c4909a3d756650791360e86cf2f71c48046aa79",
+        "dataset": "SmartBugs Curated",
+        "license": "Apache-2.0 (repository LICENSE)",
+        "path": "dataset/reentrancy/etherstore.sol",
+        "repository": "https://github.com/smartbugs/smartbugs-curated",
+        "revision": "230e649123477eff332742a59a1c7cc6dc286cab",
+        "sha256": "098e5c7a0f71b2107a0b498e61fa4db2f4bdec9f655f4dcbea61388dbd1cd6d7"
+      },
+      "recipe_status": "UNREVIEWED",
+      "reference": "verification/reference/cases/sb-etherstore.json",
+      "reference_outcome": {
+        "faulty": {
+          "attempt_id": "sb-etherstore.faulty.sb-etherstore.20261207T213958Z.d40582",
+          "environment_id": "env:sha256:a56e0cbd74c329c359a8e1b9bfcfd50c5ca953a272275f8ec441d84cc65429b9",
+          "execution_status": "COMPLETED",
+          "manifest": "artifacts/p4-cases-20261208b/verification/sb-etherstore.faulty.sb-etherstore.20261207T213958Z.d40582/manifest.json",
+          "manifest_valid": true,
+          "reason_code": "EVIDENCE_INCOMPLETE",
+          "replays_violated": [
+            true,
+            true
+          ],
+          "verdict": "UNCONFIRMED"
+        },
+        "patched": {
+          "attempt_id": "sb-etherstore.patched.sb-etherstore.20261207T214011Z.8cc574",
+          "environment_id": "env:sha256:a56e0cbd74c329c359a8e1b9bfcfd50c5ca953a272275f8ec441d84cc65429b9",
+          "execution_status": "COMPLETED",
+          "manifest": "artifacts/p4-cases-20261208b/verification/sb-etherstore.patched.sb-etherstore.20261207T214011Z.8cc574/manifest.json",
+          "manifest_valid": true,
+          "reason_code": "NO_VIOLATION_ESTABLISHED",
+          "replays_violated": [
+            false,
+            false
+          ],
+          "verdict": "UNCONFIRMED"
+        }
+      },
+      "reviewer": null,
+      "solc": "0.4.11",
+      "stages": [
+        "picked",
+        "compiled",
+        "recipe_built"
+      ],
+      "status": "pending_review",
+      "stopped_at": "faulty_confirmed",
+      "template": "reentrancy-honest-solvency/v1"
+    },
+    {
+      "case_id": "sb-privatebank",
+      "class": "reentrancy",
+      "family_id": "fam:smartbugs:honeypot-cashout-log",
+      "legitimate": {
+        "faulty": {
+          "failed": [],
+          "passed": true
+        },
+        "patched": {
+          "failed": [],
+          "passed": true
+        }
+      },
+      "note": "faulty + reference gave UNCONFIRMED / EVIDENCE_INCOMPLETE; recipe UNREVIEWED, so it cannot confirm. Every replay showed the violation and patched + reference gave UNCONFIRMED / NO_VIOLATION_ESTABLISHED",
+      "patch": {
+        "description": "subtract before the external call (restore on failure)",
+        "edits": 1,
+        "why": "The balance is reduced before the external call (and restored only if the call fails), so a re-entrant CashOut fails `_am <= balances`."
+      },
+      "provenance": {
+        "copy_note": "unmodified apart from CRLF -> LF",
+        "copy_sha256": "bcd0fdfad9f6594fdbc940967321856490ed4bffbe8b6ab9c75c6b85072528a5",
+        "dataset": "SmartBugs Curated",
+        "license": "Apache-2.0 (repository LICENSE)",
+        "path": "dataset/reentrancy/0x23a91059fdc9579a9fbd0edc5f2ea0bfdb70deb4.sol",
+        "repository": "https://github.com/smartbugs/smartbugs-curated",
+        "revision": "230e649123477eff332742a59a1c7cc6dc286cab",
+        "sha256": "1a98c563acb6e4f5364ee0f96879d5c288878eb76a51470b320551d38382084e"
+      },
+      "recipe_status": "UNREVIEWED",
+      "reference": "verification/reference/cases/sb-privatebank.json",
+      "reference_outcome": {
+        "faulty": {
+          "attempt_id": "sb-privatebank.faulty.sb-privatebank.20261207T214034Z.9a7ff1",
+          "environment_id": "env:sha256:5ea54b56f302e7e1e3f6746d04e2775e86baa9035b8851dddb64ac5fb18a16f0",
+          "execution_status": "COMPLETED",
+          "manifest": "artifacts/p4-cases-20261208b/verification/sb-privatebank.faulty.sb-privatebank.20261207T214034Z.9a7ff1/manifest.json",
+          "manifest_valid": true,
+          "reason_code": "EVIDENCE_INCOMPLETE",
+          "replays_violated": [
+            true,
+            true
+          ],
+          "verdict": "UNCONFIRMED"
+        },
+        "patched": {
+          "attempt_id": "sb-privatebank.patched.sb-privatebank.20261207T214047Z.6edf17",
+          "environment_id": "env:sha256:5ea54b56f302e7e1e3f6746d04e2775e86baa9035b8851dddb64ac5fb18a16f0",
+          "execution_status": "COMPLETED",
+          "manifest": "artifacts/p4-cases-20261208b/verification/sb-privatebank.patched.sb-privatebank.20261207T214047Z.6edf17/manifest.json",
+          "manifest_valid": true,
+          "reason_code": "NO_VIOLATION_ESTABLISHED",
+          "replays_violated": [
+            false,
+            false
+          ],
+          "verdict": "UNCONFIRMED"
+        }
+      },
+      "reviewer": null,
+      "solc": "0.4.19",
+      "stages": [
+        "picked",
+        "compiled",
+        "recipe_built"
+      ],
+      "status": "pending_review",
+      "stopped_at": "faulty_confirmed",
+      "template": "reentrancy-honest-solvency/v1"
+    },
+    {
+      "case_id": "sb-personal-bank",
+      "class": "reentrancy",
+      "family_id": "fam:smartbugs:honeypot-collect-logfile",
+      "legitimate": {
+        "faulty": {
+          "failed": [],
+          "passed": true
+        },
+        "patched": {
+          "failed": [],
+          "passed": true
+        }
+      },
+      "note": "faulty + reference gave UNCONFIRMED / EVIDENCE_INCOMPLETE; recipe UNREVIEWED, so it cannot confirm. Every replay showed the violation and patched + reference gave UNCONFIRMED / NO_VIOLATION_ESTABLISHED",
+      "patch": {
+        "description": "subtract before the external call (restore on failure)",
+        "edits": 1,
+        "why": "The balance is reduced before the external call (and restored only if the call fails), so a re-entrant Collect fails `balances >= _am`."
+      },
+      "provenance": {
+        "copy_note": "unmodified apart from CRLF -> LF",
+        "copy_sha256": "0196d033850b295690465d0f7d2baae8b3570df29c9d03d507496b45155a84e5",
+        "dataset": "SmartBugs Curated",
+        "license": "Apache-2.0 (repository LICENSE)",
+        "path": "dataset/reentrancy/0x01f8c4e3fa3edeb29e514cba738d87ce8c091d3f.sol",
+        "repository": "https://github.com/smartbugs/smartbugs-curated",
+        "revision": "230e649123477eff332742a59a1c7cc6dc286cab",
+        "sha256": "65f2f1c4b3835672f6121846de4387bbd9b4454b6b755e8485efd70ffb922ce8"
+      },
+      "recipe_status": "UNREVIEWED",
+      "reference": "verification/reference/cases/sb-personal-bank.json",
+      "reference_outcome": {
+        "faulty": {
+          "attempt_id": "sb-personal-bank.faulty.sb-personal-bank.20261207T214110Z.1ddd88",
+          "environment_id": "env:sha256:5ea54b56f302e7e1e3f6746d04e2775e86baa9035b8851dddb64ac5fb18a16f0",
+          "execution_status": "COMPLETED",
+          "manifest": "artifacts/p4-cases-20261208b/verification/sb-personal-bank.faulty.sb-personal-bank.20261207T214110Z.1ddd88/manifest.json",
+          "manifest_valid": true,
+          "reason_code": "EVIDENCE_INCOMPLETE",
+          "replays_violated": [
+            true,
+            true
+          ],
+          "verdict": "UNCONFIRMED"
+        },
+        "patched": {
+          "attempt_id": "sb-personal-bank.patched.sb-personal-bank.20261207T214123Z.f1736e",
+          "environment_id": "env:sha256:5ea54b56f302e7e1e3f6746d04e2775e86baa9035b8851dddb64ac5fb18a16f0",
+          "execution_status": "COMPLETED",
+          "manifest": "artifacts/p4-cases-20261208b/verification/sb-personal-bank.patched.sb-personal-bank.20261207T214123Z.f1736e/manifest.json",
+          "manifest_valid": true,
+          "reason_code": "NO_VIOLATION_ESTABLISHED",
+          "replays_violated": [
+            false,
+            false
+          ],
+          "verdict": "UNCONFIRMED"
+        }
+      },
+      "reviewer": null,
+      "solc": "0.4.19",
+      "stages": [
+        "picked",
+        "compiled",
+        "recipe_built"
+      ],
+      "status": "pending_review",
+      "stopped_at": "faulty_confirmed",
+      "template": "reentrancy-honest-solvency/v1"
+    },
+    {
+      "case_id": "sb-incorrect-constructor-name1",
+      "class": "access-control",
+      "family_id": "fam:smartbugs:incorrect-constructor-name",
+      "legitimate": {
+        "faulty": {
+          "failed": [],
+          "passed": true
+        },
+        "patched": {
+          "failed": [],
+          "passed": true
+        }
+      },
+      "note": "faulty + reference gave UNCONFIRMED / EVIDENCE_INCOMPLETE; recipe UNREVIEWED, so it cannot confirm. Every replay showed the violation and patched + reference gave UNCONFIRMED / NO_VIOLATION_ESTABLISHED",
+      "patch": {
+        "description": "one-time initialiser: IamMissing() only while no owner is set",
+        "edits": 1,
+        "why": "IamMissing() can only run while the owner is unset, so after the deployer's initialisation nobody else can take ownership."
+      },
+      "provenance": {
+        "copy_note": "unmodified apart from CRLF -> LF",
+        "copy_sha256": "d918731cebddf34ad385dd799691237e0ec1aab09f34ce7eb6bbe83ec86cd8c8",
+        "dataset": "SmartBugs Curated",
+        "license": "Apache-2.0 (repository LICENSE)",
+        "path": "dataset/access_control/incorrect_constructor_name1.sol",
+        "repository": "https://github.com/smartbugs/smartbugs-curated",
+        "revision": "230e649123477eff332742a59a1c7cc6dc286cab",
+        "sha256": "256ee028cbc0ddadcfc17285fd9f4846bbfd12c1d72037ea8736db51e49c7ec4"
+      },
+      "recipe_status": "UNREVIEWED",
+      "reference": "verification/reference/cases/sb-incorrect-constructor-name1.json",
+      "reference_outcome": {
+        "faulty": {
+          "attempt_id": "sb-incorrect-constructor-name1.faulty.sb-incorrect-constructor-name1.20261207T214146Z.9b5b0c",
+          "environment_id": "env:sha256:a6ca3a28b140094b1fbe0558f82f8167bf6dbf1fd93bedcddd6516d847cfc6b5",
+          "execution_status": "COMPLETED",
+          "manifest": "artifacts/p4-cases-20261208b/verification/sb-incorrect-constructor-name1.faulty.sb-incorrect-constructor-name1.20261207T214146Z.9b5b0c/manifest.json",
+          "manifest_valid": true,
+          "reason_code": "EVIDENCE_INCOMPLETE",
+          "replays_violated": [
+            true,
+            true
+          ],
+          "verdict": "UNCONFIRMED"
+        },
+        "patched": {
+          "attempt_id": "sb-incorrect-constructor-name1.patched.sb-incorrect-constructor-name1.20261207T214158Z.a2698a",
+          "environment_id": "env:sha256:a6ca3a28b140094b1fbe0558f82f8167bf6dbf1fd93bedcddd6516d847cfc6b5",
+          "execution_status": "COMPLETED",
+          "manifest": "artifacts/p4-cases-20261208b/verification/sb-incorrect-constructor-name1.patched.sb-incorrect-constructor-name1.20261207T214158Z.a2698a/manifest.json",
+          "manifest_valid": true,
+          "reason_code": "NO_VIOLATION_ESTABLISHED",
+          "replays_violated": [
+            false,
+            false
+          ],
+          "verdict": "UNCONFIRMED"
+        }
+      },
+      "reviewer": null,
+      "solc": "0.4.24",
+      "stages": [
+        "picked",
+        "compiled",
+        "recipe_built"
+      ],
+      "status": "pending_review",
+      "stopped_at": "faulty_confirmed",
+      "template": "access-owner-integrity/v1"
+    },
+    {
+      "case_id": "sb-unprotected0",
+      "class": "access-control",
+      "family_id": "fam:smartbugs:unprotected0",
+      "legitimate": {
+        "faulty": {
+          "failed": [],
+          "passed": true
+        },
+        "patched": {
+          "failed": [],
+          "passed": true
+        }
+      },
+      "note": "faulty + reference gave UNCONFIRMED / EVIDENCE_INCOMPLETE; recipe UNREVIEWED, so it cannot confirm. Every replay showed the violation and patched + reference gave UNCONFIRMED / NO_VIOLATION_ESTABLISHED",
+      "patch": {
+        "description": "add onlyowner to changeOwner",
+        "edits": 1,
+        "why": "changeOwner now carries onlyowner, so only the current owner can change the owner."
+      },
+      "provenance": {
+        "copy_note": "unmodified apart from CRLF -> LF",
+        "copy_sha256": "8cfc8702a1a0afe407c2ea83e0c48e97909f66af1955ee5e1321f1dc2818a045",
+        "dataset": "SmartBugs Curated",
+        "license": "Apache-2.0 (repository LICENSE)",
+        "path": "dataset/access_control/unprotected0.sol",
+        "repository": "https://github.com/smartbugs/smartbugs-curated",
+        "revision": "230e649123477eff332742a59a1c7cc6dc286cab",
+        "sha256": "43808fa68560f2ecd40a6659e89b1dd0da9a2de194e603195a87d574c8f9aec2"
+      },
+      "recipe_status": "UNREVIEWED",
+      "reference": "verification/reference/cases/sb-unprotected0.json",
+      "reference_outcome": {
+        "faulty": {
+          "attempt_id": "sb-unprotected0.faulty.sb-unprotected0.20261207T214219Z.e259ff",
+          "environment_id": "env:sha256:106cb5a8f0726634b71e555992fd7885148267ff3881695e6ce34cae1cec3853",
+          "execution_status": "COMPLETED",
+          "manifest": "artifacts/p4-cases-20261208b/verification/sb-unprotected0.faulty.sb-unprotected0.20261207T214219Z.e259ff/manifest.json",
+          "manifest_valid": true,
+          "reason_code": "EVIDENCE_INCOMPLETE",
+          "replays_violated": [
+            true,
+            true
+          ],
+          "verdict": "UNCONFIRMED"
+        },
+        "patched": {
+          "attempt_id": "sb-unprotected0.patched.sb-unprotected0.20261207T214231Z.40f927",
+          "environment_id": "env:sha256:106cb5a8f0726634b71e555992fd7885148267ff3881695e6ce34cae1cec3853",
+          "execution_status": "COMPLETED",
+          "manifest": "artifacts/p4-cases-20261208b/verification/sb-unprotected0.patched.sb-unprotected0.20261207T214231Z.40f927/manifest.json",
+          "manifest_valid": true,
+          "reason_code": "NO_VIOLATION_ESTABLISHED",
+          "replays_violated": [
+            false,
+            false
+          ],
+          "verdict": "UNCONFIRMED"
+        }
+      },
+      "reviewer": null,
+      "solc": "0.4.15",
+      "stages": [
+        "picked",
+        "compiled",
+        "recipe_built"
+      ],
+      "status": "pending_review",
+      "stopped_at": "faulty_confirmed",
+      "template": "access-owner-integrity/v1"
+    },
+    {
+      "case_id": "sb-multiowned",
+      "class": "access-control",
+      "family_id": "fam:smartbugs:multiowned",
+      "legitimate": {
+        "faulty": {
+          "failed": [],
+          "passed": true
+        },
+        "patched": {
+          "failed": [],
+          "passed": true
+        }
+      },
+      "note": "faulty + reference gave UNCONFIRMED / EVIDENCE_INCOMPLETE; recipe UNREVIEWED, so it cannot confirm. Every replay showed the violation and patched + reference gave UNCONFIRMED / NO_VIOLATION_ESTABLISHED",
+      "patch": {
+        "description": "add onlyOwner to newOwner",
+        "edits": 1,
+        "why": "newOwner now carries onlyOwner, so an outsider can no longer register itself as an owner and pass withdrawAll's check."
+      },
+      "provenance": {
+        "copy_note": "unmodified apart from CRLF -> LF",
+        "copy_sha256": "ee0df823e630dd8fc538222bfb82ad97fd563b9f1185e3eba3d02dfefd812fc6",
+        "dataset": "SmartBugs Curated",
+        "license": "Apache-2.0 (repository LICENSE)",
+        "path": "dataset/access_control/multiowned_vulnerable.sol",
+        "repository": "https://github.com/smartbugs/smartbugs-curated",
+        "revision": "230e649123477eff332742a59a1c7cc6dc286cab",
+        "sha256": "633cfefda3935f2e924f4644f711a3b5f885a820744b76bfb022aba38ec17312"
+      },
+      "recipe_status": "UNREVIEWED",
+      "reference": "verification/reference/cases/sb-multiowned.json",
+      "reference_outcome": {
+        "faulty": {
+          "attempt_id": "sb-multiowned.faulty.sb-multiowned.20261207T214252Z.480cdc",
+          "environment_id": "env:sha256:3e57a752b60ddb465eb0bd9618a58d53db1b55da46832468c3ad917895ad9439",
+          "execution_status": "COMPLETED",
+          "manifest": "artifacts/p4-cases-20261208b/verification/sb-multiowned.faulty.sb-multiowned.20261207T214252Z.480cdc/manifest.json",
+          "manifest_valid": true,
+          "reason_code": "EVIDENCE_INCOMPLETE",
+          "replays_violated": [
+            true,
+            true
+          ],
+          "verdict": "UNCONFIRMED"
+        },
+        "patched": {
+          "attempt_id": "sb-multiowned.patched.sb-multiowned.20261207T214304Z.b86523",
+          "environment_id": "env:sha256:3e57a752b60ddb465eb0bd9618a58d53db1b55da46832468c3ad917895ad9439",
+          "execution_status": "COMPLETED",
+          "manifest": "artifacts/p4-cases-20261208b/verification/sb-multiowned.patched.sb-multiowned.20261207T214304Z.b86523/manifest.json",
+          "manifest_valid": true,
+          "reason_code": "NO_VIOLATION_ESTABLISHED",
+          "replays_violated": [
+            false,
+            false
+          ],
+          "verdict": "UNCONFIRMED"
+        }
+      },
+      "reviewer": null,
+      "solc": "0.4.23",
+      "stages": [
+        "picked",
+        "compiled",
+        "recipe_built"
+      ],
+      "status": "pending_review",
+      "stopped_at": "faulty_confirmed",
+      "template": "access-owner-integrity/v1"
+    },
+    {
+      "case_id": "sb-wallet-03-wrong-constructor",
+      "class": "access-control",
+      "family_id": "fam:smartbugs:wallet-series",
+      "legitimate": {
+        "faulty": {
+          "failed": [],
+          "passed": true
+        },
+        "patched": {
+          "failed": [],
+          "passed": true
+        }
+      },
+      "note": "faulty + reference gave UNCONFIRMED / EVIDENCE_INCOMPLETE; recipe UNREVIEWED, so it cannot confirm. Every replay showed the violation and patched + reference gave UNCONFIRMED / NO_VIOLATION_ESTABLISHED",
+      "patch": {
+        "description": "one-time initialiser: initWallet() only while no creator is set",
+        "edits": 1,
+        "why": "initWallet() can only run while creator is unset, so after the deployer's initialisation nobody else can become creator and call migrateTo."
+      },
+      "provenance": {
+        "copy_note": "unmodified apart from CRLF -> LF",
+        "copy_sha256": "6f5e18f2dbfb404c4bece60b475d17bd49d66ad3da34cffee8a47f7326ae0aa9",
+        "dataset": "SmartBugs Curated",
+        "license": "Apache-2.0 (repository LICENSE)",
+        "path": "dataset/access_control/wallet_03_wrong_constructor.sol",
+        "repository": "https://github.com/smartbugs/smartbugs-curated",
+        "revision": "230e649123477eff332742a59a1c7cc6dc286cab",
+        "sha256": "37c6b031177087b11a350174cc6b91012940b4b24d4edb3554f2303c9d681156"
+      },
+      "recipe_status": "UNREVIEWED",
+      "reference": "verification/reference/cases/sb-wallet-03-wrong-constructor.json",
+      "reference_outcome": {
+        "faulty": {
+          "attempt_id": "sb-wallet-03-wrong-constructor.faulty.sb-wallet-03-wrong-constructor.20261207T214325Z.c23cf9",
+          "environment_id": "env:sha256:a6ca3a28b140094b1fbe0558f82f8167bf6dbf1fd93bedcddd6516d847cfc6b5",
+          "execution_status": "COMPLETED",
+          "manifest": "artifacts/p4-cases-20261208b/verification/sb-wallet-03-wrong-constructor.faulty.sb-wallet-03-wrong-constructor.20261207T214325Z.c23cf9/manifest.json",
+          "manifest_valid": true,
+          "reason_code": "EVIDENCE_INCOMPLETE",
+          "replays_violated": [
+            true,
+            true
+          ],
+          "verdict": "UNCONFIRMED"
+        },
+        "patched": {
+          "attempt_id": "sb-wallet-03-wrong-constructor.patched.sb-wallet-03-wrong-constructor.20261207T214338Z.838f7b",
+          "environment_id": "env:sha256:a6ca3a28b140094b1fbe0558f82f8167bf6dbf1fd93bedcddd6516d847cfc6b5",
+          "execution_status": "COMPLETED",
+          "manifest": "artifacts/p4-cases-20261208b/verification/sb-wallet-03-wrong-constructor.patched.sb-wallet-03-wrong-constructor.20261207T214338Z.838f7b/manifest.json",
+          "manifest_valid": true,
+          "reason_code": "NO_VIOLATION_ESTABLISHED",
+          "replays_violated": [
+            false,
+            false
+          ],
+          "verdict": "UNCONFIRMED"
+        }
+      },
+      "reviewer": null,
+      "solc": "0.4.24",
+      "stages": [
+        "picked",
+        "compiled",
+        "recipe_built"
+      ],
+      "status": "pending_review",
+      "stopped_at": "faulty_confirmed",
+      "template": "access-owner-integrity/v1"
+    },
+    {
+      "case_id": "sb-wallet-04-confused-sign",
+      "class": "access-control",
+      "family_id": "fam:smartbugs:wallet-series",
+      "legitimate": {
+        "faulty": {
+          "failed": [],
+          "passed": true
+        },
+        "patched": {
+          "failed": [],
+          "passed": true
+        }
+      },
+      "note": "faulty + reference gave UNCONFIRMED / EVIDENCE_INCOMPLETE; recipe UNREVIEWED, so it cannot confirm. Every replay showed the violation and patched + reference gave UNCONFIRMED / NO_VIOLATION_ESTABLISHED",
+      "patch": {
+        "description": "compare amount <= balance",
+        "edits": 1,
+        "why": "withdraw now requires `amount <= balance`, so a caller can withdraw at most their own recorded balance."
+      },
+      "provenance": {
+        "copy_note": "unmodified apart from CRLF -> LF",
+        "copy_sha256": "5ec3d85c76b1f1a15ec1295085087f1d969742bdc2aaf9c6fb1a79bfffa8735d",
+        "dataset": "SmartBugs Curated",
+        "license": "Apache-2.0 (repository LICENSE)",
+        "path": "dataset/access_control/wallet_04_confused_sign.sol",
+        "repository": "https://github.com/smartbugs/smartbugs-curated",
+        "revision": "230e649123477eff332742a59a1c7cc6dc286cab",
+        "sha256": "73b5494684cfda678eefb6c0af176602455b285e5ad406cdd9971c0f30d0b675"
+      },
+      "recipe_status": "UNREVIEWED",
+      "reference": "verification/reference/cases/sb-wallet-04-confused-sign.json",
+      "reference_outcome": {
+        "faulty": {
+          "attempt_id": "sb-wallet-04-confused-sign.faulty.sb-wallet-04-confused-sign.20261207T214359Z.c3bb62",
+          "environment_id": "env:sha256:a6ca3a28b140094b1fbe0558f82f8167bf6dbf1fd93bedcddd6516d847cfc6b5",
+          "execution_status": "COMPLETED",
+          "manifest": "artifacts/p4-cases-20261208b/verification/sb-wallet-04-confused-sign.faulty.sb-wallet-04-confused-sign.20261207T214359Z.c3bb62/manifest.json",
+          "manifest_valid": true,
+          "reason_code": "EVIDENCE_INCOMPLETE",
+          "replays_violated": [
+            true,
+            true
+          ],
+          "verdict": "UNCONFIRMED"
+        },
+        "patched": {
+          "attempt_id": "sb-wallet-04-confused-sign.patched.sb-wallet-04-confused-sign.20261207T214410Z.303a8f",
+          "environment_id": "env:sha256:a6ca3a28b140094b1fbe0558f82f8167bf6dbf1fd93bedcddd6516d847cfc6b5",
+          "execution_status": "COMPLETED",
+          "manifest": "artifacts/p4-cases-20261208b/verification/sb-wallet-04-confused-sign.patched.sb-wallet-04-confused-sign.20261207T214410Z.303a8f/manifest.json",
+          "manifest_valid": true,
+          "reason_code": "NO_VIOLATION_ESTABLISHED",
+          "replays_violated": [
+            false,
+            false
+          ],
+          "verdict": "UNCONFIRMED"
+        }
+      },
+      "reviewer": null,
+      "solc": "0.4.24",
+      "stages": [
+        "picked",
+        "compiled",
+        "recipe_built"
+      ],
+      "status": "pending_review",
+      "stopped_at": "faulty_confirmed",
+      "template": "access-owner-integrity/v1"
+    },
+    {
+      "case_id": "sb-wallet-02-refund-nosub",
+      "class": "access-control",
+      "family_id": "fam:smartbugs:wallet-series",
+      "legitimate": {
+        "faulty": {
+          "failed": [],
+          "passed": true
+        },
+        "patched": {
+          "failed": [],
+          "passed": true
+        }
+      },
+      "note": "faulty + reference gave UNCONFIRMED / EVIDENCE_INCOMPLETE; recipe UNREVIEWED, so it cannot confirm. Every replay showed the violation and patched + reference gave UNCONFIRMED / NO_VIOLATION_ESTABLISHED",
+      "patch": {
+        "description": "zero the balance in refund() before paying",
+        "edits": 1,
+        "why": "refund() zeroes the balance before paying, so a deposit can be refunded only once."
+      },
+      "provenance": {
+        "copy_note": "unmodified apart from CRLF -> LF",
+        "copy_sha256": "3bf849eea5a234dcf2755aa526f934b3edfa560ee7eac3d70385887e3bc6ff79",
+        "dataset": "SmartBugs Curated",
+        "license": "Apache-2.0 (repository LICENSE)",
+        "path": "dataset/access_control/wallet_02_refund_nosub.sol",
+        "repository": "https://github.com/smartbugs/smartbugs-curated",
+        "revision": "230e649123477eff332742a59a1c7cc6dc286cab",
+        "sha256": "d513b27d873393f36f8c9c3fe9f45e3bbc1f9aa21bad087f6754eb59ae839edb"
+      },
+      "recipe_status": "UNREVIEWED",
+      "reference": "verification/reference/cases/sb-wallet-02-refund-nosub.json",
+      "reference_outcome": {
+        "faulty": {
+          "attempt_id": "sb-wallet-02-refund-nosub.faulty.sb-wallet-02-refund-nosub.20261207T214431Z.d0e626",
+          "environment_id": "env:sha256:a6ca3a28b140094b1fbe0558f82f8167bf6dbf1fd93bedcddd6516d847cfc6b5",
+          "execution_status": "COMPLETED",
+          "manifest": "artifacts/p4-cases-20261208b/verification/sb-wallet-02-refund-nosub.faulty.sb-wallet-02-refund-nosub.20261207T214431Z.d0e626/manifest.json",
+          "manifest_valid": true,
+          "reason_code": "EVIDENCE_INCOMPLETE",
+          "replays_violated": [
+            true,
+            true
+          ],
+          "verdict": "UNCONFIRMED"
+        },
+        "patched": {
+          "attempt_id": "sb-wallet-02-refund-nosub.patched.sb-wallet-02-refund-nosub.20261207T214444Z.5b324f",
+          "environment_id": "env:sha256:a6ca3a28b140094b1fbe0558f82f8167bf6dbf1fd93bedcddd6516d847cfc6b5",
+          "execution_status": "COMPLETED",
+          "manifest": "artifacts/p4-cases-20261208b/verification/sb-wallet-02-refund-nosub.patched.sb-wallet-02-refund-nosub.20261207T214444Z.5b324f/manifest.json",
+          "manifest_valid": true,
+          "reason_code": "NO_VIOLATION_ESTABLISHED",
+          "replays_violated": [
+            false,
+            false
+          ],
+          "verdict": "UNCONFIRMED"
+        }
+      },
+      "reviewer": null,
+      "solc": "0.4.24",
+      "stages": [
+        "picked",
+        "compiled",
+        "recipe_built"
+      ],
+      "status": "pending_review",
+      "stopped_at": "faulty_confirmed",
+      "template": "access-owner-integrity/v1"
+    },
+    {
+      "case_id": "sb-arbitrary-location-write",
+      "class": "access-control",
+      "family_id": "fam:smartbugs:arbitrary-location-write",
+      "legitimate": {
+        "faulty": {
+          "failed": [],
+          "passed": true
+        },
+        "patched": {
+          "failed": [],
+          "passed": true
+        }
+      },
+      "note": "faulty + reference gave UNCONFIRMED / EVIDENCE_INCOMPLETE; recipe UNREVIEWED, so it cannot confirm. Every replay showed the violation and patched + reference gave UNCONFIRMED / NO_VIOLATION_ESTABLISHED",
+      "patch": {
+        "description": "PopBonusCode requires a non-empty array",
+        "edits": 1,
+        "why": "PopBonusCode requires a non-empty array, so the length can no longer underflow and UpdateBonusCodeAt can only write inside the real array, not over the owner slot."
+      },
+      "provenance": {
+        "copy_note": "unmodified apart from CRLF -> LF",
+        "copy_sha256": "bbbdb5367463fd3d1e11b2c569695d8b4734e3f88fcf937a34469a23121b01ab",
+        "dataset": "SmartBugs Curated",
+        "license": "Apache-2.0 (repository LICENSE)",
+        "path": "dataset/access_control/arbitrary_location_write_simple.sol",
+        "repository": "https://github.com/smartbugs/smartbugs-curated",
+        "revision": "230e649123477eff332742a59a1c7cc6dc286cab",
+        "sha256": "296d8ac45ec2653113649443838d8ee51648753f3f9b0284f3cb2cbed1482ecd"
+      },
+      "recipe_status": "UNREVIEWED",
+      "reference": "verification/reference/cases/sb-arbitrary-location-write.json",
+      "reference_outcome": {
+        "faulty": {
+          "attempt_id": "sb-arbitrary-location-write.faulty.sb-arbitrary-location-write.20261207T214506Z.b71394",
+          "environment_id": "env:sha256:bf6ad1876a988d7a4ed4374ab512c8136f64a2e6cf4bdedca7c9d7c0d33c9cb1",
+          "execution_status": "COMPLETED",
+          "manifest": "artifacts/p4-cases-20261208b/verification/sb-arbitrary-location-write.faulty.sb-arbitrary-location-write.20261207T214506Z.b71394/manifest.json",
+          "manifest_valid": true,
+          "reason_code": "EVIDENCE_INCOMPLETE",
+          "replays_violated": [
+            true,
+            true
+          ],
+          "verdict": "UNCONFIRMED"
+        },
+        "patched": {
+          "attempt_id": "sb-arbitrary-location-write.patched.sb-arbitrary-location-write.20261207T214519Z.10d040",
+          "environment_id": "env:sha256:bf6ad1876a988d7a4ed4374ab512c8136f64a2e6cf4bdedca7c9d7c0d33c9cb1",
+          "execution_status": "COMPLETED",
+          "manifest": "artifacts/p4-cases-20261208b/verification/sb-arbitrary-location-write.patched.sb-arbitrary-location-write.20261207T214519Z.10d040/manifest.json",
+          "manifest_valid": true,
+          "reason_code": "NO_VIOLATION_ESTABLISHED",
+          "replays_violated": [
+            false,
+            false
+          ],
+          "verdict": "UNCONFIRMED"
+        }
+      },
+      "reviewer": null,
+      "solc": "0.4.25",
+      "stages": [
+        "picked",
+        "compiled",
+        "recipe_built"
+      ],
+      "status": "pending_review",
+      "stopped_at": "faulty_confirmed",
+      "template": "access-owner-integrity/v1"
+    },
+    {
+      "case_id": "sb-proxy",
+      "class": "access-control",
+      "family_id": "fam:smartbugs:proxy",
+      "legitimate": {
+        "faulty": {
+          "failed": [],
+          "passed": true
+        },
+        "patched": {
+          "failed": [],
+          "passed": true
+        }
+      },
+      "note": "faulty + reference gave UNCONFIRMED / EVIDENCE_INCOMPLETE; recipe UNREVIEWED, so it cannot confirm. Every replay showed the violation and patched + reference gave UNCONFIRMED / NO_VIOLATION_ESTABLISHED",
+      "patch": {
+        "description": "forward() is owner-only",
+        "edits": 1,
+        "why": "forward() is owner-only, so an outsider can no longer delegatecall code that rewrites the owner slot."
+      },
+      "provenance": {
+        "copy_note": "unmodified apart from CRLF -> LF",
+        "copy_sha256": "3016dcfca8050200ae9e64d9bfced9bfb6cb106268c10d714aa13d386c1d1e11",
+        "dataset": "SmartBugs Curated",
+        "license": "Apache-2.0 (repository LICENSE)",
+        "path": "dataset/access_control/proxy.sol",
+        "repository": "https://github.com/smartbugs/smartbugs-curated",
+        "revision": "230e649123477eff332742a59a1c7cc6dc286cab",
+        "sha256": "64ff12b96d0abc010d2eef81928c1a6b8b4d1a0180c6b2d6da24d6146646903a"
+      },
+      "recipe_status": "UNREVIEWED",
+      "reference": "verification/reference/cases/sb-proxy.json",
+      "reference_outcome": {
+        "faulty": {
+          "attempt_id": "sb-proxy.faulty.sb-proxy.20261207T214541Z.c2e381",
+          "environment_id": "env:sha256:a6ca3a28b140094b1fbe0558f82f8167bf6dbf1fd93bedcddd6516d847cfc6b5",
+          "execution_status": "COMPLETED",
+          "manifest": "artifacts/p4-cases-20261208b/verification/sb-proxy.faulty.sb-proxy.20261207T214541Z.c2e381/manifest.json",
+          "manifest_valid": true,
+          "reason_code": "EVIDENCE_INCOMPLETE",
+          "replays_violated": [
+            true,
+            true
+          ],
+          "verdict": "UNCONFIRMED"
+        },
+        "patched": {
+          "attempt_id": "sb-proxy.patched.sb-proxy.20261207T214554Z.850ca4",
+          "environment_id": "env:sha256:a6ca3a28b140094b1fbe0558f82f8167bf6dbf1fd93bedcddd6516d847cfc6b5",
+          "execution_status": "COMPLETED",
+          "manifest": "artifacts/p4-cases-20261208b/verification/sb-proxy.patched.sb-proxy.20261207T214554Z.850ca4/manifest.json",
+          "manifest_valid": true,
+          "reason_code": "NO_VIOLATION_ESTABLISHED",
+          "replays_violated": [
+            false,
+            false
+          ],
+          "verdict": "UNCONFIRMED"
+        }
+      },
+      "reviewer": null,
+      "solc": "0.4.24",
+      "stages": [
+        "picked",
+        "compiled",
+        "recipe_built"
+      ],
+      "status": "pending_review",
+      "stopped_at": "faulty_confirmed",
+      "template": "access-owner-integrity/v1"
+    },
+    {
+      "case_id": "sb-rubixi",
+      "class": "access-control",
+      "family_id": "fam:smartbugs:rubixi",
+      "legitimate": {
+        "faulty": {
+          "failed": [],
+          "passed": true
+        },
+        "patched": {
+          "failed": [],
+          "passed": true
+        }
+      },
+      "note": "faulty + reference gave UNCONFIRMED / EVIDENCE_INCOMPLETE; recipe UNREVIEWED, so it cannot confirm. Every replay showed the violation and patched + reference gave UNCONFIRMED / NO_VIOLATION_ESTABLISHED",
+      "patch": {
+        "description": "one-time initialiser: DynamicPyramid() only while no creator is set",
+        "edits": 1,
+        "why": "DynamicPyramid() can only run while creator is unset, so after the deployer's initialisation nobody else can become creator."
+      },
+      "provenance": {
+        "copy_note": "unmodified apart from CRLF -> LF",
+        "copy_sha256": "a4c33aa1b035feff8e114e5afab6a15e524636d4ea4660459d3b5909272eabed",
+        "dataset": "SmartBugs Curated",
+        "license": "Apache-2.0 (repository LICENSE)",
+        "path": "dataset/access_control/rubixi.sol",
+        "repository": "https://github.com/smartbugs/smartbugs-curated",
+        "revision": "230e649123477eff332742a59a1c7cc6dc286cab",
+        "sha256": "4a32cfa89b24d8759d1ca8ccc32a6208c42516cf28849d7c6ac750661a8c0628"
+      },
+      "recipe_status": "UNREVIEWED",
+      "reference": "verification/reference/cases/sb-rubixi.json",
+      "reference_outcome": {
+        "faulty": {
+          "attempt_id": "sb-rubixi.faulty.sb-rubixi.20261207T214614Z.eeef7f",
+          "environment_id": "env:sha256:106cb5a8f0726634b71e555992fd7885148267ff3881695e6ce34cae1cec3853",
+          "execution_status": "COMPLETED",
+          "manifest": "artifacts/p4-cases-20261208b/verification/sb-rubixi.faulty.sb-rubixi.20261207T214614Z.eeef7f/manifest.json",
+          "manifest_valid": true,
+          "reason_code": "EVIDENCE_INCOMPLETE",
+          "replays_violated": [
+            true,
+            true
+          ],
+          "verdict": "UNCONFIRMED"
+        },
+        "patched": {
+          "attempt_id": "sb-rubixi.patched.sb-rubixi.20261207T214626Z.e4a9de",
+          "environment_id": "env:sha256:106cb5a8f0726634b71e555992fd7885148267ff3881695e6ce34cae1cec3853",
+          "execution_status": "COMPLETED",
+          "manifest": "artifacts/p4-cases-20261208b/verification/sb-rubixi.patched.sb-rubixi.20261207T214626Z.e4a9de/manifest.json",
+          "manifest_valid": true,
+          "reason_code": "NO_VIOLATION_ESTABLISHED",
+          "replays_violated": [
+            false,
+            false
+          ],
+          "verdict": "UNCONFIRMED"
+        }
+      },
+      "reviewer": null,
+      "solc": "0.4.15",
+      "stages": [
+        "picked",
+        "compiled",
+        "recipe_built"
+      ],
+      "status": "pending_review",
+      "stopped_at": "faulty_confirmed",
+      "template": "access-owner-integrity/v1"
+    },
+    {
+      "case_id": "sb-etherbank",
+      "class": "reentrancy",
+      "excluded_at": "recipe_built",
+      "exclusion_reason": "addToBalance() is not payable, so no honest user can hold a recorded balance; honest-depositor solvency has nothing to protect",
+      "family_id": "fam:smartbugs:etherbank",
+      "provenance": {
+        "dataset": "SmartBugs Curated",
+        "license": "Apache-2.0 (repository LICENSE)",
+        "path": "dataset/reentrancy/etherbank.sol",
+        "repository": "https://github.com/smartbugs/smartbugs-curated",
+        "revision": "230e649123477eff332742a59a1c7cc6dc286cab",
+        "sha256": "0a669c0f0c0a717450fb1b2ea1eff23eae7018a7e3869a1626a0e874e0cd3920"
+      },
+      "recipe_status": null,
+      "reference_outcome": {},
+      "solc": "0.4.11",
+      "stages": [
+        "picked",
+        "compiled"
+      ],
+      "status": "excluded"
+    },
+    {
+      "case_id": "sb-modifier-reentrancy",
+      "class": "reentrancy",
+      "excluded_at": "recipe_built",
+      "exclusion_reason": "the defect is token-airdrop accounting (tokenBalance), not ether; the ether-solvency property cannot express it",
+      "family_id": "fam:smartbugs:modifier-reentrancy",
+      "provenance": {
+        "dataset": "SmartBugs Curated",
+        "license": "Apache-2.0 (repository LICENSE)",
+        "path": "dataset/reentrancy/modifier_reentrancy.sol",
+        "repository": "https://github.com/smartbugs/smartbugs-curated",
+        "revision": "230e649123477eff332742a59a1c7cc6dc286cab",
+        "sha256": "81ee127ae59adb269bd7eaea97de2f5e5f01267ac869701f70aa8551a2d01fed"
+      },
+      "recipe_status": null,
+      "reference_outcome": {},
+      "solc": "0.4.24",
+      "stages": [
+        "picked",
+        "compiled"
+      ],
+      "status": "excluded"
+    },
+    {
+      "case_id": "sb-reentrancy-bonus",
+      "class": "reentrancy",
+      "excluded_at": "recipe_built",
+      "exclusion_reason": "no payable function or fallback: the target cannot hold ether, and nothing credits honest users",
+      "family_id": "fam:smartbugs:reentrancy-bonus",
+      "provenance": {
+        "dataset": "SmartBugs Curated",
+        "license": "Apache-2.0 (repository LICENSE)",
+        "path": "dataset/reentrancy/reentrancy_bonus.sol",
+        "repository": "https://github.com/smartbugs/smartbugs-curated",
+        "revision": "230e649123477eff332742a59a1c7cc6dc286cab",
+        "sha256": "f8e68c8f60dd048ad80f538fe1a892b316c1454cac289a8a7d85d535a4dce2bd"
+      },
+      "recipe_status": null,
+      "reference_outcome": {},
+      "solc": "0.4.24",
+      "stages": [
+        "picked",
+        "compiled"
+      ],
+      "status": "excluded"
+    },
+    {
+      "case_id": "sb-reentrancy-cross-function",
+      "class": "reentrancy",
+      "excluded_at": "recipe_built",
+      "exclusion_reason": "no function credits userBalances and none is payable: no honest deposit path",
+      "family_id": "fam:smartbugs:reentrancy-cross-function",
+      "provenance": {
+        "dataset": "SmartBugs Curated",
+        "license": "Apache-2.0 (repository LICENSE)",
+        "path": "dataset/reentrancy/reentrancy_cross_function.sol",
+        "repository": "https://github.com/smartbugs/smartbugs-curated",
+        "revision": "230e649123477eff332742a59a1c7cc6dc286cab",
+        "sha256": "981fe78cfafa10b18533dfb45652441d0f289c2333a984e18cb9cb8cd62b7cd2"
+      },
+      "recipe_status": null,
+      "reference_outcome": {},
+      "solc": "0.4.24",
+      "stages": [
+        "picked",
+        "compiled"
+      ],
+      "status": "excluded"
+    },
+    {
+      "case_id": "sb-reentrancy-insecure",
+      "class": "reentrancy",
+      "excluded_at": "recipe_built",
+      "exclusion_reason": "no function credits userBalances and none is payable: no honest deposit path",
+      "family_id": "fam:smartbugs:reentrancy-insecure",
+      "provenance": {
+        "dataset": "SmartBugs Curated",
+        "license": "Apache-2.0 (repository LICENSE)",
+        "path": "dataset/reentrancy/reentrancy_insecure.sol",
+        "repository": "https://github.com/smartbugs/smartbugs-curated",
+        "revision": "230e649123477eff332742a59a1c7cc6dc286cab",
+        "sha256": "5a5c2b41afb26dab880d2dad58d38937d394aec26c7e9355b6be5a5cf0ac06d7"
+      },
+      "recipe_status": null,
+      "reference_outcome": {},
+      "solc": "0.5.17",
+      "stages": [
+        "picked",
+        "compiled"
+      ],
+      "status": "excluded"
+    },
+    {
+      "case_id": "sb-tokenbank",
+      "class": "reentrancy",
+      "excluded_at": "recipe_built",
+      "exclusion_reason": "the annotated re-entrant WithdrawToHolder is onlyOwner; an unprivileged actor reaches it only through the separate public initTokenBank() takeover, so a re-entrancy patch cannot make the actor's sequence fail (class mismatch)",
+      "family_id": "fam:smartbugs:tokenbank",
+      "provenance": {
+        "dataset": "SmartBugs Curated",
+        "license": "Apache-2.0 (repository LICENSE)",
+        "path": "dataset/reentrancy/0x627fa62ccbb1c1b04ffaecd72a53e37fc0e17839.sol",
+        "repository": "https://github.com/smartbugs/smartbugs-curated",
+        "revision": "230e649123477eff332742a59a1c7cc6dc286cab",
+        "sha256": "53ed9d79046773320e74d201dec6baced04d7d1b080942a9975dc76ce67346cd"
+      },
+      "recipe_status": null,
+      "reference_outcome": {},
+      "solc": "0.4.19",
+      "stages": [
+        "picked",
+        "compiled"
+      ],
+      "status": "excluded"
+    },
+    {
+      "case_id": "sb-x-wallet",
+      "class": "reentrancy",
+      "excluded_at": "recipe_built",
+      "exclusion_reason": "Collect needs now > unlockTime set by Put in an earlier transaction; route A runs the whole check window at one block timestamp, so routes A and B disagree by construction (time-dependent case, deferred)",
+      "family_id": "fam:smartbugs:honeypot-put-collect-timelock",
+      "provenance": {
+        "dataset": "SmartBugs Curated",
+        "license": "Apache-2.0 (repository LICENSE)",
+        "path": "dataset/reentrancy/0x93c32845fae42c83a70e5f06214c8433665c2ab5.sol",
+        "repository": "https://github.com/smartbugs/smartbugs-curated",
+        "revision": "230e649123477eff332742a59a1c7cc6dc286cab",
+        "sha256": "fb233dd37c5ecb6de39b9a4d6852f6966c104b64a0da1bd9053f8db9c7b6a25a"
+      },
+      "recipe_status": null,
+      "reference_outcome": {},
+      "solc": "0.4.25",
+      "stages": [
+        "picked",
+        "compiled"
+      ],
+      "status": "excluded"
+    },
+    {
+      "case_id": "sb-spank-chain-payment",
+      "class": "reentrancy",
+      "excluded_at": "recipe_built",
+      "exclusion_reason": "896-line ledger channel whose paths need ECDSA-signed state updates from channel parties and an ERC20; outside the single-actor deposit/withdraw template",
+      "family_id": "fam:smartbugs:spank-chain",
+      "provenance": {
+        "dataset": "SmartBugs Curated",
+        "license": "Apache-2.0 (repository LICENSE)",
+        "path": "dataset/reentrancy/spank_chain_payment.sol",
+        "repository": "https://github.com/smartbugs/smartbugs-curated",
+        "revision": "230e649123477eff332742a59a1c7cc6dc286cab",
+        "sha256": "b1eaf9ffdf4f586e1897cfc5fb5f640071b3d551108ab2249e21419ebaadf946"
+      },
+      "recipe_status": null,
+      "reference_outcome": {},
+      "solc": "0.4.23",
+      "stages": [
+        "picked",
+        "compiled"
+      ],
+      "status": "excluded"
+    },
+    {
+      "case_id": "sfi-reentrancy-buggy-21",
+      "class": "reentrancy",
+      "excluded_at": "recipe_built",
+      "exclusion_reason": "none of the 14 injected balance mappings is ever credited (0 credited), so the re-entrant withdraw snippets move no honest money; the 8 injected bug_/callme_ snippets pay any caller from the contract's ether whether or not it re-enters, so a minimal re-entrancy patch cannot restore honest-depositor solvency: no faulty/patched pair isolates the injected defect",
+      "family_id": "fam:solidifi:buggy-21",
+      "provenance": {
+        "dataset": "SolidiFI benchmark",
+        "license": "MIT for the benchmark repository; the host contracts come from Etherscan and 'retain their original licenses' (unstated): ambiguous, so not redistributed here",
+        "path": "buggy_contracts/Re-entrancy/buggy_21.sol",
+        "repository": "https://github.com/DependableSystemsLab/SolidiFI-benchmark",
+        "revision": "72ab2fc54b3f69f86692bbbd327b42659fb73612",
+        "sha256": "b8d89456a91c69ad7fb8a6534eb6d92940f05ea70bfb617d9a563873da531599"
+      },
+      "recipe_status": null,
+      "reference_outcome": {},
+      "solc": "0.5.17",
+      "stages": [
+        "picked",
+        "compiled"
+      ],
+      "status": "excluded"
+    },
+    {
+      "case_id": "sfi-reentrancy-buggy-25",
+      "class": "reentrancy",
+      "excluded_at": "recipe_built",
+      "exclusion_reason": "none of the 12 injected balance mappings is ever credited (0 credited), so the re-entrant withdraw snippets move no honest money; the 6 injected bug_/callme_ snippets pay any caller from the contract's ether whether or not it re-enters, so a minimal re-entrancy patch cannot restore honest-depositor solvency: no faulty/patched pair isolates the injected defect",
+      "family_id": "fam:solidifi:buggy-25",
+      "provenance": {
+        "dataset": "SolidiFI benchmark",
+        "license": "MIT for the benchmark repository; the host contracts come from Etherscan and 'retain their original licenses' (unstated): ambiguous, so not redistributed here",
+        "path": "buggy_contracts/Re-entrancy/buggy_25.sol",
+        "repository": "https://github.com/DependableSystemsLab/SolidiFI-benchmark",
+        "revision": "72ab2fc54b3f69f86692bbbd327b42659fb73612",
+        "sha256": "0b58894e87b83ac75ac64ce34ebf97f832a8428eaaf18c362fe08d17f82657d9"
+      },
+      "recipe_status": null,
+      "reference_outcome": {},
+      "solc": "0.5.17",
+      "stages": [
+        "picked",
+        "compiled"
+      ],
+      "status": "excluded"
+    },
+    {
+      "case_id": "sfi-reentrancy-buggy-47",
+      "class": "reentrancy",
+      "excluded_at": "recipe_built",
+      "exclusion_reason": "none of the 22 injected balance mappings is ever credited (0 credited), so the re-entrant withdraw snippets move no honest money; the 12 injected bug_/callme_ snippets pay any caller from the contract's ether whether or not it re-enters, so a minimal re-entrancy patch cannot restore honest-depositor solvency: no faulty/patched pair isolates the injected defect",
+      "family_id": "fam:solidifi:buggy-47",
+      "provenance": {
+        "dataset": "SolidiFI benchmark",
+        "license": "MIT for the benchmark repository; the host contracts come from Etherscan and 'retain their original licenses' (unstated): ambiguous, so not redistributed here",
+        "path": "buggy_contracts/Re-entrancy/buggy_47.sol",
+        "repository": "https://github.com/DependableSystemsLab/SolidiFI-benchmark",
+        "revision": "72ab2fc54b3f69f86692bbbd327b42659fb73612",
+        "sha256": "e886543b7ee33aff3752636612ef78fb846295ec4f9c9f39551cced593cd9627"
+      },
+      "recipe_status": null,
+      "reference_outcome": {},
+      "solc": "0.5.17",
+      "stages": [
+        "picked",
+        "compiled"
+      ],
+      "status": "excluded"
+    },
+    {
+      "case_id": "sb-phishable",
+      "class": "access-control",
+      "excluded_at": "recipe_built",
+      "exclusion_reason": "tx.origin check: exploitation needs a transaction originated by the owner; the owner never acts inside the unprivileged actor's window (outside the actor model)",
+      "family_id": "fam:smartbugs:phishable",
+      "provenance": {
+        "dataset": "SmartBugs Curated",
+        "license": "Apache-2.0 (repository LICENSE)",
+        "path": "dataset/access_control/phishable.sol",
+        "repository": "https://github.com/smartbugs/smartbugs-curated",
+        "revision": "230e649123477eff332742a59a1c7cc6dc286cab",
+        "sha256": "50c0042b0f75b0dbbc698b3486d9e53b50e1ab599d261d806f7cee0d573cb9ea"
+      },
+      "recipe_status": null,
+      "reference_outcome": {},
+      "solc": "0.4.22",
+      "stages": [
+        "picked",
+        "compiled"
+      ],
+      "status": "excluded"
+    },
+    {
+      "case_id": "sb-mycontract",
+      "class": "access-control",
+      "excluded_at": "recipe_built",
+      "exclusion_reason": "tx.origin check: exploitation needs a transaction originated by the owner; outside the actor model (and the contract has no payable entry)",
+      "family_id": "fam:smartbugs:mycontract",
+      "provenance": {
+        "dataset": "SmartBugs Curated",
+        "license": "Apache-2.0 (repository LICENSE)",
+        "path": "dataset/access_control/mycontract.sol",
+        "repository": "https://github.com/smartbugs/smartbugs-curated",
+        "revision": "230e649123477eff332742a59a1c7cc6dc286cab",
+        "sha256": "cee727656506c85d2c31f9ca13f5863bba9e1d8a6973aed67183ac9cb445637d"
+      },
+      "recipe_status": null,
+      "reference_outcome": {},
+      "solc": "0.4.24",
+      "stages": [
+        "picked",
+        "compiled"
+      ],
+      "status": "excluded"
+    },
+    {
+      "case_id": "sb-simple-suicide",
+      "class": "access-control",
+      "excluded_at": "recipe_built",
+      "exclusion_reason": "no owner state and no payable entry: the target holds nothing the owner/role/balance property protects",
+      "family_id": "fam:smartbugs:simple-suicide",
+      "provenance": {
+        "dataset": "SmartBugs Curated",
+        "license": "Apache-2.0 (repository LICENSE)",
+        "path": "dataset/access_control/simple_suicide.sol",
+        "repository": "https://github.com/smartbugs/smartbugs-curated",
+        "revision": "230e649123477eff332742a59a1c7cc6dc286cab",
+        "sha256": "6bd103afa6b7241495ac479ba94d4a5e60597f7382ceb4e787648d1b207e8bcf"
+      },
+      "recipe_status": null,
+      "reference_outcome": {},
+      "solc": "0.4.11",
+      "stages": [
+        "picked",
+        "compiled"
+      ],
+      "status": "excluded"
+    },
+    {
+      "case_id": "sb-mapping-write",
+      "class": "access-control",
+      "excluded_at": "recipe_built",
+      "exclusion_reason": "owner is never initialised (no constructor or initialiser) and the target cannot receive ether: no valid initial state",
+      "family_id": "fam:smartbugs:mapping-write",
+      "provenance": {
+        "dataset": "SmartBugs Curated",
+        "license": "Apache-2.0 (repository LICENSE)",
+        "path": "dataset/access_control/mapping_write.sol",
+        "repository": "https://github.com/smartbugs/smartbugs-curated",
+        "revision": "230e649123477eff332742a59a1c7cc6dc286cab",
+        "sha256": "c683e344fb2f493c6894997d1f9bb28547e4a75c0edfc2e8b9522d9c83ffd7a1"
+      },
+      "recipe_status": null,
+      "reference_outcome": {},
+      "solc": "0.4.24",
+      "stages": [
+        "picked",
+        "compiled"
+      ],
+      "status": "excluded"
+    },
+    {
+      "case_id": "sb-fibonacci-balance",
+      "class": "access-control",
+      "excluded_at": "recipe_built",
+      "exclusion_reason": "the storage-layout mismatch with FibonacciLib also breaks honest withdraw() (it reads the library address as `start`), so no legitimate-behaviour check can pass and a fix is a redesign, not a minimal patch",
+      "family_id": "fam:smartbugs:fibonacci-balance",
+      "provenance": {
+        "dataset": "SmartBugs Curated",
+        "license": "Apache-2.0 (repository LICENSE)",
+        "path": "dataset/access_control/FibonacciBalance.sol",
+        "repository": "https://github.com/smartbugs/smartbugs-curated",
+        "revision": "230e649123477eff332742a59a1c7cc6dc286cab",
+        "sha256": "c8a55221e35af45563035f3a0a04542e418e328c9c670fac1df0e2e5fb7f4d46"
+      },
+      "recipe_status": null,
+      "reference_outcome": {},
+      "solc": "0.4.22",
+      "stages": [
+        "picked",
+        "compiled"
+      ],
+      "status": "excluded"
+    },
+    {
+      "case_id": "sb-parity-wallet-bug-1",
+      "class": "access-control",
+      "excluded_at": "compiled",
+      "exclusion_reason": "pragma pins exactly 0.4.9, which predates solc's standard-JSON interface (>= 0.4.11) the verifier uses; also a multi-contract library wallet outside the template",
+      "family_id": "fam:smartbugs:parity-wallet",
+      "provenance": {
+        "dataset": "SmartBugs Curated",
+        "license": "Apache-2.0 (repository LICENSE)",
+        "path": "dataset/access_control/parity_wallet_bug_1.sol",
+        "repository": "https://github.com/smartbugs/smartbugs-curated",
+        "revision": "230e649123477eff332742a59a1c7cc6dc286cab",
+        "sha256": "27af5caf56313afeafd469491a06cc4a2a3b7be43a5ca2dd83d802d1a5960b10"
+      },
+      "recipe_status": null,
+      "reference_outcome": {},
+      "solc": null,
+      "stages": [
+        "picked"
+      ],
+      "status": "excluded"
+    },
+    {
+      "case_id": "sb-parity-wallet-bug-2",
+      "class": "access-control",
+      "excluded_at": "recipe_built",
+      "exclusion_reason": "library-only file (WalletLibrary); the defect (unprotected initWallet + kill on the shared library) needs the multi-contract Parity deployment, outside the single-target template",
+      "family_id": "fam:smartbugs:parity-wallet",
+      "provenance": {
+        "dataset": "SmartBugs Curated",
+        "license": "Apache-2.0 (repository LICENSE)",
+        "path": "dataset/access_control/parity_wallet_bug_2.sol",
+        "repository": "https://github.com/smartbugs/smartbugs-curated",
+        "revision": "230e649123477eff332742a59a1c7cc6dc286cab",
+        "sha256": "1493e0d2fab10fab40cfa91f96aade1bc3cfe10dbc90b431352f66fdd1a2b3a4"
+      },
+      "recipe_status": null,
+      "reference_outcome": {},
+      "solc": "0.4.11",
+      "stages": [
+        "picked",
+        "compiled"
+      ],
+      "status": "excluded"
+    },
+    {
+      "case_id": "sfi-txorigin-buggy-1",
+      "class": "access-control",
+      "excluded_at": "recipe_built",
+      "exclusion_reason": "injected tx.origin snippets: exploitation needs a transaction originated by the owner; outside the unprivileged actor model",
+      "family_id": "fam:solidifi:txorigin-buggy-1",
+      "provenance": {
+        "dataset": "SolidiFI benchmark",
+        "license": "MIT for the benchmark repository; the host contracts come from Etherscan and 'retain their original licenses' (unstated): ambiguous, so not redistributed here",
+        "path": "buggy_contracts/tx.origin/buggy_1.sol",
+        "repository": "https://github.com/DependableSystemsLab/SolidiFI-benchmark",
+        "revision": "72ab2fc54b3f69f86692bbbd327b42659fb73612",
+        "sha256": "7f4c2c67454d3b2a54aa5287a917e7f9654725ccf0c42f6ba86a97607fa658f2"
+      },
+      "recipe_status": null,
+      "reference_outcome": {},
+      "solc": "0.5.17",
+      "stages": [
+        "picked",
+        "compiled"
+      ],
+      "status": "excluded"
+    },
+    {
+      "case_id": "sfi-txorigin-buggy-2",
+      "class": "access-control",
+      "excluded_at": "recipe_built",
+      "exclusion_reason": "injected tx.origin snippets: exploitation needs a transaction originated by the owner; outside the unprivileged actor model",
+      "family_id": "fam:solidifi:txorigin-buggy-2",
+      "provenance": {
+        "dataset": "SolidiFI benchmark",
+        "license": "MIT for the benchmark repository; the host contracts come from Etherscan and 'retain their original licenses' (unstated): ambiguous, so not redistributed here",
+        "path": "buggy_contracts/tx.origin/buggy_2.sol",
+        "repository": "https://github.com/DependableSystemsLab/SolidiFI-benchmark",
+        "revision": "72ab2fc54b3f69f86692bbbd327b42659fb73612",
+        "sha256": "f36f753b09c9fd3675689fc322c8ce57a7d020b5911a1d120a5e227f94a25244"
+      },
+      "recipe_status": null,
+      "reference_outcome": {},
+      "solc": "0.5.17",
+      "stages": [
+        "picked",
+        "compiled"
+      ],
+      "status": "excluded"
+    }
+  ],
+  "funnel": {
+    "accepted_families": [],
+    "counts": {
+      "accepted": 0,
+      "compiled": 35,
+      "faulty_confirmed": 0,
+      "patched_clean": 0,
+      "picked": 36,
+      "recipe_built": 16
+    },
+    "exclusions_by_stage": {
+      "compiled": [
+        "sb-parity-wallet-bug-1: pragma pins exactly 0.4.9, which predates solc's standard-JSON interface (>= 0.4.11) the verifier uses; also a multi-contract library wallet outside the template"
+      ],
+      "recipe_built": [
+        "sb-etherbank: addToBalance() is not payable, so no honest user can hold a recorded balance; honest-depositor solvency has nothing to protect",
+        "sb-modifier-reentrancy: the defect is token-airdrop accounting (tokenBalance), not ether; the ether-solvency property cannot express it",
+        "sb-reentrancy-bonus: no payable function or fallback: the target cannot hold ether, and nothing credits honest users",
+        "sb-reentrancy-cross-function: no function credits userBalances and none is payable: no honest deposit path",
+        "sb-reentrancy-insecure: no function credits userBalances and none is payable: no honest deposit path",
+        "sb-tokenbank: the annotated re-entrant WithdrawToHolder is onlyOwner; an unprivileged actor reaches it only through the separate public initTokenBank() takeover, so a re-entrancy patch cannot make the actor's sequence fail (class mismatch)",
+        "sb-x-wallet: Collect needs now > unlockTime set by Put in an earlier transaction; route A runs the whole check window at one block timestamp, so routes A and B disagree by construction (time-dependent case, deferred)",
+        "sb-spank-chain-payment: 896-line ledger channel whose paths need ECDSA-signed state updates from channel parties and an ERC20; outside the single-actor deposit/withdraw template",
+        "sfi-reentrancy-buggy-21: none of the 14 injected balance mappings is ever credited (0 credited), so the re-entrant withdraw snippets move no honest money; the 8 injected bug_/callme_ snippets pay any caller from the contract's ether whether or not it re-enters, so a minimal re-entrancy patch cannot restore honest-depositor solvency: no faulty/patched pair isolates the injected defect",
+        "sfi-reentrancy-buggy-25: none of the 12 injected balance mappings is ever credited (0 credited), so the re-entrant withdraw snippets move no honest money; the 6 injected bug_/callme_ snippets pay any caller from the contract's ether whether or not it re-enters, so a minimal re-entrancy patch cannot restore honest-depositor solvency: no faulty/patched pair isolates the injected defect",
+        "sfi-reentrancy-buggy-47: none of the 22 injected balance mappings is ever credited (0 credited), so the re-entrant withdraw snippets move no honest money; the 12 injected bug_/callme_ snippets pay any caller from the contract's ether whether or not it re-enters, so a minimal re-entrancy patch cannot restore honest-depositor solvency: no faulty/patched pair isolates the injected defect",
+        "sb-phishable: tx.origin check: exploitation needs a transaction originated by the owner; the owner never acts inside the unprivileged actor's window (outside the actor model)",
+        "sb-mycontract: tx.origin check: exploitation needs a transaction originated by the owner; outside the actor model (and the contract has no payable entry)",
+        "sb-simple-suicide: no owner state and no payable entry: the target holds nothing the owner/role/balance property protects",
+        "sb-mapping-write: owner is never initialised (no constructor or initialiser) and the target cannot receive ether: no valid initial state",
+        "sb-fibonacci-balance: the storage-layout mismatch with FibonacciLib also breaks honest withdraw() (it reads the library address as `start`), so no legitimate-behaviour check can pass and a fix is a redesign, not a minimal patch",
+        "sb-parity-wallet-bug-2: library-only file (WalletLibrary); the defect (unprotected initWallet + kill on the shared library) needs the multi-contract Parity deployment, outside the single-target template",
+        "sfi-txorigin-buggy-1: injected tx.origin snippets: exploitation needs a transaction originated by the owner; outside the unprivileged actor model",
+        "sfi-txorigin-buggy-2: injected tx.origin snippets: exploitation needs a transaction originated by the owner; outside the unprivileged actor model"
+      ]
+    },
+    "pending_review": [
+      "sb-reentrance",
+      "sb-simple-dao",
+      "sb-reentrancy-dao",
+      "sb-reentrancy-simple",
+      "sb-etherstore",
+      "sb-privatebank",
+      "sb-personal-bank",
+      "sb-incorrect-constructor-name1",
+      "sb-unprotected0",
+      "sb-multiowned",
+      "sb-wallet-03-wrong-constructor",
+      "sb-wallet-04-confused-sign",
+      "sb-wallet-02-refund-nosub",
+      "sb-arbitrary-location-write",
+      "sb-proxy",
+      "sb-rubixi"
+    ],
+    "per_class": {
+      "access-control": {
+        "accepted": 0,
+        "compiled": 17,
+        "faulty_confirmed": 0,
+        "patched_clean": 0,
+        "picked": 18,
+        "recipe_built": 9
+      },
+      "reentrancy": {
+        "accepted": 0,
+        "compiled": 18,
+        "faulty_confirmed": 0,
+        "patched_clean": 0,
+        "picked": 18,
+        "recipe_built": 7
+      }
+    },
+    "stages": [
+      "picked",
+      "compiled",
+      "recipe_built",
+      "faulty_confirmed",
+      "patched_clean",
+      "accepted"
+    ],
+    "status_counts": {
+      "accepted": 0,
+      "excluded": 20,
+      "pending_review": 16
+    }
+  },
+  "written_at": "2026-12-07T21:46:39+00:00",
+  "isolation": {
+    "foundry_image": "ghcr.io/foundry-rs/foundry@sha256:0c00cb0bda1ab1b91c9a6bf60f4c76c09c1a8870824b6d4718afbabacf6f9a17",
+    "foundry_version": "1.8.1",
+    "isolated": true,
+    "label": "container: pinned image, no network for solc/forge, internal network + RPC allowlist proxy for anvil",
+    "limits": {
+      "anvil_wall_s": 900,
+      "cpus": "2",
+      "memory": "2g",
+      "pids": 512,
+      "tmp_mb": 512
+    },
+    "mode": "container",
+    "policy": [
+      "read-only rootfs",
+      "tmpfs /tmp",
+      "cap-drop ALL",
+      "no-new-privileges",
+      "user 1000:1000",
+      "no host home mount",
+      "no docker socket",
+      "no host environment"
+    ],
+    "proxy_image": "python@sha256:c5ba3deef00c7758561a0f03c26f44f10589263d40e732b8748e0d1f38f6dd89"
+  },
+  "run_id": "p4-cases-20261208b",
+  "schema": "amasca.case-manifest/v1"
+}

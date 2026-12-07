@@ -72,8 +72,17 @@ def _property_text(property_id: str) -> str:
     return f"{property_id}: {mod.TITLE}\n{' '.join(body.split())}"
 
 
+# Benchmark annotations (SmartBugs "// <yes> <report> CLASS") are labels: they never reach the model.
+_LABEL_LINE = re.compile(r"^[ \t]*//[ \t]*<yes>[ \t]*<report>[^\n]*\n?", re.M)
+
+
+def prompt_source(text: str) -> str:
+    """The target source as the model sees it: benchmark label comments removed."""
+    return _LABEL_LINE.sub("", text)
+
+
 def build_prompt(recipe, finding: Dict[str, Any], feedback: List[str]) -> Tuple[str, str]:
-    target_src = (REPO_ROOT / recipe["target"]["source"]).read_text(encoding="utf-8")
+    target_src = prompt_source((REPO_ROOT / recipe["target"]["source"]).read_text(encoding="utf-8"))
     actor = recipe.actor_model
     loc = finding.get("location") or {}
     user = [

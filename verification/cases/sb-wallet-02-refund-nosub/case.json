@@ -1,0 +1,78 @@
+{
+  "aux": [],
+  "case_id": "sb-wallet-02-refund-nosub",
+  "class": "access-control",
+  "description": "Wallet 02: refund() pays the balance without zeroing it, so a small deposit can be refunded repeatedly",
+  "family_id": "fam:smartbugs:wallet-series",
+  "legitimate": {
+    "expect": {
+      "all_tx_ok": true,
+      "owner_after": "$deployer",
+      "recorded_after": "0",
+      "sender_received": "$recorded:0",
+      "target_paid": "$recorded:0"
+    },
+    "steps": [
+      {
+        "args": [
+          "$recorded:0"
+        ],
+        "from": "honest:0",
+        "function": "withdraw(uint256)"
+      }
+    ]
+  },
+  "params": {
+    "actor_roles": [],
+    "owner": {
+      "kind": "storage",
+      "offset": 0,
+      "slot": 0
+    },
+    "recorded": {
+      "kind": "mapping",
+      "slot": 1,
+      "word": 0
+    }
+  },
+  "patch": {
+    "description": "zero the balance in refund() before paying",
+    "edits": 1,
+    "why": "refund() zeroes the balance before paying, so a deposit can be refunded only once."
+  },
+  "provenance": {
+    "copy_note": "unmodified apart from CRLF -> LF",
+    "copy_sha256": "3bf849eea5a234dcf2755aa526f934b3edfa560ee7eac3d70385887e3bc6ff79",
+    "dataset": "SmartBugs Curated",
+    "license": "Apache-2.0 (repository LICENSE)",
+    "path": "dataset/access_control/wallet_02_refund_nosub.sol",
+    "repository": "https://github.com/smartbugs/smartbugs-curated",
+    "revision": "230e649123477eff332742a59a1c7cc6dc286cab",
+    "sha256": "d513b27d873393f36f8c9c3fe9f45e3bbc1f9aa21bad087f6754eb59ae839edb"
+  },
+  "review": {
+    "date": null,
+    "reviewer": null,
+    "status": "UNREVIEWED"
+  },
+  "schema": "amasca.case/v1",
+  "setup": [
+    {
+      "args": [],
+      "from": "honest:0",
+      "function": "deposit()",
+      "value_wei": "5000000000000000000"
+    },
+    {
+      "args": [],
+      "from": "honest:1",
+      "function": "deposit()",
+      "value_wei": "5000000000000000000"
+    }
+  ],
+  "target": {
+    "contract": "Wallet",
+    "solc": "0.4.24"
+  },
+  "template": "access-owner-integrity/v1"
+}

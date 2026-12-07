@@ -1,0 +1,63 @@
+{
+  "aux": [],
+  "case_id": "sb-rubixi",
+  "class": "access-control",
+  "description": "Rubixi: the renamed contract left DynamicPyramid() as a public function that sets the creator",
+  "family_id": "fam:smartbugs:rubixi",
+  "legitimate": {
+    "expect": {
+      "all_tx_ok": true,
+      "owner_after": "$honest:0"
+    },
+    "steps": [
+      {
+        "args": [
+          "$honest:0"
+        ],
+        "from": "deployer",
+        "function": "changeOwner(address)"
+      }
+    ]
+  },
+  "params": {
+    "actor_roles": [],
+    "owner": {
+      "kind": "storage",
+      "offset": 0,
+      "slot": 5
+    }
+  },
+  "patch": {
+    "description": "one-time initialiser: DynamicPyramid() only while no creator is set",
+    "edits": 1,
+    "why": "DynamicPyramid() can only run while creator is unset, so after the deployer's initialisation nobody else can become creator."
+  },
+  "provenance": {
+    "copy_note": "unmodified apart from CRLF -> LF",
+    "copy_sha256": "a4c33aa1b035feff8e114e5afab6a15e524636d4ea4660459d3b5909272eabed",
+    "dataset": "SmartBugs Curated",
+    "license": "Apache-2.0 (repository LICENSE)",
+    "path": "dataset/access_control/rubixi.sol",
+    "repository": "https://github.com/smartbugs/smartbugs-curated",
+    "revision": "230e649123477eff332742a59a1c7cc6dc286cab",
+    "sha256": "4a32cfa89b24d8759d1ca8ccc32a6208c42516cf28849d7c6ac750661a8c0628"
+  },
+  "review": {
+    "date": null,
+    "reviewer": null,
+    "status": "UNREVIEWED"
+  },
+  "schema": "amasca.case/v1",
+  "setup": [
+    {
+      "args": [],
+      "from": "deployer",
+      "function": "DynamicPyramid()"
+    }
+  ],
+  "target": {
+    "contract": "Rubixi",
+    "solc": "0.4.15"
+  },
+  "template": "access-owner-integrity/v1"
+}

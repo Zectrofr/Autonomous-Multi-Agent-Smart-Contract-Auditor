@@ -1,0 +1,71 @@
+{
+  "accounts": {
+    "actor": 9,
+    "deployer": 0,
+    "honest_users": [
+      1,
+      2
+    ]
+  },
+  "actor_model": {
+    "balance_edits": false,
+    "funding_wei": "10000000000000000000",
+    "gas_per_tx": 3000000,
+    "impersonation": false,
+    "max_steps": 4,
+    "node_management": false,
+    "privilege": "unprivileged_eoa",
+    "storage_edits": false
+  },
+  "aux": [],
+  "case_id": "sb-rubixi.patched",
+  "description": "Rubixi: the renamed contract left DynamicPyramid() as a public function that sets the creator (patched version)",
+  "family_id": "fam:smartbugs:rubixi",
+  "finding_id": "case:access-control:sb-rubixi:patched",
+  "fixture": false,
+  "legitimate": {
+    "expect": {
+      "all_tx_ok": true,
+      "owner_after": "$honest:0"
+    },
+    "kind": "steps",
+    "steps": [
+      {
+        "args": [
+          "$honest:0"
+        ],
+        "from": "deployer",
+        "function": "changeOwner(address)"
+      }
+    ]
+  },
+  "property_id": "ACCESS-INTEGRITY-02",
+  "property_params": {
+    "actor_roles": [],
+    "owner": {
+      "kind": "storage",
+      "offset": 0,
+      "slot": 5
+    }
+  },
+  "review": {
+    "date": null,
+    "reviewer": null,
+    "status": "UNREVIEWED"
+  },
+  "schema": "amasca.recipe/v2",
+  "setup": [
+    {
+      "args": [],
+      "from": "deployer",
+      "function": "DynamicPyramid()"
+    }
+  ],
+  "target": {
+    "contract": "Rubixi",
+    "solc": "0.4.15",
+    "source": "verification/cases/sb-rubixi/patched.sol"
+  },
+  "template": "access-owner-integrity/v1",
+  "variant": "patched"
+}

@@ -1,0 +1,29 @@
+{
+  "schema": "amasca.template/v1",
+  "template_id": "access-owner-integrity/v1",
+  "class": "access-control",
+  "property_id": "ACCESS-INTEGRITY-02",
+  "description": "From a valid initial state (owner = trusted deployer), the actor's window must not change the owner, give the actor a privileged role, or reduce the target's ether.",
+  "accounts": {"deployer": 0, "honest_users": [1, 2], "actor": 9},
+  "actor_model": {
+    "privilege": "unprivileged_eoa",
+    "funding_wei": "10000000000000000000",
+    "max_steps": 4,
+    "gas_per_tx": 3000000,
+    "impersonation": false,
+    "storage_edits": false,
+    "balance_edits": false,
+    "node_management": false
+  },
+  "case_parameters": {
+    "target": "contract, solc (pinned), optional evm_version / constructor_args / value_wei",
+    "aux": "optional helper contracts from the same source, deployed first by the deployer",
+    "setup": "trusted steps: deployer initialisation and honest funding, before the window",
+    "params.owner": "null, {kind: call, signature} or {kind: storage, slot, offset}",
+    "params.actor_roles": "list of per-address role reads keyed by the actor: {kind: call, signature} or {kind: mapping, slot}",
+    "params.recorded": "optional, for legitimate checks that withdraw a recorded balance",
+    "legitimate": "trusted-role use that must still work: steps + expect (owner_after, sender_received, target_paid, all_tx_ok)",
+    "actor_model": "optional overrides (gas_per_tx, max_steps)"
+  },
+  "required_params": ["owner", "actor_roles"]
+}

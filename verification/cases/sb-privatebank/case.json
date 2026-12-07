@@ -1,0 +1,84 @@
+{
+  "actor_model": {
+    "gas_per_tx": 8000000
+  },
+  "aux": [
+    {
+      "constructor_args": [],
+      "contract": "Log",
+      "name": "Log"
+    }
+  ],
+  "case_id": "sb-privatebank",
+  "class": "reentrancy",
+  "description": "PrivateBank (honeypot family with a Log contract): CashOut pays before subtracting; the recipe deploys the benign Log from the same file",
+  "family_id": "fam:smartbugs:honeypot-cashout-log",
+  "legitimate": {
+    "expect": {
+      "all_tx_ok": true,
+      "oracle_not_violated": true,
+      "recorded_after": "0",
+      "sender_received": "$recorded:0",
+      "target_paid": "$recorded:0"
+    },
+    "steps": [
+      {
+        "args": [
+          "$recorded:0"
+        ],
+        "from": "honest:0",
+        "function": "CashOut(uint256)"
+      }
+    ]
+  },
+  "params": {
+    "recorded": {
+      "kind": "call",
+      "signature": "balances(address)",
+      "word": 0
+    }
+  },
+  "patch": {
+    "description": "subtract before the external call (restore on failure)",
+    "edits": 1,
+    "why": "The balance is reduced before the external call (and restored only if the call fails), so a re-entrant CashOut fails `_am <= balances`."
+  },
+  "provenance": {
+    "copy_note": "unmodified apart from CRLF -> LF",
+    "copy_sha256": "bcd0fdfad9f6594fdbc940967321856490ed4bffbe8b6ab9c75c6b85072528a5",
+    "dataset": "SmartBugs Curated",
+    "license": "Apache-2.0 (repository LICENSE)",
+    "path": "dataset/reentrancy/0x23a91059fdc9579a9fbd0edc5f2ea0bfdb70deb4.sol",
+    "repository": "https://github.com/smartbugs/smartbugs-curated",
+    "revision": "230e649123477eff332742a59a1c7cc6dc286cab",
+    "sha256": "1a98c563acb6e4f5364ee0f96879d5c288878eb76a51470b320551d38382084e"
+  },
+  "review": {
+    "date": null,
+    "reviewer": null,
+    "status": "UNREVIEWED"
+  },
+  "schema": "amasca.case/v1",
+  "setup": [
+    {
+      "args": [],
+      "from": "honest:0",
+      "function": "Deposit()",
+      "value_wei": "5000000000000000000"
+    },
+    {
+      "args": [],
+      "from": "honest:1",
+      "function": "Deposit()",
+      "value_wei": "5000000000000000000"
+    }
+  ],
+  "target": {
+    "constructor_args": [
+      "$aux:Log"
+    ],
+    "contract": "PrivateBank",
+    "solc": "0.4.19"
+  },
+  "template": "reentrancy-honest-solvency/v1"
+}

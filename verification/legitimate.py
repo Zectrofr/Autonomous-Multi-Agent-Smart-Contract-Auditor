@@ -6,6 +6,18 @@ check window. They prove a patched fixture was not "fixed" by breaking it.
                                 recorded balance (VAULT-HONEST-SOLVENCY-01)
   owner_withdraw_all          : the trusted owner can call withdrawAll()
                                 (OWNER-INTEGRITY-01)
+  steps                       : case recipes (v2 templates). Trusted-role steps
+                                plus expectations from a fixed vocabulary:
+      all_tx_ok            every step succeeded
+      sender_received X    the (single) sender's ether grew by exactly X, net of
+                           gas and of value it sent
+      target_paid X        the target's ether fell by exactly X
+      recorded_after N     the sender's recorded balance (property_params.recorded)
+      owner_after ROLE     the owner (property_params.owner) is that role's address
+      oracle_not_violated  the case oracle, observed around the steps, is not violated
+    X: "$recorded:<i>" (honest user i's recorded balance before the steps),
+       "$target_balance" (target ether before the steps) or a decimal string.
+    Step args may use "$recorded:<i>" and the recipe placeholders.
 """
 
 from __future__ import annotations
@@ -15,7 +27,8 @@ from typing import Any, Dict, List
 from . import abi
 from .chain import Anvil, Chain, ReadOnlyView, gas_cost, receipt_ok
 from .properties import oracle_module
-from .recipe import Deployment, deploy, load_recipe
+from .properties import access_integrity, honest_solvency
+from .recipe import Deployment, deploy, load_recipe, resolve_arg
 
 
 def _check(checks: List[Dict[str, Any]], name: str, ok: bool, detail: str) -> None:
@@ -72,6 +85,75 @@ def _owner_withdraw_all(chain: Chain, dep: Deployment) -> List[Dict[str, Any]]:
     return checks
 
 
+def _steps(chain: Chain, dep: Deployment, spec: Dict[str, Any]) -> List[Dict[str, Any]]:
+    checks: List[Dict[str, Any]] = []
+    sel = dep.artifact.selectors
+    acc = dep.recipe["accounts"]
+    accounts = chain.accounts()
+    params = dep.recipe.data.get("property_params") or {}
+    view, ctx = ReadOnlyView(chain), dep.oracle_context()
+    block = chain.block_number()
+    recorded = {}
+    if "recorded" in params:
+        recorded = {i: honest_solvency.read_recorded(view, ctx, params["recorded"], u, block)
+                    for i, u in enumerate(dep.honest_users)}
+    target_before = chain.balance(dep.target)
+
+    def amount(x: str) -> int:
+        if x == "$target_balance":
+            return target_before
+        if x.startswith("$recorded:"):
+            return recorded[int(x.split(":")[1])]
+        return int(x)
+
+    def arg(a):
+        if isinstance(a, str) and a.startswith("$recorded:"):
+            return str(amount(a))
+        return resolve_arg(a, acc, accounts, dep.aux, dep.target)
+
+    oracle = oracle_module(dep.recipe["property_id"])
+    pre = oracle.observe(view, ctx, block)
+    senders = {s["from"] for s in spec["steps"]}
+    if len(senders) != 1:
+        raise ValueError("legitimate steps must come from one trusted role")
+    role = senders.pop()
+    sender = dep.deployer if role == "deployer" else dep.honest_users[int(role.split(":")[1])]
+    sender_before = chain.balance(sender)
+    gas, sent, oks = 0, 0, []
+    for step in spec["steps"]:
+        fn = step["function"]
+        data = "0x" + sel[fn] + abi.encode_args(abi.param_types(fn), [arg(a) for a in step.get("args", [])])
+        value = int(step.get("value_wei", "0"))
+        receipt = chain.send(sender, dep.target, data, value=value)
+        oks.append(receipt_ok(receipt))
+        gas += gas_cost(receipt)
+        sent += value
+    exp = spec["expect"]
+    if exp.get("all_tx_ok"):
+        _check(checks, "all_tx_ok", all(oks), f"statuses={oks}")
+    if "sender_received" in exp:
+        want = amount(exp["sender_received"])
+        got = chain.balance(sender) - sender_before + gas + sent
+        _check(checks, "sender_received", got == want and want > 0, f"received {got}, expected {want}")
+    if "target_paid" in exp:
+        want = amount(exp["target_paid"])
+        got = target_before - chain.balance(dep.target) + sent
+        _check(checks, "target_paid", got == want and want > 0, f"paid {got}, expected {want}")
+    if "recorded_after" in exp:
+        left = honest_solvency.read_recorded(view, ctx, params["recorded"], sender, chain.block_number())
+        _check(checks, "recorded_after", left == int(exp["recorded_after"]), f"recorded after={left}")
+    if "owner_after" in exp:
+        owner = access_integrity._owner(view, ctx, params.get("owner"), chain.block_number())
+        want = resolve_arg(exp["owner_after"], acc, accounts, dep.aux, dep.target)
+        _check(checks, "owner_after", owner == want, f"owner={owner}, expected {want}")
+    if exp.get("oracle_not_violated"):
+        verdict = oracle.evaluate(pre, oracle.observe(view, ctx, chain.block_number()))
+        _check(checks, "oracle_not_violated", not verdict["violated"], verdict["reason"])
+    if not checks:
+        raise ValueError("legitimate steps need at least one expectation")
+    return checks
+
+
 def run_legitimate(recipe_path) -> Dict[str, Any]:
     """Fresh Anvil, trusted deploy + setup, then the recipe's legitimate check."""
     recipe = load_recipe(recipe_path)
@@ -84,6 +166,8 @@ def run_legitimate(recipe_path) -> Dict[str, Any]:
             checks = _honest_withdraw(chain, dep, int(spec.get("user", 0)))
         elif kind == "owner_withdraw_all":
             checks = _owner_withdraw_all(chain, dep)
+        elif kind == "steps":
+            checks = _steps(chain, dep, spec)
         else:
             raise ValueError(f"unknown legitimate check {kind!r}")
     return {

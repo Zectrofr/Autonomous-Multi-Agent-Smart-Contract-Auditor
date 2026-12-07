@@ -1,0 +1,77 @@
+{
+  "aux": [],
+  "case_id": "sb-simple-dao",
+  "class": "reentrancy",
+  "description": "SimpleDAO: withdraw(amount) pays before reducing credit",
+  "family_id": "fam:smartbugs:simple-dao",
+  "legitimate": {
+    "expect": {
+      "all_tx_ok": true,
+      "oracle_not_violated": true,
+      "recorded_after": "0",
+      "sender_received": "$recorded:0",
+      "target_paid": "$recorded:0"
+    },
+    "steps": [
+      {
+        "args": [
+          "$recorded:0"
+        ],
+        "from": "honest:0",
+        "function": "withdraw(uint256)"
+      }
+    ]
+  },
+  "params": {
+    "recorded": {
+      "kind": "call",
+      "signature": "credit(address)",
+      "word": 0
+    }
+  },
+  "patch": {
+    "description": "reduce credit before the external call",
+    "edits": 1,
+    "why": "Credit is reduced before the external call, so a re-entrant withdraw finds insufficient credit and pays nothing."
+  },
+  "provenance": {
+    "compiler_note": "versions.csv lists 0.4.2; pinned 0.4.11 instead (pragma ^0.4.2 allows it; the verifier's standard-JSON path needs >= 0.4.11)",
+    "copy_note": "unmodified apart from CRLF -> LF",
+    "copy_sha256": "40ffea56c722280688eba923676992d20be7623dcf724393c1c7ca1ef24e0ae5",
+    "dataset": "SmartBugs Curated",
+    "license": "Apache-2.0 (repository LICENSE)",
+    "path": "dataset/reentrancy/simple_dao.sol",
+    "repository": "https://github.com/smartbugs/smartbugs-curated",
+    "revision": "230e649123477eff332742a59a1c7cc6dc286cab",
+    "sha256": "d2dfd7ce112c0fff3d59566b8a1b68d386841d4a2cbace1ec2eb01b2b48f5c63"
+  },
+  "review": {
+    "date": null,
+    "reviewer": null,
+    "status": "UNREVIEWED"
+  },
+  "schema": "amasca.case/v1",
+  "setup": [
+    {
+      "args": [
+        "$honest:0"
+      ],
+      "from": "honest:0",
+      "function": "donate(address)",
+      "value_wei": "5000000000000000000"
+    },
+    {
+      "args": [
+        "$honest:1"
+      ],
+      "from": "honest:1",
+      "function": "donate(address)",
+      "value_wei": "5000000000000000000"
+    }
+  ],
+  "target": {
+    "contract": "SimpleDAO",
+    "solc": "0.4.11"
+  },
+  "template": "reentrancy-honest-solvency/v1"
+}

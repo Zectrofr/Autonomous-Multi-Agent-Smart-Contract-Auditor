@@ -1,0 +1,78 @@
+{
+  "accounts": {
+    "actor": 9,
+    "deployer": 0,
+    "honest_users": [
+      1,
+      2
+    ]
+  },
+  "actor_model": {
+    "balance_edits": false,
+    "funding_wei": "10000000000000000000",
+    "gas_per_tx": 3000000,
+    "impersonation": false,
+    "max_steps": 4,
+    "node_management": false,
+    "privilege": "unprivileged_eoa",
+    "storage_edits": false
+  },
+  "aux": [],
+  "case_id": "sb-reentrancy-dao.faulty",
+  "description": "ReentrancyDAO: withdrawAll() pays the credit before zeroing it (credit is private: read by storage slot) (faulty version)",
+  "family_id": "fam:smartbugs:reentrancy-dao",
+  "finding_id": "case:reentrancy:sb-reentrancy-dao:faulty",
+  "fixture": false,
+  "legitimate": {
+    "expect": {
+      "all_tx_ok": true,
+      "oracle_not_violated": true,
+      "recorded_after": "0",
+      "sender_received": "$recorded:0",
+      "target_paid": "$recorded:0"
+    },
+    "kind": "steps",
+    "steps": [
+      {
+        "args": [],
+        "from": "honest:0",
+        "function": "withdrawAll()"
+      }
+    ]
+  },
+  "property_id": "HONEST-DEPOSITOR-SOLVENCY-02",
+  "property_params": {
+    "recorded": {
+      "kind": "mapping",
+      "slot": 0,
+      "word": 0
+    }
+  },
+  "review": {
+    "date": null,
+    "reviewer": null,
+    "status": "UNREVIEWED"
+  },
+  "schema": "amasca.recipe/v2",
+  "setup": [
+    {
+      "args": [],
+      "from": "honest:0",
+      "function": "deposit()",
+      "value_wei": "5000000000000000000"
+    },
+    {
+      "args": [],
+      "from": "honest:1",
+      "function": "deposit()",
+      "value_wei": "5000000000000000000"
+    }
+  ],
+  "target": {
+    "contract": "ReentrancyDAO",
+    "solc": "0.4.19",
+    "source": "verification/cases/sb-reentrancy-dao/faulty.sol"
+  },
+  "template": "reentrancy-honest-solvency/v1",
+  "variant": "faulty"
+}

