@@ -2,13 +2,19 @@
 
 Outputs go to <artifacts_root>/<run_id>/verification/<attempt_id>/ and an
 existing attempt directory is never reused or overwritten. The returned
-AttemptResult (schema 0.1.0-proposal) is also written as attempt_result.json
-next to manifest.json and references the manifest by sha256.
+AttemptResult (schema 0.1.0-proposal) carries exactly the ten shared fields in
+ATTEMPT_RESULT_FIELDS. Everything else (run_id, case_id, fixture, property_id,
+trusted_set_sha256, actor privileges, budget, seed, generator, routes, decision
+explanation and checks) lives in the evidence manifest. The result is also
+written as attempt_result.json next to manifest.json and references the
+manifest by sha256. Every attempt, including a null-verdict one, gets a
+manifest; load_manifest(result) reads it back.
 """
 
 from __future__ import annotations
 
 import datetime as _dt
+import json
 import platform
 import re
 import secrets
@@ -37,6 +43,8 @@ from .toolchain import EVM_VERSION, ToolchainMissing, versions
 from .trusted_set import set_sha256, trusted_set_entries
 
 SCHEMA_VERSION = "0.1.0-proposal"
+ATTEMPT_RESULT_FIELDS = ("schema_version", "attempt_id", "finding_id", "execution_status", "verdict",
+                         "reason_code", "oracle_id", "environment_id", "evidence_manifest_ref", "resources")
 DEFAULT_ARTIFACTS = REPO_ROOT / "artifacts"
 _SAFE_ID = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,99}$")
 
@@ -83,10 +91,10 @@ def run_attempt(recipe_path: Path, proposal_path: Path, run_id: str, *,
     entries = trusted_set_entries(pid, recipe.path)
     ts_sha = set_sha256(entries)
     model = recipe.actor_model
-    result: Dict[str, Any] = {
-        "schema_version": SCHEMA_VERSION,
-        "attempt_id": attempt_id,
+    # Attempt metadata: recorded in the evidence manifest, never in the AttemptResult.
+    meta: Dict[str, Any] = {
         "run_id": run_id,
+        "attempt_id": attempt_id,
         "finding_id": recipe["finding_id"],
         "case_id": recipe["case_id"],
         "fixture": bool(recipe["fixture"]),
@@ -97,6 +105,8 @@ def run_attempt(recipe_path: Path, proposal_path: Path, run_id: str, *,
         "budget": {"max_steps": model["max_steps"], "gas_per_tx": model["gas_per_tx"],
                    "forge_timeout_s": forge_timeout, "replays": replays},
         "seed": None,
+        "proposal_id": None,
+        "generator": None,
         "created_at": _dt.datetime.now(_dt.timezone.utc).isoformat(timespec="seconds"),
     }
     route_a_summary: Optional[Dict[str, Any]] = None
@@ -110,8 +120,8 @@ def run_attempt(recipe_path: Path, proposal_path: Path, run_id: str, *,
             proposal = load_proposal(proposal_path)
         except (ProposalError, ValueError) as exc:
             raise _Null(V.POLICY_REJECTED, f"proposal rejected: {exc}")
-        result.update(proposal_id=proposal.data["proposal_id"],
-                      generator={"kind": "hand-authored", "author": proposal.data.get("author"),
+        meta.update(proposal_id=proposal.data["proposal_id"],
+                    generator={"kind": "hand-authored", "author": proposal.data.get("author"),
                                  "model_id": None, "prompt_id": None})
         if proposal.data.get("property_id") != pid:
             raise _Null(V.POLICY_REJECTED, "proposal targets a different property than the recipe")
@@ -136,7 +146,7 @@ def run_attempt(recipe_path: Path, proposal_path: Path, run_id: str, *,
             built, rejection = check_proposal(proposal)
         except CompileError as exc:
             raise _Null(V.COMPILATION_FAILED, str(exc))
-        result["generator"]["generated_code_sha256"] = sorted({a.source_sha256 for _, a in built})
+        meta["generator"]["generated_code_sha256"] = sorted({a.source_sha256 for _, a in built})
         if rejection:
             raise _Null(V.POLICY_REJECTED, rejection)
         deploy_idx = [i for i, s in enumerate(proposal.steps) if s["op"] == "deploy"]
@@ -191,9 +201,7 @@ def run_attempt(recipe_path: Path, proposal_path: Path, run_id: str, *,
         rel_recipe = _display(recipe.path)
         rel_prop = _display(proposal.path)
         body = {
-            "run_id": run_id, "attempt_id": attempt_id, "created_at": result["created_at"],
-            "case_id": recipe["case_id"], "finding_id": recipe["finding_id"], "fixture": result["fixture"],
-            "property_id": pid, "oracle_id": the_oracle_id, "trusted_set_sha256": ts_sha,
+            **meta,
             "trusted_set": {"sha256": ts_sha, "entries": entries},
             "hashes": {
                 "recipe": ref(attempt_dir, attempt_dir / "inputs/trusted" / rel_recipe),
@@ -207,8 +215,6 @@ def run_attempt(recipe_path: Path, proposal_path: Path, run_id: str, *,
             "toolchain": {"solc": tool_versions["solc"], "evm_version": EVM_VERSION,
                           "foundry": environment["foundry"], "python": environment["python"]},
             "environment_id": environment_id, "environment": environment,
-            "actor_model": dict(model),
-            "proposal_id": proposal.data["proposal_id"],
             "setup_audit": {
                 "route_A": (route_a_summary or {}).get("setup_audit"),
                 "route_B": [{"run": r["run"], "entries": r["setup_audit"]} for r in runs],
@@ -228,7 +234,9 @@ def run_attempt(recipe_path: Path, proposal_path: Path, run_id: str, *,
                 } for r in runs],
             },
             "replay_comparison": ref(attempt_dir, attempt_dir / "replay_comparison.json"),
-            "verifier_result_pre_validation": {k: provisional[k] for k in ("verdict", "reason_code", "explanation")},
+            "decision": {"verdict": provisional["verdict"], "reason_code": provisional["reason_code"],
+                         "explanation": provisional["explanation"], "checks": provisional["checks"],
+                         "stage": "pre_manifest_validation"},
             "replay_command": f"python -m verification.run --recipe {rel_recipe} --proposal {rel_prop} "
                               f"--run-id <new-run-id>",
             "validate_command": f"python -m evidence.validate {_display(attempt_dir)}",
@@ -239,7 +247,7 @@ def run_attempt(recipe_path: Path, proposal_path: Path, run_id: str, *,
         manifest_ref = {"path": _display(attempt_dir / MANIFEST_NAME),
                         "sha256": sha256_file(attempt_dir / MANIFEST_NAME), "hash_algorithm": "sha256",
                         "valid": not manifest_errors, "errors": manifest_errors}
-        status = V.EXECUTED
+        status = V.COMPLETED
     except _Null as exc:
         decision = {"verdict": None, "reason_code": exc.code, "explanation": str(exc)[:2000], "checks": {}}
         status = V.EXECUTION_STATUS_FOR_NULL[exc.code]
@@ -260,24 +268,57 @@ def run_attempt(recipe_path: Path, proposal_path: Path, run_id: str, *,
         status = V.EXECUTION_STATUS_FOR_NULL[V.ENVIRONMENT_FAILURE]
 
     V.check_pair(decision["verdict"], decision["reason_code"])
-    result.update({
+    if manifest_ref is None:
+        manifest_ref = _null_manifest(attempt_dir, meta, entries, route_a_summary, decision)
+    result: Dict[str, Any] = {
+        "schema_version": SCHEMA_VERSION,
+        "attempt_id": attempt_id,
+        "finding_id": meta["finding_id"],
         "execution_status": status,
         "verdict": decision["verdict"],
         "reason_code": decision["reason_code"],
-        "explanation": decision["explanation"],
-        "decision_checks": decision["checks"],
+        "oracle_id": the_oracle_id,
         "environment_id": environment_id,
         "evidence_manifest_ref": manifest_ref,
-        "routes": {
-            "A": None if route_a_summary is None else {
-                "label": ROUTE_A, "completed": route_a_summary.get("completed"),
-                "violated": route_a_summary.get("violated"), "confirms": False},
-            "B": [{"label": ROUTE_B, "run": r["run"], "violated": r["violated"],
-                   "attribution_ok": r["attribution_ok"], "evidence_complete": r["evidence_complete"],
-                   "observation_digest": r["observation_digest"]} for r in runs],
-        },
         "resources": {"wall_time_ms": int((time.perf_counter() - t0) * 1000), "tokens": 0, "attempts": 1},
-        "attempt_dir": _display(attempt_dir),
-    })
+    }
+    assert tuple(result) == ATTEMPT_RESULT_FIELDS
     write_canonical(attempt_dir / RESULT_NAME, result)
     return result
+
+
+def _null_manifest(attempt_dir: Path, meta: Dict[str, Any], entries: List[Dict[str, Any]],
+                   route_a_summary: Optional[Dict[str, Any]], decision: Dict[str, Any]) -> Optional[Dict[str, Any]]:
+    """Manifest for an attempt that stopped with a null verdict (no replays ran).
+
+    It records the attempt metadata and the reason; the validator will list it
+    as invalid (no route B runs), which is correct: nothing was established.
+    """
+    try:
+        body = {
+            **meta,
+            "trusted_set": {"sha256": meta["trusted_set_sha256"], "entries": entries},
+            "routes": {
+                "A": None if route_a_summary is None else {
+                    "label": ROUTE_A, "confirms": False, "completed": route_a_summary.get("completed"),
+                    "violated": route_a_summary.get("violated")},
+                "B": [],
+            },
+            "decision": {"verdict": decision["verdict"], "reason_code": decision["reason_code"],
+                         "explanation": decision["explanation"], "checks": decision["checks"],
+                         "stage": "null_verdict"},
+        }
+        write_manifest(attempt_dir, body)
+        errors = validate(attempt_dir)
+        return {"path": _display(attempt_dir / MANIFEST_NAME), "sha256": sha256_file(attempt_dir / MANIFEST_NAME),
+                "hash_algorithm": "sha256", "valid": not errors, "errors": errors}
+    except OSError:
+        return None
+
+
+def load_manifest(result: Dict[str, Any]) -> Dict[str, Any]:
+    """Read the evidence manifest an AttemptResult points to (path is repo-relative or absolute)."""
+    path = Path(result["evidence_manifest_ref"]["path"])
+    if not path.is_absolute():
+        path = REPO_ROOT / path
+    return json.loads(path.read_text(encoding="utf-8"))

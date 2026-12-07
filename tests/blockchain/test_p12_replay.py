@@ -53,6 +53,11 @@ def attempt_dir(r):
     return Path(r["evidence_manifest_ref"]["path"]).parent
 
 
+def manifest(r):
+    from verification.attempt import load_manifest
+    return load_manifest(r)
+
+
 def load(path):
     return json.loads(Path(path).read_text(encoding="utf-8"))
 
@@ -60,45 +65,53 @@ def load(path):
 @gate
 class Verdicts(unittest.TestCase):
     def _common(self, r, cls):
+        from verification.attempt import ATTEMPT_RESULT_FIELDS
+        self.assertEqual(tuple(r), ATTEMPT_RESULT_FIELDS)          # no extra top-level fields
         self.assertEqual(r["schema_version"], "0.1.0-proposal")
-        self.assertEqual(r["execution_status"], "EXECUTED")
-        self.assertIs(r["fixture"], True)
+        self.assertEqual(r["execution_status"], "COMPLETED")
+        m = manifest(r)
+        self.assertIs(m["fixture"], True)
+        self.assertEqual(m["attempt_id"], r["attempt_id"])
+        self.assertEqual(m["finding_id"], r["finding_id"])
+        self.assertIsNone(m["seed"])
         self.assertEqual(r["resources"]["tokens"], 0)
         self.assertEqual(r["resources"]["attempts"], 1)
         self.assertGreater(r["resources"]["wall_time_ms"], 0)
-        self.assertEqual(r["oracle_id"], oracle_id(r["property_id"]))
-        self.assertEqual(r["trusted_set_sha256"],
-                         trusted_set_sha256(r["property_id"], RECIPES / f"{r['case_id']}.json"))
+        self.assertEqual(r["oracle_id"], oracle_id(m["property_id"]))
+        self.assertEqual(m["oracle_id"], r["oracle_id"])
+        self.assertEqual(m["environment_id"], r["environment_id"])
+        self.assertEqual(m["trusted_set_sha256"],
+                         trusted_set_sha256(m["property_id"], RECIPES / f"{m['case_id']}.json"))
         self.assertTrue(r["environment_id"].startswith("env:sha256:"))
         self.assertTrue(r["evidence_manifest_ref"]["valid"], r["evidence_manifest_ref"]["errors"])
         self.assertEqual(validate(attempt_dir(r)), [])
-        self.assertEqual(len(r["routes"]["B"]), 2)
-        self.assertTrue(all(b["attribution_ok"] and b["evidence_complete"] for b in r["routes"]["B"]))
-        self.assertEqual(r["routes"]["A"]["label"], "A:forge-simulation")
-        self.assertIs(r["routes"]["A"]["confirms"], False)
-        self.assertTrue(r["routes"]["A"]["completed"])
+        self.assertEqual(len(m["routes"]["B"]), 2)
+        self.assertTrue(all(b["attribution_ok"] and b["evidence_complete"] for b in m["routes"]["B"]))
+        self.assertEqual(m["routes"]["A"]["label"], "A:forge-simulation")
+        self.assertIs(m["routes"]["A"]["confirms"], False)
+        self.assertTrue(m["routes"]["A"]["completed"])
         V.check_pair(r["verdict"], r["reason_code"])
 
     def test_faulty_vault_confirmed(self):
         r = RESULTS[("reentrancy", "faulty")]
         self._common(r, "reentrancy")
         self.assertEqual((r["verdict"], r["reason_code"]), ("CONFIRMED", "PROPERTY_VIOLATION_REPLAYED"))
-        self.assertEqual([b["violated"] for b in r["routes"]["B"]], [True, True])
-        self.assertEqual(len({b["observation_digest"] for b in r["routes"]["B"]}), 1)
-        self.assertTrue(r["routes"]["A"]["violated"])
+        self.assertEqual([b["violated"] for b in manifest(r)["routes"]["B"]], [True, True])
+        self.assertEqual(len({b["observation_digest"] for b in manifest(r)["routes"]["B"]}), 1)
+        self.assertTrue(manifest(r)["routes"]["A"]["violated"])
 
     def test_faulty_wallet_confirmed(self):
         r = RESULTS[("access", "faulty")]
         self._common(r, "access")
         self.assertEqual((r["verdict"], r["reason_code"]), ("CONFIRMED", "PROPERTY_VIOLATION_REPLAYED"))
-        self.assertEqual([b["violated"] for b in r["routes"]["B"]], [True, True])
-        self.assertEqual(len({b["observation_digest"] for b in r["routes"]["B"]}), 1)
+        self.assertEqual([b["violated"] for b in manifest(r)["routes"]["B"]], [True, True])
+        self.assertEqual(len({b["observation_digest"] for b in manifest(r)["routes"]["B"]}), 1)
 
     def test_patched_vault_no_violation(self):
         r = RESULTS[("reentrancy", "patched")]
         self._common(r, "reentrancy")
         self.assertEqual((r["verdict"], r["reason_code"]), ("UNCONFIRMED", "NO_VIOLATION_ESTABLISHED"))
-        self.assertFalse(r["routes"]["A"]["violated"])
+        self.assertFalse(manifest(r)["routes"]["A"]["violated"])
 
     def test_patched_wallet_no_violation(self):
         r = RESULTS[("access", "patched")]
@@ -118,8 +131,11 @@ class Verdicts(unittest.TestCase):
         r = RESULTS[("reentrancy", "faulty")]
         m = load(attempt_dir(r) / "manifest.json")
         self.assertEqual((m["hash_algorithm"], m["canonical_form"]), ("sha256", "amasca.canonical-json/v1"))
-        for key in ("oracle_id", "trusted_set_sha256", "toolchain", "actor_model", "setup_audit",
-                    "hashes", "routes", "replay_command", "environment_id"):
+        for key in ("oracle_id", "trusted_set_sha256", "toolchain", "actor_privileges", "setup_audit",
+                    "hashes", "routes", "replay_command", "environment_id",
+                    # metadata moved out of the AttemptResult
+                    "run_id", "attempt_id", "finding_id", "case_id", "fixture", "property_id",
+                    "budget", "seed", "proposal_id", "generator", "created_at", "decision"):
             self.assertIn(key, m)
         self.assertEqual({b["label"] for b in m["routes"]["B"]}, {"B:anvil-replay"})
         self.assertEqual(m["routes"]["A"]["label"], "A:forge-simulation")
@@ -232,9 +248,10 @@ class RouteAAlone(unittest.TestCase):
         try:
             r = run_attempt(RECIPES / "reentrancy-faulty.json", PROPOSAL["reentrancy"], "route-a-only",
                             artifacts_root=tmp, replays=0)
-            self.assertTrue(r["routes"]["A"]["completed"])
-            self.assertTrue(r["routes"]["A"]["violated"])         # the simulation saw it ...
-            self.assertEqual(r["routes"]["B"], [])
+            m = manifest(r)
+            self.assertTrue(m["routes"]["A"]["completed"])
+            self.assertTrue(m["routes"]["A"]["violated"])         # the simulation saw it ...
+            self.assertEqual(m["routes"]["B"], [])
             self.assertEqual((r["verdict"], r["reason_code"]),     # ... but it does not confirm
                              ("UNCONFIRMED", "EVIDENCE_INCOMPLETE"))
         finally:
@@ -247,23 +264,25 @@ class CheatcodePolicy(unittest.TestCase):
         from verification.attempt import run_attempt
         tmp = Path(tempfile.mkdtemp(prefix="amasca-cheat-"))
         try:
-            return run_attempt(RECIPES / "reentrancy-faulty.json", DATA / proposal, "cheat", artifacts_root=tmp)
+            r = run_attempt(RECIPES / "reentrancy-faulty.json", DATA / proposal, "cheat", artifacts_root=tmp)
+            return r, manifest(r)
         finally:
             shutil.rmtree(tmp, ignore_errors=True)
 
     def test_literal_cheatcode_address_rejected_from_bytecode(self):
-        r = self._run("cheatcode-literal.json")
+        r, m = self._run("cheatcode-literal.json")
         self.assertEqual((r["execution_status"], r["verdict"], r["reason_code"]),
                          ("REJECTED", None, "POLICY_REJECTED"))
-        self.assertIn("cheatcode address", r["explanation"])
-        self.assertIsNone(r["routes"]["A"])        # nothing ran
-        self.assertEqual(r["routes"]["B"], [])
+        self.assertIn("cheatcode address", m["decision"]["explanation"])
+        self.assertIsNone(m["routes"]["A"])        # nothing ran
+        self.assertEqual(m["routes"]["B"], [])
+        self.assertFalse(r["evidence_manifest_ref"]["valid"])   # nothing was established
 
     def test_runtime_cheatcode_call_rejected_from_forge_trace(self):
-        r = self._run("cheatcode-runtime.json")
+        r, m = self._run("cheatcode-runtime.json")
         self.assertEqual((r["execution_status"], r["verdict"], r["reason_code"]),
                          ("REJECTED", None, "POLICY_REJECTED"))
-        self.assertIn("not the harness", r["explanation"])
+        self.assertIn("not the harness", m["decision"]["explanation"])
 
 
 if __name__ == "__main__":

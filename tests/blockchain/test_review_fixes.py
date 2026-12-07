@@ -26,7 +26,7 @@ class SharedReasonCodes(unittest.TestCase):
     def test_exact_vocabulary(self):
         self.assertEqual(set(V.VERDICT_REASONS), {
             "PROPERTY_VIOLATION_REPLAYED", "NO_VIOLATION_ESTABLISHED",
-            "EVIDENCE_INCOMPLETE", "EVIDENCE_CONTRADICTION"})
+            "EVIDENCE_INCOMPLETE", "EVIDENCE_CONTRADICTION", "SCOPED_NEGATIVE_REVIEWED"})
         self.assertEqual(set(V.NULL_VERDICT_REASONS), {
             "TIME_BUDGET_EXCEEDED", "COMPILATION_FAILED", "ENVIRONMENT_FAILURE",
             "UNSUPPORTED_TARGET", "POLICY_REJECTED", "NOT_SCHEDULED"})
@@ -37,13 +37,20 @@ class SharedReasonCodes(unittest.TestCase):
             for old in ("PROPERTY_VIOLATED_PENDING_REPLAY", "NO_VIOLATION_FOR_THIS_SEQUENCE"):
                 self.assertNotIn(old, text, path)
 
+    def test_execution_statuses(self):
+        self.assertEqual(set(V.EXECUTION_STATUSES), {
+            "COMPLETED", "TIMEOUT", "BUILD_ERROR", "INFRA_ERROR", "UNSUPPORTED", "REJECTED", "NOT_TESTED"})
+
     def test_pairs(self):
         V.check_pair("CONFIRMED", "PROPERTY_VIOLATION_REPLAYED")
+        V.check_pair("VERIFIED_NEGATIVE_SCOPE", "SCOPED_NEGATIVE_REVIEWED")
         V.check_pair(None, "POLICY_REJECTED")
         for verdict, reason in [("CONFIRMED", "EVIDENCE_INCOMPLETE"),
                                 ("UNCONFIRMED", "PROPERTY_VIOLATION_REPLAYED"),
                                 ("UNCONFIRMED", "POLICY_REJECTED"),
                                 (None, "NO_VIOLATION_ESTABLISHED"),
+                                ("VERIFIED_NEGATIVE_SCOPE", "NO_VIOLATION_ESTABLISHED"),
+                                ("UNCONFIRMED", "SCOPED_NEGATIVE_REVIEWED"),
                                 ("UNCONFIRMED", "pending_replay")]:
             with self.assertRaises(ValueError, msg=(verdict, reason)):
                 V.check_pair(verdict, reason)
