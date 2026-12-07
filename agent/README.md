@@ -17,7 +17,7 @@ python -m agent.app            # minimal results view on http://127.0.0.1:8765
 
 Foundry must be reachable (`~/.foundry/bin`), solc 0.8.28 installed by svm, and for
 `--provider ollama` a running Ollama with the model pulled (`qwen2.5-coder:7b` by default,
-`--model` or `OLLAMA_MODEL` to change). `--provider anthropic` needs `ANTHROPIC_API_KEY`.
+`--model` or `OLLAMA_MODEL` to change). `--provider anthropic` needs `ANTHROPIC_API_KEY` and a model id (`--model` or `ANTHROPIC_MODEL`).
 
 ## Modules
 

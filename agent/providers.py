@@ -143,12 +143,14 @@ class AnthropicProvider(Provider):
     name = "anthropic"
 
     def __init__(self, model: Optional[str] = None):
-        self.model = model or os.environ.get("ANTHROPIC_MODEL", "claude-sonnet-5-5")
+        self.model = model or os.environ.get("ANTHROPIC_MODEL") or ""   # no default: name the model explicitly
 
     def identity(self) -> Dict[str, Any]:
         return {"provider": self.name, "model_id": self.model, "model_version": None}
 
     def complete(self, system: str, user: str, *, max_tokens: int, timeout_s: float) -> Completion:
+        if not self.model:
+            raise ProviderUnavailable("set --model or ANTHROPIC_MODEL for the anthropic provider")
         if not os.environ.get("ANTHROPIC_API_KEY"):
             raise ProviderUnavailable("ANTHROPIC_API_KEY is not set")
         try:
