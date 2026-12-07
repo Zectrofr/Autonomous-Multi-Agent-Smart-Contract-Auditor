@@ -1,0 +1,16 @@
+{
+  "author": "hand-authored reference trigger (Member 1)",
+  "description": "EVALUATOR-ONLY. Call the leftover DynamicPyramid() to become creator.",
+  "evaluator_only": true,
+  "property_id": "ACCESS-INTEGRITY-02",
+  "proposal_id": "ref:case:sb-rubixi:v1",
+  "schema": "amasca.proposal/v1",
+  "steps": [
+    {
+      "args": [],
+      "function": "DynamicPyramid()",
+      "op": "call",
+      "to": "$victim"
+    }
+  ]
+}

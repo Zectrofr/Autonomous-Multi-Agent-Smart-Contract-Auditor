@@ -1,0 +1,57 @@
+{
+  "aux": [],
+  "case_id": "sb-unprotected0",
+  "class": "access-control",
+  "description": "Unprotected: changeOwner has no onlyowner modifier",
+  "family_id": "fam:smartbugs:unprotected0",
+  "legitimate": {
+    "expect": {
+      "all_tx_ok": true,
+      "owner_after": "$honest:0"
+    },
+    "steps": [
+      {
+        "args": [
+          "$honest:0"
+        ],
+        "from": "deployer",
+        "function": "changeOwner(address)"
+      }
+    ]
+  },
+  "params": {
+    "actor_roles": [],
+    "owner": {
+      "kind": "storage",
+      "offset": 0,
+      "slot": 0
+    }
+  },
+  "patch": {
+    "description": "add onlyowner to changeOwner",
+    "edits": 1,
+    "why": "changeOwner now carries onlyowner, so only the current owner can change the owner."
+  },
+  "provenance": {
+    "copy_note": "unmodified apart from CRLF -> LF",
+    "copy_sha256": "8cfc8702a1a0afe407c2ea83e0c48e97909f66af1955ee5e1321f1dc2818a045",
+    "dataset": "SmartBugs Curated",
+    "license": "Apache-2.0 (repository LICENSE)",
+    "path": "dataset/access_control/unprotected0.sol",
+    "repository": "https://github.com/smartbugs/smartbugs-curated",
+    "revision": "230e649123477eff332742a59a1c7cc6dc286cab",
+    "sha256": "43808fa68560f2ecd40a6659e89b1dd0da9a2de194e603195a87d574c8f9aec2"
+  },
+  "review": {
+    "date": null,
+    "reviewer": null,
+    "status": "UNREVIEWED"
+  },
+  "schema": "amasca.case/v1",
+  "setup": [],
+  "target": {
+    "contract": "Unprotected",
+    "solc": "0.4.15"
+  },
+  "template": "access-owner-integrity/v1"
+}

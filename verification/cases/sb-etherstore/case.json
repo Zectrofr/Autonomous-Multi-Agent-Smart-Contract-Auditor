@@ -1,0 +1,73 @@
+{
+  "aux": [],
+  "case_id": "sb-etherstore",
+  "class": "reentrancy",
+  "description": "EtherStore: withdrawFunds pays before updating balance and last-withdraw time (1 ether limit)",
+  "family_id": "fam:smartbugs:etherstore",
+  "legitimate": {
+    "expect": {
+      "all_tx_ok": true,
+      "oracle_not_violated": true,
+      "recorded_after": "4000000000000000000",
+      "sender_received": "1000000000000000000",
+      "target_paid": "1000000000000000000"
+    },
+    "steps": [
+      {
+        "args": [
+          "1000000000000000000"
+        ],
+        "from": "honest:0",
+        "function": "withdrawFunds(uint256)"
+      }
+    ]
+  },
+  "params": {
+    "recorded": {
+      "kind": "call",
+      "signature": "balances(address)",
+      "word": 0
+    }
+  },
+  "patch": {
+    "description": "update balance and last-withdraw time before the external call",
+    "edits": 1,
+    "why": "Balance and last-withdraw time are updated before the external call, so a re-entrant withdrawFunds fails the balance and one-week checks."
+  },
+  "provenance": {
+    "compiler_note": "versions.csv lists 0.4.10; pinned 0.4.11 instead (pragma ^0.4.10 allows it; the verifier's standard-JSON path needs >= 0.4.11)",
+    "copy_note": "unmodified apart from CRLF -> LF",
+    "copy_sha256": "bffe7255c351724c3ab15f6c4c4909a3d756650791360e86cf2f71c48046aa79",
+    "dataset": "SmartBugs Curated",
+    "license": "Apache-2.0 (repository LICENSE)",
+    "path": "dataset/reentrancy/etherstore.sol",
+    "repository": "https://github.com/smartbugs/smartbugs-curated",
+    "revision": "230e649123477eff332742a59a1c7cc6dc286cab",
+    "sha256": "098e5c7a0f71b2107a0b498e61fa4db2f4bdec9f655f4dcbea61388dbd1cd6d7"
+  },
+  "review": {
+    "date": null,
+    "reviewer": null,
+    "status": "UNREVIEWED"
+  },
+  "schema": "amasca.case/v1",
+  "setup": [
+    {
+      "args": [],
+      "from": "honest:0",
+      "function": "depositFunds()",
+      "value_wei": "5000000000000000000"
+    },
+    {
+      "args": [],
+      "from": "honest:1",
+      "function": "depositFunds()",
+      "value_wei": "5000000000000000000"
+    }
+  ],
+  "target": {
+    "contract": "EtherStore",
+    "solc": "0.4.11"
+  },
+  "template": "reentrancy-honest-solvency/v1"
+}

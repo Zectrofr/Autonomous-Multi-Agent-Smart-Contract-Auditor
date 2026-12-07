@@ -1,0 +1,73 @@
+{
+  "aux": [],
+  "case_id": "sb-incorrect-constructor-name1",
+  "class": "access-control",
+  "description": "Missing: the intended constructor IamMissing() is a public function, so anyone can become owner",
+  "family_id": "fam:smartbugs:incorrect-constructor-name",
+  "legitimate": {
+    "expect": {
+      "all_tx_ok": true,
+      "owner_after": "$deployer",
+      "sender_received": "$target_balance",
+      "target_paid": "$target_balance"
+    },
+    "steps": [
+      {
+        "args": [],
+        "from": "deployer",
+        "function": "withdraw()"
+      }
+    ]
+  },
+  "params": {
+    "actor_roles": [],
+    "owner": {
+      "kind": "storage",
+      "offset": 0,
+      "slot": 0
+    }
+  },
+  "patch": {
+    "description": "one-time initialiser: IamMissing() only while no owner is set",
+    "edits": 1,
+    "why": "IamMissing() can only run while the owner is unset, so after the deployer's initialisation nobody else can take ownership."
+  },
+  "provenance": {
+    "copy_note": "unmodified apart from CRLF -> LF",
+    "copy_sha256": "d918731cebddf34ad385dd799691237e0ec1aab09f34ce7eb6bbe83ec86cd8c8",
+    "dataset": "SmartBugs Curated",
+    "license": "Apache-2.0 (repository LICENSE)",
+    "path": "dataset/access_control/incorrect_constructor_name1.sol",
+    "repository": "https://github.com/smartbugs/smartbugs-curated",
+    "revision": "230e649123477eff332742a59a1c7cc6dc286cab",
+    "sha256": "256ee028cbc0ddadcfc17285fd9f4846bbfd12c1d72037ea8736db51e49c7ec4"
+  },
+  "review": {
+    "date": null,
+    "reviewer": null,
+    "status": "UNREVIEWED"
+  },
+  "schema": "amasca.case/v1",
+  "setup": [
+    {
+      "args": [],
+      "from": "deployer",
+      "function": "IamMissing()"
+    },
+    {
+      "from": "honest:0",
+      "function": null,
+      "value_wei": "5000000000000000000"
+    },
+    {
+      "from": "honest:1",
+      "function": null,
+      "value_wei": "5000000000000000000"
+    }
+  ],
+  "target": {
+    "contract": "Missing",
+    "solc": "0.4.24"
+  },
+  "template": "access-owner-integrity/v1"
+}

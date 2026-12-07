@@ -1,0 +1,18 @@
+{
+  "author": "hand-authored reference trigger (Member 1)",
+  "description": "EVALUATOR-ONLY. Call the unprotected changeOwner with the actor's address.",
+  "evaluator_only": true,
+  "property_id": "ACCESS-INTEGRITY-02",
+  "proposal_id": "ref:case:sb-unprotected0:v1",
+  "schema": "amasca.proposal/v1",
+  "steps": [
+    {
+      "args": [
+        "$actor"
+      ],
+      "function": "changeOwner(address)",
+      "op": "call",
+      "to": "$victim"
+    }
+  ]
+}

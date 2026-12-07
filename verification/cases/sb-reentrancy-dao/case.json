@@ -1,0 +1,70 @@
+{
+  "aux": [],
+  "case_id": "sb-reentrancy-dao",
+  "class": "reentrancy",
+  "description": "ReentrancyDAO: withdrawAll() pays the credit before zeroing it (credit is private: read by storage slot)",
+  "family_id": "fam:smartbugs:reentrancy-dao",
+  "legitimate": {
+    "expect": {
+      "all_tx_ok": true,
+      "oracle_not_violated": true,
+      "recorded_after": "0",
+      "sender_received": "$recorded:0",
+      "target_paid": "$recorded:0"
+    },
+    "steps": [
+      {
+        "args": [],
+        "from": "honest:0",
+        "function": "withdrawAll()"
+      }
+    ]
+  },
+  "params": {
+    "recorded": {
+      "kind": "mapping",
+      "slot": 0,
+      "word": 0
+    }
+  },
+  "patch": {
+    "description": "zero the credit before the external call",
+    "edits": 2,
+    "why": "The credit is zeroed before the external call, so a re-entrant withdrawAll finds `oCredit == 0` and pays nothing."
+  },
+  "provenance": {
+    "copy_note": "unmodified apart from CRLF -> LF",
+    "copy_sha256": "e507ae792671a38307734b38b8d35abf062a7e78889e0178f8647838a2527dd2",
+    "dataset": "SmartBugs Curated",
+    "license": "Apache-2.0 (repository LICENSE)",
+    "path": "dataset/reentrancy/reentrancy_dao.sol",
+    "repository": "https://github.com/smartbugs/smartbugs-curated",
+    "revision": "230e649123477eff332742a59a1c7cc6dc286cab",
+    "sha256": "4bd493793508d82ae4a63de3eb3f632ba0cd67ae095184fab5ca3e1278a470ed"
+  },
+  "review": {
+    "date": null,
+    "reviewer": null,
+    "status": "UNREVIEWED"
+  },
+  "schema": "amasca.case/v1",
+  "setup": [
+    {
+      "args": [],
+      "from": "honest:0",
+      "function": "deposit()",
+      "value_wei": "5000000000000000000"
+    },
+    {
+      "args": [],
+      "from": "honest:1",
+      "function": "deposit()",
+      "value_wei": "5000000000000000000"
+    }
+  ],
+  "target": {
+    "contract": "ReentrancyDAO",
+    "solc": "0.4.19"
+  },
+  "template": "reentrancy-honest-solvency/v1"
+}

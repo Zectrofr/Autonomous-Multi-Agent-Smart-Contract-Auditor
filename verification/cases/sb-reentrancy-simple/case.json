@@ -1,0 +1,70 @@
+{
+  "aux": [],
+  "case_id": "sb-reentrancy-simple",
+  "class": "reentrancy",
+  "description": "Reentrance (simple): withdrawBalance() pays the whole balance before zeroing it",
+  "family_id": "fam:smartbugs:reentrancy-simple",
+  "legitimate": {
+    "expect": {
+      "all_tx_ok": true,
+      "oracle_not_violated": true,
+      "recorded_after": "0",
+      "sender_received": "$recorded:0",
+      "target_paid": "$recorded:0"
+    },
+    "steps": [
+      {
+        "args": [],
+        "from": "honest:0",
+        "function": "withdrawBalance()"
+      }
+    ]
+  },
+  "params": {
+    "recorded": {
+      "kind": "call",
+      "signature": "getBalance(address)",
+      "word": 0
+    }
+  },
+  "patch": {
+    "description": "zero the balance before the external call",
+    "edits": 1,
+    "why": "The balance is zeroed before the external call, so a re-entrant withdrawBalance sends 0."
+  },
+  "provenance": {
+    "copy_note": "unmodified apart from CRLF -> LF",
+    "copy_sha256": "98b4c8b45c2e6711b1c58fb6991375f698a66f148799ca7aff6e27db8a9803e1",
+    "dataset": "SmartBugs Curated",
+    "license": "Apache-2.0 (repository LICENSE)",
+    "path": "dataset/reentrancy/reentrancy_simple.sol",
+    "repository": "https://github.com/smartbugs/smartbugs-curated",
+    "revision": "230e649123477eff332742a59a1c7cc6dc286cab",
+    "sha256": "93cdcbf1d18a8152a1c9fbd25cb2b04f12f8e376a08945f7ea95214d706ffb6a"
+  },
+  "review": {
+    "date": null,
+    "reviewer": null,
+    "status": "UNREVIEWED"
+  },
+  "schema": "amasca.case/v1",
+  "setup": [
+    {
+      "args": [],
+      "from": "honest:0",
+      "function": "addToBalance()",
+      "value_wei": "5000000000000000000"
+    },
+    {
+      "args": [],
+      "from": "honest:1",
+      "function": "addToBalance()",
+      "value_wei": "5000000000000000000"
+    }
+  ],
+  "target": {
+    "contract": "Reentrance",
+    "solc": "0.4.15"
+  },
+  "template": "reentrancy-honest-solvency/v1"
+}

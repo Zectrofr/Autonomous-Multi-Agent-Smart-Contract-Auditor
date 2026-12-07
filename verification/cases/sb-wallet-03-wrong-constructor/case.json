@@ -1,0 +1,83 @@
+{
+  "aux": [],
+  "case_id": "sb-wallet-03-wrong-constructor",
+  "class": "access-control",
+  "description": "Wallet 03: the intended constructor initWallet() is public, so anyone can become creator and migrateTo",
+  "family_id": "fam:smartbugs:wallet-series",
+  "legitimate": {
+    "expect": {
+      "all_tx_ok": true,
+      "owner_after": "$deployer",
+      "recorded_after": "0",
+      "sender_received": "$recorded:0",
+      "target_paid": "$recorded:0"
+    },
+    "steps": [
+      {
+        "args": [
+          "$recorded:0"
+        ],
+        "from": "honest:0",
+        "function": "withdraw(uint256)"
+      }
+    ]
+  },
+  "params": {
+    "actor_roles": [],
+    "owner": {
+      "kind": "storage",
+      "offset": 0,
+      "slot": 0
+    },
+    "recorded": {
+      "kind": "mapping",
+      "slot": 1,
+      "word": 0
+    }
+  },
+  "patch": {
+    "description": "one-time initialiser: initWallet() only while no creator is set",
+    "edits": 1,
+    "why": "initWallet() can only run while creator is unset, so after the deployer's initialisation nobody else can become creator and call migrateTo."
+  },
+  "provenance": {
+    "copy_note": "unmodified apart from CRLF -> LF",
+    "copy_sha256": "6f5e18f2dbfb404c4bece60b475d17bd49d66ad3da34cffee8a47f7326ae0aa9",
+    "dataset": "SmartBugs Curated",
+    "license": "Apache-2.0 (repository LICENSE)",
+    "path": "dataset/access_control/wallet_03_wrong_constructor.sol",
+    "repository": "https://github.com/smartbugs/smartbugs-curated",
+    "revision": "230e649123477eff332742a59a1c7cc6dc286cab",
+    "sha256": "37c6b031177087b11a350174cc6b91012940b4b24d4edb3554f2303c9d681156"
+  },
+  "review": {
+    "date": null,
+    "reviewer": null,
+    "status": "UNREVIEWED"
+  },
+  "schema": "amasca.case/v1",
+  "setup": [
+    {
+      "args": [],
+      "from": "deployer",
+      "function": "initWallet()"
+    },
+    {
+      "args": [],
+      "from": "honest:0",
+      "function": "deposit()",
+      "value_wei": "5000000000000000000"
+    },
+    {
+      "args": [],
+      "from": "honest:1",
+      "function": "deposit()",
+      "value_wei": "5000000000000000000"
+    }
+  ],
+  "target": {
+    "contract": "Wallet",
+    "solc": "0.4.24"
+  },
+  "template": "access-owner-integrity/v1"
+}

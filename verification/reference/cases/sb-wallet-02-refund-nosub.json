@@ -1,0 +1,35 @@
+{
+  "author": "hand-authored reference trigger (Member 1)",
+  "description": "EVALUATOR-ONLY. Deposit 1 ether and call refund three times.",
+  "evaluator_only": true,
+  "property_id": "ACCESS-INTEGRITY-02",
+  "proposal_id": "ref:case:sb-wallet-02-refund-nosub:v1",
+  "schema": "amasca.proposal/v1",
+  "steps": [
+    {
+      "args": [],
+      "function": "deposit()",
+      "op": "call",
+      "to": "$victim",
+      "value_wei": "1000000000000000000"
+    },
+    {
+      "args": [],
+      "function": "refund()",
+      "op": "call",
+      "to": "$victim"
+    },
+    {
+      "args": [],
+      "function": "refund()",
+      "op": "call",
+      "to": "$victim"
+    },
+    {
+      "args": [],
+      "function": "refund()",
+      "op": "call",
+      "to": "$victim"
+    }
+  ]
+}

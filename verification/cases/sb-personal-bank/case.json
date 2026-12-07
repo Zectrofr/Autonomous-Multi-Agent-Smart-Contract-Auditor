@@ -1,0 +1,93 @@
+{
+  "actor_model": {
+    "gas_per_tx": 8000000
+  },
+  "aux": [
+    {
+      "constructor_args": [],
+      "contract": "LogFile",
+      "name": "LogFile"
+    }
+  ],
+  "case_id": "sb-personal-bank",
+  "class": "reentrancy",
+  "description": "PERSONAL_BANK (honeypot family with SetLogFile / MinSum): Collect pays before subtracting; the deployer points the log at the benign LogFile from the same file and initialises",
+  "family_id": "fam:smartbugs:honeypot-collect-logfile",
+  "legitimate": {
+    "expect": {
+      "all_tx_ok": true,
+      "oracle_not_violated": true,
+      "recorded_after": "0",
+      "sender_received": "$recorded:0",
+      "target_paid": "$recorded:0"
+    },
+    "steps": [
+      {
+        "args": [
+          "$recorded:0"
+        ],
+        "from": "honest:0",
+        "function": "Collect(uint256)"
+      }
+    ]
+  },
+  "params": {
+    "recorded": {
+      "kind": "call",
+      "signature": "balances(address)",
+      "word": 0
+    }
+  },
+  "patch": {
+    "description": "subtract before the external call (restore on failure)",
+    "edits": 1,
+    "why": "The balance is reduced before the external call (and restored only if the call fails), so a re-entrant Collect fails `balances >= _am`."
+  },
+  "provenance": {
+    "copy_note": "unmodified apart from CRLF -> LF",
+    "copy_sha256": "0196d033850b295690465d0f7d2baae8b3570df29c9d03d507496b45155a84e5",
+    "dataset": "SmartBugs Curated",
+    "license": "Apache-2.0 (repository LICENSE)",
+    "path": "dataset/reentrancy/0x01f8c4e3fa3edeb29e514cba738d87ce8c091d3f.sol",
+    "repository": "https://github.com/smartbugs/smartbugs-curated",
+    "revision": "230e649123477eff332742a59a1c7cc6dc286cab",
+    "sha256": "65f2f1c4b3835672f6121846de4387bbd9b4454b6b755e8485efd70ffb922ce8"
+  },
+  "review": {
+    "date": null,
+    "reviewer": null,
+    "status": "UNREVIEWED"
+  },
+  "schema": "amasca.case/v1",
+  "setup": [
+    {
+      "args": [
+        "$aux:LogFile"
+      ],
+      "from": "deployer",
+      "function": "SetLogFile(address)"
+    },
+    {
+      "args": [],
+      "from": "deployer",
+      "function": "Initialized()"
+    },
+    {
+      "args": [],
+      "from": "honest:0",
+      "function": "Deposit()",
+      "value_wei": "5000000000000000000"
+    },
+    {
+      "args": [],
+      "from": "honest:1",
+      "function": "Deposit()",
+      "value_wei": "5000000000000000000"
+    }
+  ],
+  "target": {
+    "contract": "PERSONAL_BANK",
+    "solc": "0.4.19"
+  },
+  "template": "reentrancy-honest-solvency/v1"
+}

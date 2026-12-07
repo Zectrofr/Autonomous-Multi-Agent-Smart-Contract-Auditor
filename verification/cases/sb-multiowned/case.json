@@ -1,0 +1,72 @@
+{
+  "aux": [],
+  "case_id": "sb-multiowned",
+  "class": "access-control",
+  "description": "MultiOwnable/TestContract: newOwner() is unrestricted, so anyone can make themselves an owner and withdrawAll",
+  "family_id": "fam:smartbugs:multiowned",
+  "legitimate": {
+    "expect": {
+      "all_tx_ok": true,
+      "owner_after": "$deployer",
+      "sender_received": "$target_balance",
+      "target_paid": "$target_balance"
+    },
+    "steps": [
+      {
+        "args": [],
+        "from": "deployer",
+        "function": "withdrawAll()"
+      }
+    ]
+  },
+  "params": {
+    "actor_roles": [
+      {
+        "kind": "call",
+        "signature": "owners(address)"
+      }
+    ],
+    "owner": {
+      "kind": "call",
+      "signature": "root()"
+    }
+  },
+  "patch": {
+    "description": "add onlyOwner to newOwner",
+    "edits": 1,
+    "why": "newOwner now carries onlyOwner, so an outsider can no longer register itself as an owner and pass withdrawAll's check."
+  },
+  "provenance": {
+    "copy_note": "unmodified apart from CRLF -> LF",
+    "copy_sha256": "ee0df823e630dd8fc538222bfb82ad97fd563b9f1185e3eba3d02dfefd812fc6",
+    "dataset": "SmartBugs Curated",
+    "license": "Apache-2.0 (repository LICENSE)",
+    "path": "dataset/access_control/multiowned_vulnerable.sol",
+    "repository": "https://github.com/smartbugs/smartbugs-curated",
+    "revision": "230e649123477eff332742a59a1c7cc6dc286cab",
+    "sha256": "633cfefda3935f2e924f4644f711a3b5f885a820744b76bfb022aba38ec17312"
+  },
+  "review": {
+    "date": null,
+    "reviewer": null,
+    "status": "UNREVIEWED"
+  },
+  "schema": "amasca.case/v1",
+  "setup": [
+    {
+      "from": "honest:0",
+      "function": null,
+      "value_wei": "5000000000000000000"
+    },
+    {
+      "from": "honest:1",
+      "function": null,
+      "value_wei": "5000000000000000000"
+    }
+  ],
+  "target": {
+    "contract": "TestContract",
+    "solc": "0.4.23"
+  },
+  "template": "access-owner-integrity/v1"
+}
