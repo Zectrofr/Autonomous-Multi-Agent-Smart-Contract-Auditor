@@ -24,3 +24,7 @@ Thumbs.db
 
 # Local signing keys (never committed)
 /.keystore/
+
+# Local run outputs and demo registries (kept out of version control)
+/artifacts/
+/.registry-demo-*/
