@@ -29,7 +29,11 @@ its strongest verifier result, not its last try.
   1 try and is the outcome (still UNCONFIRMED / EVIDENCE_INCOMPLETE). A no-violation try first lets the job continue
   to the pending try.
 
-SUITES_PLACEHOLDER
+Suites (container mode, `AMASCA_REQUIRE_TOOLCHAIN=1`, `.venv` Python 3.11):
+- `tests/agents`: Ran 56 tests in 261.8s, OK (skipped=1, the host-only prerelease-solc test)
+- `tests/blockchain`: Ran 125 tests in 508.7s, OK
+
+No trusted file changed (agent/ is not in the lock), so the lock is unchanged.
 
 ## demo-p5-fix-14b recomputed from its records (no re-run)
 `python -m agent.compare --run-id demo-p3b --run-id demo-p5-14b --run-id demo-p5-fix-14b`
