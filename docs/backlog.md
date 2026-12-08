@@ -41,3 +41,12 @@ Logged instead of done, per the build-first rule. Integrity rules are never defe
 | B4-5 | Container mode starts three containers per Anvil replay (node, proxy, network) and one per solc/forge call; about 2-4 s overhead each. Reuse a warm worker pool if the batch grows. | P4 |
 | B4-6 | SolidiFI host contracts have an ambiguous licence ("retain their original licenses"); their sources are referenced by path and sha256 only, never copied. | P4 |
 | B4-7 | Only 0.4.x cases were accepted. 0.5.x is covered by compile tests; add a 0.5.x / 0.8.x base case per class when the corpus offers one with an honest deposit path. | P4 |
+
+## Member 1 (P5 model comparison)
+
+| id | item | from |
+|---|---|---|
+| B5-1 | Route A (forge) and route B (signed raw txs on Anvil) disagree on funds: a proposal that spends the actor's whole `funding_wei` runs in route A but route B is refused ("Insufficient funds for gas * price + value") and the attempt becomes ENVIRONMENT_FAILURE. Either run route B at zero gas price or reserve gas in the policy and reject over-budget value in both routes. | P5 |
+| B5-2 | Over a third of agent attempts are POLICY_REJECTED for proposal format (`value_wei` as a number, `'1 ether'` literals, `uint` vs `uint256`, non-JSON replies). Add a worked example to the prompt and feed the rejection reason into the next try. | P5 |
+| B5-3 | A route B replay whose window never touches the target (`window_trace_touches_target` false) is reported as EVIDENCE_CONTRADICTION / EVIDENCE_INCOMPLETE, lumping "proposal missed the target" with real contradictions. Consider a distinct explanation in the manifest. | P5 |
+| B5-4 | Ollama "token repeat limit reached" aborts (7B on sb-proxy) are recorded as ENVIRONMENT_FAILURE. Record the provider abort distinctly in the manifest; optionally tune sampling (repeat penalty) with a fresh baseline. | P5 |
