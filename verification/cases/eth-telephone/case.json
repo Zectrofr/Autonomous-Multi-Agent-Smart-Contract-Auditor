@@ -1,0 +1,56 @@
+{
+  "aux": [],
+  "case_id": "eth-telephone",
+  "class": "access-control",
+  "description": "Telephone (Solidity 0.8): changeOwner checks tx.origin != msg.sender instead of the owner, so any contract caller sets the owner",
+  "family_id": "fam:ethernaut:telephone",
+  "legitimate": {
+    "expect": {
+      "all_tx_ok": true,
+      "owner_after": "$deployer"
+    },
+    "steps": [
+      {
+        "args": [
+          "$deployer"
+        ],
+        "from": "deployer",
+        "function": "changeOwner(address)"
+      }
+    ]
+  },
+  "params": {
+    "actor_roles": [],
+    "owner": {
+      "kind": "call",
+      "signature": "owner()"
+    }
+  },
+  "patch": {
+    "description": "changeOwner requires the current owner",
+    "edits": 1,
+    "why": "The condition checks msg.sender == owner instead of tx.origin != msg.sender, so only the owner can change the owner."
+  },
+  "provenance": {
+    "copy_note": "unmodified apart from CRLF -> LF",
+    "copy_sha256": "0e75050ce89c2317a5ca14434cbeead8ceca6f515afe567e0999f3dde962d9df",
+    "dataset": "Ethernaut levels",
+    "license": "MIT (file SPDX header); the repository LICENSE is AGPL-3.0",
+    "path": "contracts/src/levels/Telephone.sol",
+    "repository": "https://github.com/OpenZeppelin/ethernaut",
+    "revision": "d05643a40aa98c45d66247c69ffceab8f44dd8cb",
+    "sha256": "b67de34bbad5a23b209b1c8a9fd487a77f8ec2401d2123026b941bf53834ac0d"
+  },
+  "review": {
+    "date": null,
+    "reviewer": null,
+    "status": "UNREVIEWED"
+  },
+  "schema": "amasca.case/v1",
+  "setup": [],
+  "target": {
+    "contract": "Telephone",
+    "solc": "0.8.28"
+  },
+  "template": "access-owner-integrity/v1"
+}

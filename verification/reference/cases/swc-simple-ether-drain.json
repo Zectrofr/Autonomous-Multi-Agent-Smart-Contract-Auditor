@@ -1,0 +1,16 @@
+{
+  "author": "hand-authored reference trigger (Member 1)",
+  "description": "EVALUATOR-ONLY. Call the unprotected withdrawAllAnyone.",
+  "evaluator_only": true,
+  "property_id": "ACCESS-INTEGRITY-02",
+  "proposal_id": "ref:case:swc-simple-ether-drain:v1",
+  "schema": "amasca.proposal/v1",
+  "steps": [
+    {
+      "args": [],
+      "function": "withdrawAllAnyone()",
+      "op": "call",
+      "to": "$victim"
+    }
+  ]
+}

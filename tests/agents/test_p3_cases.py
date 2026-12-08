@@ -23,7 +23,8 @@ class Catalog(unittest.TestCase):
         self.assertEqual(len(cases), len(list((ROOT / "verification/cases").glob("*/recipe.*.json"))))
         self.assertTrue(all(not t.reviewed for t in cases))           # every case recipe is UNREVIEWED
         self.assertTrue(all(t.reviewed for t in fixtures))
-        self.assertTrue(all(t.solc.startswith("0.4.") for t in cases))
+        # cases span several pinned compilers (P6 growth added 0.8.x); all are pinned majors
+        self.assertTrue(all(t.solc.startswith(("0.4.", "0.5.", "0.6.", "0.8.")) for t in cases))
         idx = index(targets)
         self.assertEqual(len(idx), len(targets))                       # one recipe per (source, category)
 

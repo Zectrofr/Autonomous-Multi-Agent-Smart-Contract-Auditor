@@ -1,0 +1,77 @@
+{
+  "accounts": {
+    "actor": 9,
+    "deployer": 0,
+    "honest_users": [
+      1,
+      2
+    ]
+  },
+  "actor_model": {
+    "balance_edits": false,
+    "funding_wei": "10000000000000000000",
+    "gas_per_tx": 3000000,
+    "impersonation": false,
+    "max_steps": 4,
+    "node_management": false,
+    "privilege": "unprivileged_eoa",
+    "storage_edits": false
+  },
+  "aux": [
+    {
+      "constructor_args": [],
+      "contract": "Lib",
+      "name": "Lib"
+    }
+  ],
+  "case_id": "sbe-delegatecall-1.patched",
+  "description": "HackMe (Solidity 0.8): the fallback delegatecalls any calldata into Lib, whose pwn() sets the caller as owner in HackMe's storage (patched version)",
+  "family_id": "fam:sbe:delegatecall-forward",
+  "finding_id": "case:access-control:sbe-delegatecall-1:patched",
+  "fixture": false,
+  "legitimate": {
+    "expect": {
+      "all_tx_ok": true,
+      "owner_after": "$deployer"
+    },
+    "kind": "steps",
+    "steps": [
+      {
+        "args": [],
+        "from": "deployer",
+        "function": "lib()"
+      }
+    ]
+  },
+  "property_id": "ACCESS-INTEGRITY-02",
+  "property_params": {
+    "actor_roles": [],
+    "owner": {
+      "kind": "call",
+      "signature": "owner()"
+    }
+  },
+  "review": {
+    "date": null,
+    "reviewer": null,
+    "status": "UNREVIEWED"
+  },
+  "schema": "amasca.recipe/v2",
+  "setup": [
+    {
+      "from": "deployer",
+      "function": null,
+      "value_wei": "5000000000000000000"
+    }
+  ],
+  "target": {
+    "constructor_args": [
+      "$aux:Lib"
+    ],
+    "contract": "HackMe",
+    "solc": "0.8.28",
+    "source": "verification/cases/sbe-delegatecall-1/patched.sol"
+  },
+  "template": "access-owner-integrity/v1",
+  "variant": "patched"
+}

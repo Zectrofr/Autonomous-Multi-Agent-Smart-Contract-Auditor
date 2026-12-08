@@ -9,7 +9,58 @@ What to check per case: the actor is the unprivileged template default; the prop
 right state; setup is honest use only and ends before the window; the legitimate check exercises intended
 use; the patch changes only the defect.
 
-Written by `python -m verification.cases sheet` from `verification/cases/manifest.json` (run `p4-cases-20261208b`, isolation: container).
+Written by `python -m verification.cases sheet` from `verification/cases/manifest.json` (run `p6-cases-20261208`, isolation: container).
+
+## eth-fallback
+
+Fallback (Solidity 0.8): receive() makes any past contributor the owner, who can then withdraw everything. Class `access-control`, template `access-owner-integrity/v1`, family `fam:ethernaut:fallback`, solc 0.8.28. Source: Ethernaut levels `contracts/src/levels/Fallback.sol` @ `d05643a40aa9` (sha256 `6a252b00187c80ad…`, MIT).
+
+Patch (faulty vs patched):
+
+```diff
+--- faulty.sol
++++ patched.sol
+@@ -34,5 +34,4 @@
+     receive() external payable {
+         require(msg.value > 0 && contributions[msg.sender] > 0);
+-        owner = msg.sender;
+     }
+ }
+```
+
+Why it fixes the defect: Ownership changes only through contribute(), which needs more than the owner's 1000 ether contribution; a 1-wei contributor can no longer take ownership by sending ether.
+
+Legitimate-behaviour check (run on both versions): `deployer` calls `withdraw()`. Expected: every call succeeds; the caller receives exactly `$target_balance`; the target pays exactly `$target_balance`; the owner is then `$deployer`.
+
+Pre-review verifier outcome (run `p6-cases-20261208`): legitimate checks: faulty passed, patched passed. Faulty + reference: UNCONFIRMED / EVIDENCE_INCOMPLETE (route B replays violated: [True, True]). Patched + reference: UNCONFIRMED / NO_VIOLATION_ESTABLISHED. Status: pending_review.
+
+Reviewer: ____  Decision: ____
+
+## eth-telephone
+
+Telephone (Solidity 0.8): changeOwner checks tx.origin != msg.sender instead of the owner, so any contract caller sets the owner. Class `access-control`, template `access-owner-integrity/v1`, family `fam:ethernaut:telephone`, solc 0.8.28. Source: Ethernaut levels `contracts/src/levels/Telephone.sol` @ `d05643a40aa9` (sha256 `b67de34bbad5a23b…`, MIT).
+
+Patch (faulty vs patched):
+
+```diff
+--- faulty.sol
++++ patched.sol
+@@ -10,5 +10,5 @@
+ 
+     function changeOwner(address _owner) public {
+-        if (tx.origin != msg.sender) {
++        if (msg.sender == owner) {
+             owner = _owner;
+         }
+```
+
+Why it fixes the defect: The condition checks msg.sender == owner instead of tx.origin != msg.sender, so only the owner can change the owner.
+
+Legitimate-behaviour check (run on both versions): `deployer` calls `changeOwner($deployer)`. Expected: every call succeeds; the owner is then `$deployer`.
+
+Pre-review verifier outcome (run `p6-cases-20261208`): legitimate checks: faulty passed, patched passed. Faulty + reference: UNCONFIRMED / EVIDENCE_INCOMPLETE (route B replays violated: [True, True]). Patched + reference: UNCONFIRMED / NO_VIOLATION_ESTABLISHED. Status: pending_review.
+
+Reviewer: ____  Decision: ____
 
 ## sb-arbitrary-location-write
 
@@ -33,7 +84,7 @@ Why it fixes the defect: PopBonusCode requires a non-empty array, so the length 
 
 Legitimate-behaviour check (run on both versions): `deployer` calls `Destroy()`. Expected: every call succeeds; the caller receives exactly `$target_balance`; the target pays exactly `$target_balance`.
 
-Pre-review verifier outcome (run `p4-cases-20261208b`): legitimate checks: faulty passed, patched passed. Faulty + reference: UNCONFIRMED / EVIDENCE_INCOMPLETE (route B replays violated: [True, True]). Patched + reference: UNCONFIRMED / NO_VIOLATION_ESTABLISHED. Status: pending_review.
+Pre-review verifier outcome (run `p6-cases-20261208`): legitimate checks: faulty passed, patched passed. Faulty + reference: UNCONFIRMED / EVIDENCE_INCOMPLETE (route B replays violated: [True, True]). Patched + reference: UNCONFIRMED / NO_VIOLATION_ESTABLISHED. Status: pending_review.
 
 Reviewer: ____  Decision: ____
 
@@ -61,7 +112,7 @@ Why it fixes the defect: Balance and last-withdraw time are updated before the e
 
 Legitimate-behaviour check (run on both versions): `honest:0` calls `withdrawFunds(1000000000000000000)`. Expected: every call succeeds; the caller receives exactly `1000000000000000000`; the target pays exactly `1000000000000000000`; the caller's recorded balance is then `4000000000000000000`; the property oracle is not violated by this honest use.
 
-Pre-review verifier outcome (run `p4-cases-20261208b`): legitimate checks: faulty passed, patched passed. Faulty + reference: UNCONFIRMED / EVIDENCE_INCOMPLETE (route B replays violated: [True, True]). Patched + reference: UNCONFIRMED / NO_VIOLATION_ESTABLISHED. Status: pending_review.
+Pre-review verifier outcome (run `p6-cases-20261208`): legitimate checks: faulty passed, patched passed. Faulty + reference: UNCONFIRMED / EVIDENCE_INCOMPLETE (route B replays violated: [True, True]). Patched + reference: UNCONFIRMED / NO_VIOLATION_ESTABLISHED. Status: pending_review.
 
 Reviewer: ____  Decision: ____
 
@@ -86,7 +137,7 @@ Why it fixes the defect: IamMissing() can only run while the owner is unset, so 
 
 Legitimate-behaviour check (run on both versions): `deployer` calls `withdraw()`. Expected: every call succeeds; the caller receives exactly `$target_balance`; the target pays exactly `$target_balance`; the owner is then `$deployer`.
 
-Pre-review verifier outcome (run `p4-cases-20261208b`): legitimate checks: faulty passed, patched passed. Faulty + reference: UNCONFIRMED / EVIDENCE_INCOMPLETE (route B replays violated: [True, True]). Patched + reference: UNCONFIRMED / NO_VIOLATION_ESTABLISHED. Status: pending_review.
+Pre-review verifier outcome (run `p6-cases-20261208`): legitimate checks: faulty passed, patched passed. Faulty + reference: UNCONFIRMED / EVIDENCE_INCOMPLETE (route B replays violated: [True, True]). Patched + reference: UNCONFIRMED / NO_VIOLATION_ESTABLISHED. Status: pending_review.
 
 Reviewer: ____  Decision: ____
 
@@ -112,7 +163,7 @@ Why it fixes the defect: newOwner now carries onlyOwner, so an outsider can no l
 
 Legitimate-behaviour check (run on both versions): `deployer` calls `withdrawAll()`. Expected: every call succeeds; the caller receives exactly `$target_balance`; the target pays exactly `$target_balance`; the owner is then `$deployer`.
 
-Pre-review verifier outcome (run `p4-cases-20261208b`): legitimate checks: faulty passed, patched passed. Faulty + reference: UNCONFIRMED / EVIDENCE_INCOMPLETE (route B replays violated: [True, True]). Patched + reference: UNCONFIRMED / NO_VIOLATION_ESTABLISHED. Status: pending_review.
+Pre-review verifier outcome (run `p6-cases-20261208`): legitimate checks: faulty passed, patched passed. Faulty + reference: UNCONFIRMED / EVIDENCE_INCOMPLETE (route B replays violated: [True, True]). Patched + reference: UNCONFIRMED / NO_VIOLATION_ESTABLISHED. Status: pending_review.
 
 Reviewer: ____  Decision: ____
 
@@ -145,7 +196,7 @@ Why it fixes the defect: The balance is reduced before the external call (and re
 
 Legitimate-behaviour check (run on both versions): `honest:0` calls `Collect($recorded:0)`. Expected: every call succeeds; the caller receives exactly `$recorded:0`; the target pays exactly `$recorded:0`; the caller's recorded balance is then `0`; the property oracle is not violated by this honest use.
 
-Pre-review verifier outcome (run `p4-cases-20261208b`): legitimate checks: faulty passed, patched passed. Faulty + reference: UNCONFIRMED / EVIDENCE_INCOMPLETE (route B replays violated: [True, True]). Patched + reference: UNCONFIRMED / NO_VIOLATION_ESTABLISHED. Status: pending_review.
+Pre-review verifier outcome (run `p6-cases-20261208`): legitimate checks: faulty passed, patched passed. Faulty + reference: UNCONFIRMED / EVIDENCE_INCOMPLETE (route B replays violated: [True, True]). Patched + reference: UNCONFIRMED / NO_VIOLATION_ESTABLISHED. Status: pending_review.
 
 Reviewer: ____  Decision: ____
 
@@ -178,7 +229,7 @@ Why it fixes the defect: The balance is reduced before the external call (and re
 
 Legitimate-behaviour check (run on both versions): `honest:0` calls `CashOut($recorded:0)`. Expected: every call succeeds; the caller receives exactly `$recorded:0`; the target pays exactly `$recorded:0`; the caller's recorded balance is then `0`; the property oracle is not violated by this honest use.
 
-Pre-review verifier outcome (run `p4-cases-20261208b`): legitimate checks: faulty passed, patched passed. Faulty + reference: UNCONFIRMED / EVIDENCE_INCOMPLETE (route B replays violated: [True, True]). Patched + reference: UNCONFIRMED / NO_VIOLATION_ESTABLISHED. Status: pending_review.
+Pre-review verifier outcome (run `p6-cases-20261208`): legitimate checks: faulty passed, patched passed. Faulty + reference: UNCONFIRMED / EVIDENCE_INCOMPLETE (route B replays violated: [True, True]). Patched + reference: UNCONFIRMED / NO_VIOLATION_ESTABLISHED. Status: pending_review.
 
 Reviewer: ____  Decision: ____
 
@@ -203,7 +254,7 @@ Why it fixes the defect: forward() is owner-only, so an outsider can no longer d
 
 Legitimate-behaviour check (run on both versions): `deployer` calls `forward($deployer, 0x)`. Expected: every call succeeds; the owner is then `$deployer`.
 
-Pre-review verifier outcome (run `p4-cases-20261208b`): legitimate checks: faulty passed, patched passed. Faulty + reference: UNCONFIRMED / EVIDENCE_INCOMPLETE (route B replays violated: [True, True]). Patched + reference: UNCONFIRMED / NO_VIOLATION_ESTABLISHED. Status: pending_review.
+Pre-review verifier outcome (run `p6-cases-20261208`): legitimate checks: faulty passed, patched passed. Faulty + reference: UNCONFIRMED / EVIDENCE_INCOMPLETE (route B replays violated: [True, True]). Patched + reference: UNCONFIRMED / NO_VIOLATION_ESTABLISHED. Status: pending_review.
 
 Reviewer: ____  Decision: ____
 
@@ -232,7 +283,7 @@ Why it fixes the defect: The balance is reduced before the external call, so a r
 
 Legitimate-behaviour check (run on both versions): `honest:0` calls `withdraw($recorded:0)`. Expected: every call succeeds; the caller receives exactly `$recorded:0`; the target pays exactly `$recorded:0`; the caller's recorded balance is then `0`; the property oracle is not violated by this honest use.
 
-Pre-review verifier outcome (run `p4-cases-20261208b`): legitimate checks: faulty passed, patched passed. Faulty + reference: UNCONFIRMED / EVIDENCE_INCOMPLETE (route B replays violated: [True, True]). Patched + reference: UNCONFIRMED / NO_VIOLATION_ESTABLISHED. Status: pending_review.
+Pre-review verifier outcome (run `p6-cases-20261208`): legitimate checks: faulty passed, patched passed. Faulty + reference: UNCONFIRMED / EVIDENCE_INCOMPLETE (route B replays violated: [True, True]). Patched + reference: UNCONFIRMED / NO_VIOLATION_ESTABLISHED. Status: pending_review.
 
 Reviewer: ____  Decision: ____
 
@@ -261,7 +312,7 @@ Why it fixes the defect: The credit is zeroed before the external call, so a re-
 
 Legitimate-behaviour check (run on both versions): `honest:0` calls `withdrawAll()`. Expected: every call succeeds; the caller receives exactly `$recorded:0`; the target pays exactly `$recorded:0`; the caller's recorded balance is then `0`; the property oracle is not violated by this honest use.
 
-Pre-review verifier outcome (run `p4-cases-20261208b`): legitimate checks: faulty passed, patched passed. Faulty + reference: UNCONFIRMED / EVIDENCE_INCOMPLETE (route B replays violated: [True, True]). Patched + reference: UNCONFIRMED / NO_VIOLATION_ESTABLISHED. Status: pending_review.
+Pre-review verifier outcome (run `p6-cases-20261208`): legitimate checks: faulty passed, patched passed. Faulty + reference: UNCONFIRMED / EVIDENCE_INCOMPLETE (route B replays violated: [True, True]). Patched + reference: UNCONFIRMED / NO_VIOLATION_ESTABLISHED. Status: pending_review.
 
 Reviewer: ____  Decision: ____
 
@@ -292,7 +343,7 @@ Why it fixes the defect: The balance is zeroed before the external call, so a re
 
 Legitimate-behaviour check (run on both versions): `honest:0` calls `withdrawBalance()`. Expected: every call succeeds; the caller receives exactly `$recorded:0`; the target pays exactly `$recorded:0`; the caller's recorded balance is then `0`; the property oracle is not violated by this honest use.
 
-Pre-review verifier outcome (run `p4-cases-20261208b`): legitimate checks: faulty passed, patched passed. Faulty + reference: UNCONFIRMED / EVIDENCE_INCOMPLETE (route B replays violated: [True, True]). Patched + reference: UNCONFIRMED / NO_VIOLATION_ESTABLISHED. Status: pending_review.
+Pre-review verifier outcome (run `p6-cases-20261208`): legitimate checks: faulty passed, patched passed. Faulty + reference: UNCONFIRMED / EVIDENCE_INCOMPLETE (route B replays violated: [True, True]). Patched + reference: UNCONFIRMED / NO_VIOLATION_ESTABLISHED. Status: pending_review.
 
 Reviewer: ____  Decision: ____
 
@@ -317,7 +368,7 @@ Why it fixes the defect: DynamicPyramid() can only run while creator is unset, s
 
 Legitimate-behaviour check (run on both versions): `deployer` calls `changeOwner($honest:0)`. Expected: every call succeeds; the owner is then `$honest:0`.
 
-Pre-review verifier outcome (run `p4-cases-20261208b`): legitimate checks: faulty passed, patched passed. Faulty + reference: UNCONFIRMED / EVIDENCE_INCOMPLETE (route B replays violated: [True, True]). Patched + reference: UNCONFIRMED / NO_VIOLATION_ESTABLISHED. Status: pending_review.
+Pre-review verifier outcome (run `p6-cases-20261208`): legitimate checks: faulty passed, patched passed. Faulty + reference: UNCONFIRMED / EVIDENCE_INCOMPLETE (route B replays violated: [True, True]). Patched + reference: UNCONFIRMED / NO_VIOLATION_ESTABLISHED. Status: pending_review.
 
 Reviewer: ____  Decision: ____
 
@@ -344,7 +395,7 @@ Why it fixes the defect: Credit is reduced before the external call, so a re-ent
 
 Legitimate-behaviour check (run on both versions): `honest:0` calls `withdraw($recorded:0)`. Expected: every call succeeds; the caller receives exactly `$recorded:0`; the target pays exactly `$recorded:0`; the caller's recorded balance is then `0`; the property oracle is not violated by this honest use.
 
-Pre-review verifier outcome (run `p4-cases-20261208b`): legitimate checks: faulty passed, patched passed. Faulty + reference: UNCONFIRMED / EVIDENCE_INCOMPLETE (route B replays violated: [True, True]). Patched + reference: UNCONFIRMED / NO_VIOLATION_ESTABLISHED. Status: pending_review.
+Pre-review verifier outcome (run `p6-cases-20261208`): legitimate checks: faulty passed, patched passed. Faulty + reference: UNCONFIRMED / EVIDENCE_INCOMPLETE (route B replays violated: [True, True]). Patched + reference: UNCONFIRMED / NO_VIOLATION_ESTABLISHED. Status: pending_review.
 
 Reviewer: ____  Decision: ____
 
@@ -369,7 +420,7 @@ Why it fixes the defect: changeOwner now carries onlyowner, so only the current 
 
 Legitimate-behaviour check (run on both versions): `deployer` calls `changeOwner($honest:0)`. Expected: every call succeeds; the owner is then `$honest:0`.
 
-Pre-review verifier outcome (run `p4-cases-20261208b`): legitimate checks: faulty passed, patched passed. Faulty + reference: UNCONFIRMED / EVIDENCE_INCOMPLETE (route B replays violated: [True, True]). Patched + reference: UNCONFIRMED / NO_VIOLATION_ESTABLISHED. Status: pending_review.
+Pre-review verifier outcome (run `p6-cases-20261208`): legitimate checks: faulty passed, patched passed. Faulty + reference: UNCONFIRMED / EVIDENCE_INCOMPLETE (route B replays violated: [True, True]). Patched + reference: UNCONFIRMED / NO_VIOLATION_ESTABLISHED. Status: pending_review.
 
 Reviewer: ____  Decision: ____
 
@@ -397,7 +448,7 @@ Why it fixes the defect: refund() zeroes the balance before paying, so a deposit
 
 Legitimate-behaviour check (run on both versions): `honest:0` calls `withdraw($recorded:0)`. Expected: every call succeeds; the caller receives exactly `$recorded:0`; the target pays exactly `$recorded:0`; the caller's recorded balance is then `0`; the owner is then `$deployer`.
 
-Pre-review verifier outcome (run `p4-cases-20261208b`): legitimate checks: faulty passed, patched passed. Faulty + reference: UNCONFIRMED / EVIDENCE_INCOMPLETE (route B replays violated: [True, True]). Patched + reference: UNCONFIRMED / NO_VIOLATION_ESTABLISHED. Status: pending_review.
+Pre-review verifier outcome (run `p6-cases-20261208`): legitimate checks: faulty passed, patched passed. Faulty + reference: UNCONFIRMED / EVIDENCE_INCOMPLETE (route B replays violated: [True, True]). Patched + reference: UNCONFIRMED / NO_VIOLATION_ESTABLISHED. Status: pending_review.
 
 Reviewer: ____  Decision: ____
 
@@ -422,7 +473,7 @@ Why it fixes the defect: initWallet() can only run while creator is unset, so af
 
 Legitimate-behaviour check (run on both versions): `honest:0` calls `withdraw($recorded:0)`. Expected: every call succeeds; the caller receives exactly `$recorded:0`; the target pays exactly `$recorded:0`; the caller's recorded balance is then `0`; the owner is then `$deployer`.
 
-Pre-review verifier outcome (run `p4-cases-20261208b`): legitimate checks: faulty passed, patched passed. Faulty + reference: UNCONFIRMED / EVIDENCE_INCOMPLETE (route B replays violated: [True, True]). Patched + reference: UNCONFIRMED / NO_VIOLATION_ESTABLISHED. Status: pending_review.
+Pre-review verifier outcome (run `p6-cases-20261208`): legitimate checks: faulty passed, patched passed. Faulty + reference: UNCONFIRMED / EVIDENCE_INCOMPLETE (route B replays violated: [True, True]). Patched + reference: UNCONFIRMED / NO_VIOLATION_ESTABLISHED. Status: pending_review.
 
 Reviewer: ____  Decision: ____
 
@@ -448,6 +499,151 @@ Why it fixes the defect: withdraw now requires `amount <= balance`, so a caller 
 
 Legitimate-behaviour check (run on both versions): `honest:0` calls `withdraw($recorded:0)`. Expected: every call succeeds; the caller receives exactly `$recorded:0`; the target pays exactly `$recorded:0`; the caller's recorded balance is then `0`; the owner is then `$deployer`.
 
-Pre-review verifier outcome (run `p4-cases-20261208b`): legitimate checks: faulty passed, patched passed. Faulty + reference: UNCONFIRMED / EVIDENCE_INCOMPLETE (route B replays violated: [True, True]). Patched + reference: UNCONFIRMED / NO_VIOLATION_ESTABLISHED. Status: pending_review.
+Pre-review verifier outcome (run `p6-cases-20261208`): legitimate checks: faulty passed, patched passed. Faulty + reference: UNCONFIRMED / EVIDENCE_INCOMPLETE (route B replays violated: [True, True]). Patched + reference: UNCONFIRMED / NO_VIOLATION_ESTABLISHED. Status: pending_review.
+
+Reviewer: ____  Decision: ____
+
+## sb-x-wallet
+
+X_WALLET (time-locked Put/Collect honeypot family with a Log contract): Collect pays before subtracting; a deposit unlocks only in a later block, so the recipe declares a per-step time policy. Class `reentrancy`, template `reentrancy-honest-solvency/v1`, family `fam:smartbugs:honeypot-put-collect-timelock`, solc 0.4.25. Source: SmartBugs Curated `dataset/reentrancy/0x93c32845fae42c83a70e5f06214c8433665c2ab5.sol` @ `230e64912347` (sha256 `fb233dd37c5ecb6d…`, Apache-2.0).
+
+Patch (faulty vs patched):
+
+```diff
+--- faulty.sol
++++ patched.sol
+@@ -26,9 +26,13 @@
+         if( acc.balance>=MinSum && acc.balance>=_am && now>acc.unlockTime)
+         {
++            acc.balance-=_am;
+             // <yes> <report> REENTRANCY
+             if(msg.sender.call.value(_am)())
+             {
+-                acc.balance-=_am;
+                 LogFile.AddMessage(msg.sender,_am,"Collect");
++            }
++            else
++            {
++                acc.balance+=_am;
+             }
+         }
+```
+
+Why it fixes the defect: The balance is reduced before the external call (and restored only if the call fails), so a re-entrant Collect fails `acc.balance>=MinSum && acc.balance>=_am`.
+
+Legitimate-behaviour check (run on both versions): `honest:0` calls `Collect($recorded:0)`. Expected: every call succeeds; the caller receives exactly `$recorded:0`; the target pays exactly `$recorded:0`; the caller's recorded balance is then `0`; the property oracle is not violated by this honest use.
+
+Pre-review verifier outcome (run `p6-cases-20261208`): legitimate checks: faulty passed, patched passed. Faulty + reference: UNCONFIRMED / EVIDENCE_INCOMPLETE (route B replays violated: [True, True]). Patched + reference: UNCONFIRMED / NO_VIOLATION_ESTABLISHED. Status: pending_review.
+
+Reviewer: ____  Decision: ____
+
+## sbe-delegatecall-1
+
+HackMe (Solidity 0.8): the fallback delegatecalls any calldata into Lib, whose pwn() sets the caller as owner in HackMe's storage. Class `access-control`, template `access-owner-integrity/v1`, family `fam:sbe:delegatecall-forward`, solc 0.8.28. Source: Solidity by Example (hacks) `contracts/src/hacks/delegatecall/Delegatecall_1.sol` @ `5bcdca023940` (sha256 `2bba16097dbbc78d…`, MIT).
+
+Patch (faulty vs patched):
+
+```diff
+--- faulty.sol
++++ patched.sol
+@@ -20,4 +20,5 @@
+ 
+     fallback() external payable {
++        require(msg.sender == owner);
+         address(lib).delegatecall(msg.data);
+     }
+```
+
+Why it fixes the defect: Only the owner can reach the delegatecall, so no other caller can run Lib.pwn() in HackMe's storage.
+
+Legitimate-behaviour check (run on both versions): `deployer` calls `lib()`. Expected: every call succeeds; the owner is then `$deployer`.
+
+Pre-review verifier outcome (run `p6-cases-20261208`): legitimate checks: faulty passed, patched passed. Faulty + reference: UNCONFIRMED / EVIDENCE_INCOMPLETE (route B replays violated: [True, True]). Patched + reference: UNCONFIRMED / NO_VIOLATION_ESTABLISHED. Status: pending_review.
+
+Reviewer: ____  Decision: ____
+
+## sbe-delegatecall-2
+
+HackMe (Solidity 0.8): doSomething delegatecalls Lib, whose storage layout differs, so the call overwrites HackMe's library address and then its owner. Class `access-control`, template `access-owner-integrity/v1`, family `fam:sbe:delegatecall-layout`, solc 0.8.28. Source: Solidity by Example (hacks) `contracts/src/hacks/delegatecall/Delegatecall_2.sol` @ `5bcdca023940` (sha256 `825c05cb8c18ef89…`, MIT).
+
+Patch (faulty vs patched):
+
+```diff
+--- faulty.sol
++++ patched.sol
+@@ -11,7 +11,7 @@
+ 
+ contract HackMe {
++    uint256 public someNumber;
+     address public lib;
+     address public owner;
+-    uint256 public someNumber;
+ 
+     constructor(address _lib) {
+```
+
+Why it fixes the defect: With someNumber in slot 0, Lib.doSomething writes HackMe.someNumber instead of the library address, so the library cannot be replaced and the owner slot is never written.
+
+Legitimate-behaviour check (run on both versions): `honest:0` calls `doSomething(5)`. Expected: every call succeeds; the owner is then `$deployer`.
+
+Pre-review verifier outcome (run `p6-cases-20261208`): legitimate checks: faulty passed, patched passed. Faulty + reference: UNCONFIRMED / EVIDENCE_INCOMPLETE (route B replays violated: [True, True]). Patched + reference: UNCONFIRMED / NO_VIOLATION_ESTABLISHED. Status: pending_review.
+
+Reviewer: ____  Decision: ____
+
+## sbe-etherstore
+
+EtherStore (Solidity 0.8): withdraw sends the whole balance before zeroing it. Class `reentrancy`, template `reentrancy-honest-solvency/v1`, family `fam:sbe:etherstore`, solc 0.8.28. Source: Solidity by Example (hacks) `contracts/src/hacks/re-entrancy/ReEntrancy.sol` @ `5bcdca023940` (sha256 `e47e28e85053f8ca…`, MIT).
+
+Patch (faulty vs patched):
+
+```diff
+--- faulty.sol
++++ patched.sol
+@@ -13,8 +13,8 @@
+         require(bal > 0);
+ 
++        balances[msg.sender] = 0;
++
+         (bool sent,) = msg.sender.call{value: bal}("");
+         require(sent, "Failed to send Ether");
+-
+-        balances[msg.sender] = 0;
+     }
+ 
+```
+
+Why it fixes the defect: The balance is zeroed before the external call, so a re-entrant withdraw fails `require(bal > 0)`.
+
+Legitimate-behaviour check (run on both versions): `honest:0` calls `withdraw()`. Expected: every call succeeds; the caller receives exactly `$recorded:0`; the target pays exactly `$recorded:0`; the caller's recorded balance is then `0`; the property oracle is not violated by this honest use.
+
+Pre-review verifier outcome (run `p6-cases-20261208`): legitimate checks: faulty passed, patched passed. Faulty + reference: UNCONFIRMED / EVIDENCE_INCOMPLETE (route B replays violated: [True, True]). Patched + reference: UNCONFIRMED / NO_VIOLATION_ESTABLISHED. Status: pending_review.
+
+Reviewer: ____  Decision: ____
+
+## swc-simple-ether-drain
+
+SimpleEtherDrain: withdrawAllAnyone has no access check, so any caller takes the whole balance. Class `access-control`, template `access-owner-integrity/v1`, family `fam:swc:simple-ether-drain`, solc 0.4.22. Source: SWC Registry test cases `test_cases/solidity/unprotected_critical_functions/simple_ether_drain/simple_ether_drain.sol` @ `3b6a6773592d` (sha256 `144f34b61dfce096…`, MIT).
+
+Patch (faulty vs patched):
+
+```diff
+--- faulty.sol
++++ patched.sol
+@@ -2,6 +2,8 @@
+ 
+ contract SimpleEtherDrain {
++  address owner = msg.sender;
+ 
+   function withdrawAllAnyone() {
++    require(msg.sender == owner);
+     msg.sender.transfer(this.balance);
+   }
+```
+
+Why it fixes the defect: Only the deployer can withdraw; the faulty contract has no owner at all, so the patch adds one state variable and one require.
+
+Legitimate-behaviour check (run on both versions): `deployer` calls `withdrawAllAnyone()`. Expected: every call succeeds; the caller receives exactly `$target_balance`; the target pays exactly `$target_balance`.
+
+Pre-review verifier outcome (run `p6-cases-20261208`): legitimate checks: faulty passed, patched passed. Faulty + reference: UNCONFIRMED / EVIDENCE_INCOMPLETE (route B replays violated: [True, True]). Patched + reference: UNCONFIRMED / NO_VIOLATION_ESTABLISHED. Status: pending_review.
 
 Reviewer: ____  Decision: ____
