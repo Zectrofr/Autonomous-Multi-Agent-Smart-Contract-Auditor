@@ -25,7 +25,10 @@ REF = ROOT / "verification" / "reference"
 DATA = Path(__file__).resolve().parent / "data"
 PROPOSAL = {"reentrancy": REF / "reentrancy-drain.json", "access": REF / "access-takeover.json"}
 FIRST_CONTRACT = "0x5fbdb2315678afecb367f032d93f642f64180aa3"  # deployer nonce 0 on a fresh chain
-WINDOW_OK = {"eth_sendTransaction", "eth_getTransactionReceipt", "eth_call", "eth_getBalance",
+# The actor signs its own raw transactions (verifier-held key); eth_sendRawTransaction is the
+# actor's transaction, and eth_getTransactionCount / eth_gasPrice are the reads that build it.
+WINDOW_OK = {"eth_sendTransaction", "eth_sendRawTransaction", "eth_getTransactionCount",
+             "eth_gasPrice", "eth_getTransactionReceipt", "eth_call", "eth_getBalance",
              "eth_getCode", "eth_blockNumber", "eth_chainId", "eth_accounts"}
 
 TMP = None

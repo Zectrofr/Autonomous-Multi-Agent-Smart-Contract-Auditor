@@ -279,7 +279,8 @@ def run_attempt(recipe_path: Path, proposal_path: Optional[Path], run_id: str, *
             "routes": {
                 "A": None if route_a_summary is None else {
                     "label": ROUTE_A, "confirms": False, "completed": route_a_summary.get("completed"),
-                    "violated": route_a_summary.get("violated"), "files": files_under(attempt_dir / "route_a")},
+                    "violated": route_a_summary.get("violated"), "time_policy": route_a_summary.get("time_policy"),
+                    "files": files_under(attempt_dir / "route_a")},
                 "B": [{
                     "label": ROUTE_B, "run": r["run"], "dir": f"route_b/run-{r['run']}",
                     "fresh_anvil_process": True, "window_tx_count": r["window_tx_count"],
@@ -377,7 +378,7 @@ def _null_manifest(attempt_dir: Path, meta: Dict[str, Any], entries: List[Dict[s
             "routes": {
                 "A": None if route_a_summary is None else {
                     "label": ROUTE_A, "confirms": False, "completed": route_a_summary.get("completed"),
-                    "violated": route_a_summary.get("violated")},
+                    "violated": route_a_summary.get("violated"), "time_policy": route_a_summary.get("time_policy")},
                 "B": [],
             },
             "decision": {"verdict": decision["verdict"], "reason_code": decision["reason_code"],

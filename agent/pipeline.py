@@ -31,7 +31,7 @@ from verification.recipe import REPO_ROOT
 from . import heuristic, jobs as J, records
 from .bounded import DEFAULT_BUDGET, run_job
 from .providers import Provider, make_provider
-from .scan import scan_file, seed_findings, slither_version
+from .scan import scan_file, scanner_record, seed_findings
 from .targets import load_targets, index, match
 
 PIPELINE_VERSION = "p3-pipeline-v1"
@@ -52,14 +52,16 @@ def scan_stage(run_dir: Path, targets, *, use_scanner: bool = True, use_seeds: b
     findings: List[Dict] = []
     stages: List[Dict] = []
     if use_scanner:
-        version = slither_version()
-        for src in sorted({t.source_path for t in targets}):
-            f, stage = scan_file(src, version)
+        rec = scanner_record()
+        for src, solc in sorted({(t.source_path, t.solc) for t in targets}):
+            f, stage = scan_file(src, rec, solc)
             findings.extend(f)
             stages.append(stage)
     if use_seeds:
         findings.extend(seed_findings(targets))
-        stages.append({"scanner": "fixture-seed", "status": "ok", "findings": len(targets)})
+        for kind in sorted({t.kind for t in targets}):
+            stages.append({"scanner": f"{kind}-seed", "status": "ok",
+                           "findings": sum(1 for t in targets if t.kind == kind)})
     write_canonical(run_dir / "scan" / "stages.json", stages)
     write_canonical(out, findings)
     return findings
@@ -120,11 +122,11 @@ def record_untested(run_dir: Path, run_id: str, plan: Dict[str, Any], targets, a
 
 def run_pipeline(run_id: str, provider: Provider, *, artifacts_root: Optional[Path] = None,
                  max_jobs: int = 4, budget: Optional[Dict[str, Any]] = None, max_retries: int = 2,
-                 use_scanner: bool = True, use_seeds: bool = True) -> Dict[str, Any]:
+                 use_scanner: bool = True, use_seeds: bool = True, use_cases: bool = True) -> Dict[str, Any]:
     root = Path(artifacts_root) if artifacts_root else DEFAULT_ARTIFACTS
     run_dir = root / run_id
     budget = {**DEFAULT_BUDGET, **(budget or {})}
-    targets = load_targets()
+    targets = load_targets() if use_cases else load_targets(cases_dir=None)
     findings = scan_stage(run_dir, targets, use_scanner=use_scanner, use_seeds=use_seeds)
     plan = plan_stage(run_dir, run_id, findings, targets, max_jobs=max_jobs, budget=budget)
     store = J.JobStore(run_dir)

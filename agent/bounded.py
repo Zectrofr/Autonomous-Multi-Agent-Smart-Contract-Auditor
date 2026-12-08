@@ -30,6 +30,7 @@ from verification import verdicts as V
 from verification.attempt import load_manifest, run_attempt
 from verification.properties import oracle_module
 from verification.recipe import REPO_ROOT, load_recipe
+from verification.toolchain import SOLC_VERSION
 
 from . import jobs as J
 from .providers import Provider, ProviderTimeout, ProviderUnavailable
@@ -72,13 +73,34 @@ def _property_text(property_id: str) -> str:
     return f"{property_id}: {mod.TITLE}\n{' '.join(body.split())}"
 
 
-# Benchmark annotations (SmartBugs "// <yes> <report> CLASS") are labels: they never reach the model.
-_LABEL_LINE = re.compile(r"^[ \t]*//[ \t]*<yes>[ \t]*<report>[^\n]*\n?", re.M)
-
-
+# The model sees code, not commentary. Benchmark sources carry labels in comments (SmartBugs
+# "// <yes> <report> CLASS", "@vulnerable_at_lines", inline notes such as "an underflow can be
+# caused here"), so every comment is removed. Newlines are kept, so line numbers still match the
+# scanner's locations; string literals are left untouched.
 def prompt_source(text: str) -> str:
-    """The target source as the model sees it: benchmark label comments removed."""
-    return _LABEL_LINE.sub("", text)
+    """The target source as the model sees it: all comments blanked, line numbers preserved."""
+    out = []
+    i, n = 0, len(text)
+    while i < n:
+        c = text[i]
+        if c in "\"'":
+            j = i + 1
+            while j < n and text[j] != c and text[j] != "\n":
+                j += 2 if text[j] == "\\" else 1
+            out.append(text[i:j + 1])
+            i = j + 1
+        elif text.startswith("//", i):
+            j = text.find("\n", i)
+            i = n if j < 0 else j
+        elif text.startswith("/*", i):
+            j = text.find("*/", i + 2)
+            j = n if j < 0 else j + 2
+            out.append("\n" * text.count("\n", i, j))
+            i = j
+        else:
+            out.append(c)
+            i += 1
+    return "\n".join(line.rstrip() for line in "".join(out).split("\n"))
 
 
 def build_prompt(recipe, finding: Dict[str, Any], feedback: List[str]) -> Tuple[str, str]:
@@ -90,8 +112,11 @@ def build_prompt(recipe, finding: Dict[str, Any], feedback: List[str]) -> Tuple[
         f"Scanner finding: category={finding['category']}, contract={loc.get('contract')}, "
         f"function={loc.get('function')}, lines={loc.get('lines')}, scanner={finding['scanner'].get('name')}"
         f"{'/' + finding['scanner']['check'] if finding['scanner'].get('check') else ''}",
-        f"Target contract `{recipe['target']['contract']}` (address $victim), already deployed and funded by "
-        f"honest users before your steps run:\n```solidity\n{target_src}\n```",
+        f"Target contract `{recipe['target']['contract']}` (address $victim), compiled with solc "
+        f"{recipe['target'].get('solc') or SOLC_VERSION}, already deployed and funded by honest users "
+        f"before your steps run. Comments are removed; line numbers are kept:\n```solidity\n{target_src}\n```",
+        f"Your own contracts are compiled with solc {SOLC_VERSION} (`pragma solidity {SOLC_VERSION};`); "
+        f"call the target through an interface or a low-level call.",
         f"Actor: unprivileged account, balance {int(actor['funding_wei']) // 10**18} ether, "
         f"max_steps={actor['max_steps']}, gas per transaction {actor['gas_per_tx']}. "
         f"No impersonation, no storage or balance edits, no node management.",

@@ -50,7 +50,7 @@ TEMPLATES = REPO_ROOT / "verification" / "templates"
 REFERENCES = REPO_ROOT / "verification" / "reference" / "cases"
 VARIANTS = ("faulty", "patched")
 CASE_KEYS = {"schema", "case_id", "family_id", "class", "template", "description", "provenance", "target",
-             "aux", "setup", "params", "legitimate", "actor_model", "patch", "variants", "review"}
+             "aux", "setup", "params", "legitimate", "actor_model", "patch", "variants", "review", "time"}
 STAGES = ("picked", "compiled", "recipe_built", "faulty_confirmed", "patched_clean", "accepted")
 
 
@@ -101,6 +101,8 @@ def render(case: Dict[str, Any], variant: str) -> Dict[str, Any]:
         "legitimate": {"kind": "steps", **over.get("legitimate", case["legitimate"])},
         "review": case["review"],
     }
+    if "time" in case:
+        recipe["time"] = case["time"]
     validate_recipe(recipe)
     return recipe
 

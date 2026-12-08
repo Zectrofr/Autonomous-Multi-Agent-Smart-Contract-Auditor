@@ -35,7 +35,10 @@ RECIPE_DIR = Path(__file__).resolve().parent / "recipes"
 
 RECIPE_KEYS = {"schema", "case_id", "fixture", "variant", "finding_id", "property_id", "target",
                "accounts", "setup", "actor_model", "legitimate", "description", "unsupported"}
-RECIPE_V2_KEYS = RECIPE_KEYS | {"template", "family_id", "aux", "property_params", "review"}
+RECIPE_V2_KEYS = RECIPE_KEYS | {"template", "family_id", "aux", "property_params", "review", "time"}
+# Per-step timestamp policy (recipe-declared, never from a proposal): every check-window step
+# runs step_delay_s seconds after the previous one, in both routes.
+MAX_STEP_DELAY_S = 365 * 24 * 3600
 TARGET_KEYS = {"source", "contract", "constructor_args", "solc", "evm_version", "value_wei"}
 REVIEW_STATUSES = ("UNREVIEWED", "REVIEWED")
 ACTOR_MODEL_REQUIRED = {
@@ -103,6 +106,12 @@ def reviewed(recipe: "Recipe") -> bool:
     return review.get("status") == "REVIEWED" and bool(str(review.get("reviewer") or "").strip())
 
 
+def step_delay_s(recipe: "Recipe") -> Optional[int]:
+    """The recipe's per-step delay, or None (no time policy: one block per step, 1 s apart in
+    route B, one timestamp for the whole window in route A)."""
+    return (recipe.data.get("time") or {}).get("step_delay_s")
+
+
 def solc_of(recipe: "Recipe") -> Optional[str]:
     return recipe["target"].get("solc")
 
@@ -138,6 +147,10 @@ def validate_recipe(data: Dict[str, Any]) -> None:
         review = data.get("review")
         if not isinstance(review, dict) or review.get("status") not in REVIEW_STATUSES:
             raise RecipeError(f"review.status must be one of {REVIEW_STATUSES}")
+        if "time" in data:
+            tp = data["time"]
+            if not isinstance(tp, dict) or set(tp) != {"step_delay_s"}                     or not isinstance(tp["step_delay_s"], int) or not 1 <= tp["step_delay_s"] <= MAX_STEP_DELAY_S:
+                raise RecipeError(f"time must be {{\"step_delay_s\": 1..{MAX_STEP_DELAY_S}}}")
         for aux in data.get("aux", []):
             if set(aux) - {"name", "contract", "constructor_args"} or not str(aux.get("name", "")).isidentifier():
                 raise RecipeError(f"bad aux deployment {aux}")
@@ -215,7 +228,8 @@ def deploy(chain: Chain, recipe: Recipe) -> Deployment:
     # setup_receipts[0] stays the target deployment (route B attribution reads it).
     dep = Deployment(
         recipe=recipe, artifact=artifact, target=target, deployer=deployer,
-        honest_users=[accounts[i] for i in acc["honest_users"]], actor=accounts[acc["actor"]],
+        honest_users=[accounts[i] for i in acc["honest_users"]],
+        actor=(chain.actor_signer.address if getattr(chain, "actor_signer", None) else accounts[acc["actor"]]),
         setup_receipts=[receipt, *aux_receipts], aux=aux,
     )
     for step in recipe["setup"]:
@@ -236,6 +250,11 @@ def deploy(chain: Chain, recipe: Recipe) -> Deployment:
         raise RecipeError("actor funding did not apply")
     if chain.rpc("eth_getCode", [target, "latest"]) in ("0x", ""):
         raise RecipeError("target has no code after setup")
+    # Timestamp policy for the window: every window block (one per step) comes step_delay_s
+    # after the previous one. An audited setup call; nothing in the window can change time.
+    delay = step_delay_s(recipe)
+    if delay:
+        chain.rpc("anvil_setBlockTimestampInterval", [delay])
     return dep
 
 

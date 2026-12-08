@@ -30,6 +30,7 @@ from evidence.canonical import canonical_sha256, write_canonical
 from .chain import Anvil, Chain, ReadOnlyView
 from .properties import oracle_module
 from .proposal import Proposal, execute
+from .keystore import actor_signer
 from .recipe import Recipe, deploy
 
 ROUTE_B = "B:anvil-replay"
@@ -55,6 +56,7 @@ def run_once(recipe: Recipe, proposal: Proposal, out_dir: Path, run_index: int,
 
     with Anvil() as node:
         chain = Chain(node.url)
+        chain.actor_signer = actor_signer()      # the actor signs its own window transactions
         dep = deploy(chain, recipe)
         view, ctx = ReadOnlyView(chain), dep.oracle_context()
 
