@@ -54,6 +54,11 @@ ALL_METHODS = sorted(set().union(*PHASE_METHODS.values()))
 # timestamps made gas (and so replay digests) depend on whether two blocks shared a second.
 GENESIS_TIMESTAMP = 1_700_000_000
 BLOCK_TIMESTAMP_INTERVAL_S = 1
+# Route B actor gas (B5-1): the actor's window transactions pay a fixed, recorded gas price, and
+# recipe.deploy() funds the actor with funding_wei plus a gas allowance of
+# max_steps * gas_per_tx * ACTOR_GAS_PRICE_WEI. Route A (forge prank) pays no gas, so both routes
+# leave exactly funding_wei spendable as call value. The rule is the verifier's, never a proposal's.
+ACTOR_GAS_PRICE_WEI = 2_000_000_000
 ANVIL_ARGS = ["--accounts", str(DEFAULT_ACCOUNTS), "--balance", str(DEFAULT_ACCOUNT_BALANCE_ETH),
               "--hardfork", EVM_VERSION, "--chain-id", "31337", "--timestamp", str(GENESIS_TIMESTAMP), "--silent"]
 
@@ -230,6 +235,8 @@ class Chain:
             tx_hash = self.rpc("eth_sendRawTransaction", [raw])
         else:
             tx = {"from": sender, "data": data, "value": hex(value), "gas": hex(gas)}
+            if self.phase == "window" and sender.lower() == self.actor:
+                tx["gasPrice"] = hex(ACTOR_GAS_PRICE_WEI)     # same fixed actor gas price (B5-1)
             if to is not None:
                 tx["to"] = to
             tx_hash = self.rpc("eth_sendTransaction", [tx])
@@ -247,7 +254,7 @@ class Chain:
         self.rpc("anvil_setBalance", [address, hex(wei)])
 
     def _sign_actor_tx(self, to: Optional[str], data: str, value: int, gas: int) -> str:
-        tx = {"value": value, "gas": gas, "gasPrice": int(self.rpc("eth_gasPrice", []), 16),
+        tx = {"value": value, "gas": gas, "gasPrice": ACTOR_GAS_PRICE_WEI,
               "nonce": int(self.rpc("eth_getTransactionCount", [self.actor, "pending"]), 16),
               "chainId": int(self.rpc("eth_chainId", []), 16), "data": data}
         if to is not None:

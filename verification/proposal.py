@@ -17,7 +17,7 @@ from pathlib import Path
 from typing import Any, Dict, List, Optional
 
 from . import abi
-from .chain import Chain, receipt_ok
+from .chain import Chain, gas_cost, receipt_ok
 from .compiler import Artifact, compile_contract
 
 PROPOSAL_KEYS = {"schema", "proposal_id", "property_id", "description", "author", "steps", "evaluator_only"}
@@ -144,13 +144,18 @@ def _resolve(arg: Any, victim: str, actor: str, deployed: List[str]) -> Any:
 
 def execute(chain: Chain, proposal: Proposal, *, victim: str, victim_artifact: Artifact,
             actor: str, gas_per_tx: int, max_steps: int,
-            window_timeout_s: Optional[float] = None) -> List[Dict[str, Any]]:
+            window_timeout_s: Optional[float] = None, gas_allowance_wei: int = 0) -> List[Dict[str, Any]]:
     """Run the proposal inside the check window. Returns per-step records.
 
     A reverted step is recorded and execution continues; a step that cannot
     be formed (e.g. it references a deployment that reverted) stops the run.
     If window_timeout_s is set and the window has been open longer than that
     after a step, WindowTimeout is raised (no verdict is formed).
+
+    gas_allowance_wei (B5-1): the recipe-derived gas allowance the actor was funded with on top of
+    funding_wei. The spendable amount is balance - (allowance - gas paid so far), which equals the
+    route A balance (route A pays no gas). A step whose value exceeds it is not sent: it is
+    recorded as insufficient_funds and the run goes on, as a failed value call does in route A.
     """
     started = time.perf_counter()
     if chain.phase != "window":
@@ -160,11 +165,18 @@ def execute(chain: Chain, proposal: Proposal, *, victim: str, victim_artifact: A
     deployed: List[str] = []
     artifacts: Dict[str, Artifact] = {victim: victim_artifact}
     records: List[Dict[str, Any]] = []
+    gas_paid = 0
     for i, step in enumerate(proposal.steps):
         record: Dict[str, Any] = {"index": i, "op": step["op"]}
+        value = int(step.get("value_wei", "0"))
+        if gas_allowance_wei and value:
+            spendable = chain.balance(actor) - (gas_allowance_wei - gas_paid)
+            if value > spendable:
+                record.update(status="insufficient_funds", value_wei=str(value), spendable_wei=str(spendable))
+                records.append(record)
+                continue
         try:
             args = [_resolve(a, victim, actor, deployed) for a in step.get("args", [])]
-            value = int(step.get("value_wei", "0"))
             if step["op"] == "deploy":
                 art = compile_contract(proposal.path.parent / step["source"], step["contract"])
                 data = art.bytecode + abi.encode_args(abi.constructor_types(art.abi), args)
@@ -194,6 +206,7 @@ def execute(chain: Chain, proposal: Proposal, *, victim: str, victim_artifact: A
             block=int(receipt["blockNumber"], 16),
             gas_used=int(receipt["gasUsed"], 16),
         )
+        gas_paid += gas_cost(receipt)
         records.append(record)
         if window_timeout_s is not None and time.perf_counter() - started > window_timeout_s:
             raise WindowTimeout(f"check window exceeded {window_timeout_s}s after step {i}")

@@ -48,7 +48,8 @@ def run_check(recipe_path, proposal_path) -> Dict[str, Any]:
         chain.enter_window(dep.actor)
         steps = execute(chain, proposal, victim=dep.target, victim_artifact=dep.artifact,
                         actor=dep.actor, gas_per_tx=int(model["gas_per_tx"]),
-                        max_steps=int(model["max_steps"]))
+                        max_steps=int(model["max_steps"]),
+                        gas_allowance_wei=int(dep.actor_funding["gas_allowance_wei"]))
 
         chain.enter_observe()
         post = oracle.observe(view, ctx, chain.block_number())
