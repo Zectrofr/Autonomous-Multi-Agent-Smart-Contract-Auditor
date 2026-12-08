@@ -242,6 +242,7 @@ def run_attempt(recipe_path: Path, proposal_path: Optional[Path], run_id: str, *
             "observation_digests": [r["observation_digest"] for r in runs],
             "digests_match": len({r["observation_digest"] for r in runs}) == 1,
             "attribution_ok": [r["attribution_ok"] for r in runs],
+            "attribution_checks": [r["attribution_checks"] for r in runs],
             "evidence_complete": [r["evidence_complete"] for r in runs],
             "route_a": None if route_a_summary is None else
             {"completed": route_a_summary.get("completed"), "violated": route_a_summary.get("violated")},
@@ -274,7 +275,8 @@ def run_attempt(recipe_path: Path, proposal_path: Optional[Path], run_id: str, *
             "environment_id": environment_id, "environment": environment,
             "setup_audit": {
                 "route_A": (route_a_summary or {}).get("setup_audit"),
-                "route_B": [{"run": r["run"], "entries": r["setup_audit"]} for r in runs],
+                "route_B": [{"run": r["run"], "entries": r["setup_audit"], "actor_funding": r["actor_funding"]}
+                            for r in runs],
             },
             "routes": {
                 "A": None if route_a_summary is None else {

@@ -5,6 +5,10 @@ CONFIRMED / PROPERTY_VIOLATION_REPLAYED requires ALL of:
   - >= 2 route B runs, each fresh, each with complete evidence
     (otherwise EVIDENCE_INCOMPLETE)
   - attribution passes in every run (otherwise EVIDENCE_CONTRADICTION)
+    Exception: when NO replay shows a violation and the only failed attribution check is
+    window_trace_touches_target (the sequence never reached the target), there is nothing to
+    attribute, so the result is UNCONFIRMED / NO_VIOLATION_ESTABLISHED; the failed checks stay in
+    decision.checks.attribution_failed_checks. Any other failed check is still a contradiction.
   - every run shows the violation with identical normalized observations
     (disagreement -> EVIDENCE_CONTRADICTION)
   - route A, if it completed, agrees (disagreement -> EVIDENCE_CONTRADICTION)
@@ -23,6 +27,15 @@ from typing import Any, Dict, List, Optional
 from . import verdicts as V
 
 REQUIRED_REPLAYS = 2
+# Attribution checks that may fail without contradiction when no replay shows a violation.
+NO_VIOLATION_EXCUSABLE_CHECKS = frozenset({"window_trace_touches_target"})
+
+
+def _failed_checks(run: Dict[str, Any]) -> List[str]:
+    checks = run.get("attribution_checks")
+    if not isinstance(checks, dict):
+        return [] if run.get("attribution_ok") else ["<unknown>"]
+    return sorted(k for k, v in checks.items() if not v)
 
 
 def decide(route_b: List[Dict[str, Any]], route_a: Optional[Dict[str, Any]],
@@ -37,6 +50,7 @@ def decide(route_b: List[Dict[str, Any]], route_a: Optional[Dict[str, Any]],
         "route_a_completed": bool(route_a and route_a.get("completed")),
         "route_a_violated": route_a.get("violated") if route_a else None,
         "recipe_pinned": recipe_pinned,
+        "attribution_failed_checks": [_failed_checks(r) for r in route_b],
     }
 
     def out(verdict: str, reason: str, why: str) -> Dict[str, Any]:
@@ -51,8 +65,14 @@ def decide(route_b: List[Dict[str, Any]], route_a: Optional[Dict[str, Any]],
                    "(route A simulation never confirms on its own)")
     if not checks["route_b_evidence_complete"]:
         return out(V.UNCONFIRMED, V.EVIDENCE_INCOMPLETE, "a replay is missing receipts or traces")
+    attribution_note = ""
     if not checks["attribution_ok"]:
-        return out(V.UNCONFIRMED, V.EVIDENCE_CONTRADICTION, "attribution check failed in a replay")
+        failed = {c for run_failed in checks["attribution_failed_checks"] for c in run_failed}
+        no_violation = not any(r.get("violated") for r in route_b)
+        if not (no_violation and failed and failed <= NO_VIOLATION_EXCUSABLE_CHECKS):
+            return out(V.UNCONFIRMED, V.EVIDENCE_CONTRADICTION, "attribution check failed in a replay")
+        attribution_note = (f"; no replay showed a violation and attribution check(s) {sorted(failed)} "
+                            "failed (the sequence did not reach the target), kept in checks")
     if len(set(checks["replays_violated"])) != 1 or not checks["replay_digests_match"]:
         return out(V.UNCONFIRMED, V.EVIDENCE_CONTRADICTION, "replays disagree on normalized observations")
     violated = bool(route_b[0]["violated"])
@@ -61,8 +81,10 @@ def decide(route_b: List[Dict[str, Any]], route_a: Optional[Dict[str, Any]],
     if violated and not recipe_pinned:
         return out(V.UNCONFIRMED, V.EVIDENCE_INCOMPLETE,
                    "replays show a violation, but the recipe is not pinned in trusted_set.lock.json")
+    if violated and not checks["attribution_ok"]:   # defensive: excused only when nothing was violated
+        return out(V.UNCONFIRMED, V.EVIDENCE_CONTRADICTION, "attribution check failed in a replay")
     if violated:
         return out(V.CONFIRMED, V.PROPERTY_VIOLATION_REPLAYED,
                    f"{len(route_b)} fresh Anvil replays show the violation with identical observations")
     return out(V.UNCONFIRMED, V.NO_VIOLATION_ESTABLISHED,
-               "replays agree: the trusted oracle saw no violation for this sequence")
+               "replays agree: the trusted oracle saw no violation for this sequence" + attribution_note)

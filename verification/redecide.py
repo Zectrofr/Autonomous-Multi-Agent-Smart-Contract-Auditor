@@ -43,6 +43,7 @@ def _run_from_files(attempt_dir: Path, run: Dict[str, Any]) -> Dict[str, Any]:
     traces_ok = all((d / "traces" / f"step-{i}.json").is_file() for i in range(n))
     out["violated"] = bool(oracle.get("violated"))
     out["attribution_ok"] = bool(attribution.get("ok"))
+    out["attribution_checks"] = attribution.get("checks")
     out["evidence_complete"] = (len(receipts) == n and all(r is not None for r in receipts) and traces_ok)
     out["observation_digest"] = canonical_sha256({
         "observations": observations, "oracle": oracle,
