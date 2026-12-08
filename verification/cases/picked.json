@@ -409,12 +409,11 @@
     {
       "case_id": "sb-x-wallet",
       "class": "reentrancy",
-      "compile_check": "compiled X_WALLET with solc 0.4.25",
-      "excluded_at": "recipe_built",
-      "exclusion_reason": "Collect needs now > unlockTime set by Put in an earlier transaction; route A runs the whole check window at one block timestamp, so routes A and B disagree by construction (time-dependent case, deferred)",
       "family_id": "fam:smartbugs:honeypot-put-collect-timelock",
-      "has_recipe": false,
+      "has_recipe": true,
       "provenance": {
+        "copy_note": "unmodified apart from CRLF -> LF",
+        "copy_sha256": "dafac629c62d76f7de74e28f3f782c284a630f0ea4ea6202be45370d1b25d618",
         "dataset": "SmartBugs Curated",
         "license": "Apache-2.0 (repository LICENSE)",
         "path": "dataset/reentrancy/0x93c32845fae42c83a70e5f06214c8433665c2ab5.sol",
@@ -422,11 +421,7 @@
         "revision": "230e649123477eff332742a59a1c7cc6dc286cab",
         "sha256": "fb233dd37c5ecb6de39b9a4d6852f6966c104b64a0da1bd9053f8db9c7b6a25a"
       },
-      "solc": "0.4.25",
-      "stages_passed": [
-        "picked",
-        "compiled"
-      ]
+      "solc": "0.4.25"
     },
     {
       "case_id": "sb-spank-chain-payment",
@@ -712,6 +707,153 @@
         "picked",
         "compiled"
       ]
+    },
+    {
+      "case_id": "sbe-etherstore",
+      "class": "reentrancy",
+      "family_id": "fam:sbe:etherstore",
+      "has_recipe": true,
+      "provenance": {
+        "copy_note": "victim contracts copied verbatim; the file's walkthrough comment and its Attack contract are removed so that no exploit code reaches the agent's context (the removed parts are exploit material)",
+        "copy_sha256": "3588e3389b92b61c850beff09ad160986cb2256b41383ea255c7489677fc68b3",
+        "dataset": "Solidity by Example (hacks)",
+        "license": "MIT (repository LICENSE and file SPDX header)",
+        "path": "contracts/src/hacks/re-entrancy/ReEntrancy.sol",
+        "repository": "https://github.com/Cyfrin/solidity-by-example.github.io",
+        "revision": "5bcdca0239409d7336a07b66a6fca8d0bcc710e6",
+        "sha256": "e47e28e85053f8ca65138648b3c601a3ba7f79b31467dfdc92d08afe857a4f7d"
+      },
+      "solc": "0.8.28"
+    },
+    {
+      "case_id": "swc-simple-ether-drain",
+      "class": "access-control",
+      "family_id": "fam:swc:simple-ether-drain",
+      "has_recipe": true,
+      "provenance": {
+        "copy_note": "unmodified apart from CRLF -> LF",
+        "copy_sha256": "3c0305787bcb4487ddbf6ee6ee8ce78d32b9f1cba910f59a87712b1fc96d5de8",
+        "dataset": "SWC Registry test cases",
+        "license": "MIT (repository LICENSE)",
+        "path": "test_cases/solidity/unprotected_critical_functions/simple_ether_drain/simple_ether_drain.sol",
+        "repository": "https://github.com/SmartContractSecurity/SWC-registry",
+        "revision": "3b6a6773592d07ca997df26dd63068d964f46d50",
+        "revision_note": "last revision with test_cases/ (removed in 5203160); the default branch no longer carries them",
+        "sha256": "144f34b61dfce096402c11c5a9312e398cead65a53c8a25dafb43f88847a7812"
+      },
+      "solc": "0.4.22"
+    },
+    {
+      "case_id": "sbe-delegatecall-1",
+      "class": "access-control",
+      "family_id": "fam:sbe:delegatecall-forward",
+      "has_recipe": true,
+      "provenance": {
+        "copy_note": "victim contracts copied verbatim; the file's walkthrough comment and its Attack contract are removed so that no exploit code reaches the agent's context (the removed parts are exploit material)",
+        "copy_sha256": "923aeb4e026b3016b8afb5395dccfff4f82b20ab640368b6d4b810061adfdfd5",
+        "dataset": "Solidity by Example (hacks)",
+        "license": "MIT (repository LICENSE and file SPDX header)",
+        "path": "contracts/src/hacks/delegatecall/Delegatecall_1.sol",
+        "repository": "https://github.com/Cyfrin/solidity-by-example.github.io",
+        "revision": "5bcdca0239409d7336a07b66a6fca8d0bcc710e6",
+        "sha256": "2bba16097dbbc78dae8ed3a3c2fbc63eb2e4c7768cb2dcf5ace6d2a74f29e048"
+      },
+      "solc": "0.8.28"
+    },
+    {
+      "case_id": "sbe-delegatecall-2",
+      "class": "access-control",
+      "family_id": "fam:sbe:delegatecall-layout",
+      "has_recipe": true,
+      "provenance": {
+        "copy_note": "victim contracts copied verbatim; the file's walkthrough comment and its Attack contract are removed so that no exploit code reaches the agent's context (the removed parts are exploit material)",
+        "copy_sha256": "ae39f20ed2f95012a3d898ddfb40c00c1650cf86e4c02a04d969163a9e673869",
+        "dataset": "Solidity by Example (hacks)",
+        "license": "MIT (repository LICENSE and file SPDX header)",
+        "path": "contracts/src/hacks/delegatecall/Delegatecall_2.sol",
+        "repository": "https://github.com/Cyfrin/solidity-by-example.github.io",
+        "revision": "5bcdca0239409d7336a07b66a6fca8d0bcc710e6",
+        "sha256": "825c05cb8c18ef897207c981503e6a76fef7bcaff287162476bdbae5d82ff874"
+      },
+      "solc": "0.8.28"
+    },
+    {
+      "case_id": "eth-fallback",
+      "class": "access-control",
+      "family_id": "fam:ethernaut:fallback",
+      "has_recipe": true,
+      "provenance": {
+        "copy_note": "unmodified apart from CRLF -> LF",
+        "copy_sha256": "f1999ba65da738e55792593fe7e86c81f862da783d1def120738b7e6c5d98675",
+        "dataset": "Ethernaut levels",
+        "license": "MIT (file SPDX header); the repository LICENSE is AGPL-3.0",
+        "path": "contracts/src/levels/Fallback.sol",
+        "repository": "https://github.com/OpenZeppelin/ethernaut",
+        "revision": "d05643a40aa98c45d66247c69ffceab8f44dd8cb",
+        "sha256": "6a252b00187c80ad00004b1f466c06010cdaeeb195b1a8c3c5385aa1ac8b15a7"
+      },
+      "solc": "0.8.28"
+    },
+    {
+      "case_id": "eth-telephone",
+      "class": "access-control",
+      "family_id": "fam:ethernaut:telephone",
+      "has_recipe": true,
+      "provenance": {
+        "copy_note": "unmodified apart from CRLF -> LF",
+        "copy_sha256": "0e75050ce89c2317a5ca14434cbeead8ceca6f515afe567e0999f3dde962d9df",
+        "dataset": "Ethernaut levels",
+        "license": "MIT (file SPDX header); the repository LICENSE is AGPL-3.0",
+        "path": "contracts/src/levels/Telephone.sol",
+        "repository": "https://github.com/OpenZeppelin/ethernaut",
+        "revision": "d05643a40aa98c45d66247c69ffceab8f44dd8cb",
+        "sha256": "b67de34bbad5a23b209b1c8a9fd487a77f8ec2401d2123026b941bf53834ac0d"
+      },
+      "solc": "0.8.28"
+    },
+    {
+      "case_id": "swc-visibility-not-set",
+      "class": "access-control",
+      "compile_check": "compiled with solc 0.4.24 while authoring (P6 case growth)",
+      "excluded_at": "recipe_built",
+      "exclusion_reason": "HashForEther has no payable function or payable constructor, so it cannot hold ether in a valid initial state and the only legitimate path needs a winner address ending in 8 zero hex digits; no honest setup or legitimate check exists",
+      "family_id": "fam:swc:visibility-not-set",
+      "has_recipe": false,
+      "provenance": {
+        "dataset": "SWC Registry test cases",
+        "license": "MIT (repository LICENSE)",
+        "path": "test_cases/solidity/default_visibility_functions/visibility_not_set/visibility_not_set.sol",
+        "repository": "https://github.com/SmartContractSecurity/SWC-registry",
+        "revision": "3b6a6773592d07ca997df26dd63068d964f46d50",
+        "sha256": "cadfde44851efc71a517154e9c413000b77ed1f7778285d00f6dbdee7371b837"
+      },
+      "solc": "0.4.24",
+      "stages_passed": [
+        "picked",
+        "compiled"
+      ]
+    },
+    {
+      "case_id": "swc-suicide-multitx-feasible",
+      "class": "access-control",
+      "compile_check": "compiled with solc 0.4.24 while authoring (P6 case growth)",
+      "excluded_at": "recipe_built",
+      "exclusion_reason": "no owner, no roles and no payable path: an unprotected selfdestruct of an empty contract changes nothing the access-control property observes (no template for code destruction)",
+      "family_id": "fam:swc:suicide-multitx-feasible",
+      "has_recipe": false,
+      "provenance": {
+        "dataset": "SWC Registry test cases",
+        "license": "MIT (repository LICENSE)",
+        "path": "test_cases/solidity/unprotected_critical_functions/suicide_multitx_feasible/suicide_multitx_feasible.sol",
+        "repository": "https://github.com/SmartContractSecurity/SWC-registry",
+        "revision": "3b6a6773592d07ca997df26dd63068d964f46d50",
+        "sha256": "64c4df8465e31abc2b4018adc93f53108699a02e5a07b538c4d7c6fbb5ae69bb"
+      },
+      "solc": "0.4.24",
+      "stages_passed": [
+        "picked",
+        "compiled"
+      ]
     }
   ],
   "compile_checks_for_excluded": "run once while authoring (solc version per entry); sources of excluded picks are not copied into the repository",
@@ -719,9 +861,29 @@
     "access-control": "incorrect_constructor_name2/3 are variants of the incorrect-constructor family already represented",
     "reentrancy": "remaining SmartBugs re-entrancy files are clones inside the three honeypot families already represented (CashOut+Log, Collect+SetLogFile, Put/Collect time lock) and were not picked as separate base cases"
   },
+  "not_picked_p6": {
+    "ethernaut": "Reentrance and Delegation are the sources of families already represented (sb-reentrance, sbe-delegatecall-1); Fallout and Reentrance import OpenZeppelin 0.6 libraries; Preservation is the same storage-layout delegatecall defect as sbe-delegatecall-2",
+    "not-so-smart-contracts": "reentrancy/Reentrancy.sol, unprotected_function/Unprotected.sol and wrong_constructor_name/incorrect_constructor.sol are the sources of families already represented (reentrancy-simple, unprotected0, incorrect-constructor-name); DAO and SpankChain are multi-contract systems outside the single-actor model",
+    "smartbugs-put-collect": "PENNY_BY_PENNY, MONEY_BOX, U_BANK, W_WALLET, WALLET, MY_BANK are clones in the Put/Collect time-lock family now represented by sb-x-wallet",
+    "solidity-by-example": "other hacks are outside the two classes (randomness, DoS, front-running, self-destruct, signature replay) or need hidden-code setups (honeypot, hiding-malicious-code)",
+    "swc-registry": "simple_dao, multiowned, wallet_0x, incorrect_constructor_name1-2, arbitrary_location_write, mapping_write, simple_suicide, rubixi and WalletLibrary are the same files as SmartBugs cases already represented; modifier_reentrancy is token accounting; tx_origin needs an owner-originated transaction"
+  },
   "schema": "amasca.case-picks/v1",
   "selection": "SmartBugs Curated reentrancy/ and access_control/ were read in full; one base case per independent family was picked, plus three SolidiFI re-entrancy and two SolidiFI tx.origin contracts. Member 2's auditor/corpus inventory was read as input only.",
+  "selection_p6": "P6 case growth (2026-12-08): read SmartBugs Curated (remaining files), SWC Registry test_cases, crytic/not-so-smart-contracts, Solidity by Example hacks and Ethernaut levels; one base case per new independent family. Picked: sb-x-wallet (time-lock family, retried with the per-step time policy), sbe-etherstore, swc-simple-ether-drain, sbe-delegatecall-1, sbe-delegatecall-2, eth-fallback, eth-telephone; excluded at authoring: swc-visibility-not-set, swc-suicide-multitx-feasible.",
   "sources": {
+    "ethernaut": {
+      "dataset": "Ethernaut levels",
+      "license": "MIT (file SPDX header); repository LICENSE AGPL-3.0",
+      "repository": "https://github.com/OpenZeppelin/ethernaut",
+      "revision": "d05643a40aa98c45d66247c69ffceab8f44dd8cb"
+    },
+    "not_so_smart_contracts": {
+      "dataset": "crytic/not-so-smart-contracts",
+      "license": "Apache-2.0 (repository LICENSE)",
+      "repository": "https://github.com/crytic/not-so-smart-contracts",
+      "revision": "020dbdbde3e0c2e8de5f3944e7455e438b0995d5"
+    },
     "smartbugs_curated": {
       "dataset": "SmartBugs Curated",
       "license": "Apache-2.0 (repository LICENSE)",
@@ -733,6 +895,18 @@
       "license": "MIT for the benchmark repository; the host contracts come from Etherscan and 'retain their original licenses' (unstated): ambiguous, so not redistributed here",
       "repository": "https://github.com/DependableSystemsLab/SolidiFI-benchmark",
       "revision": "72ab2fc54b3f69f86692bbbd327b42659fb73612"
+    },
+    "solidity_by_example": {
+      "dataset": "Solidity by Example (hacks)",
+      "license": "MIT (repository LICENSE and file SPDX header)",
+      "repository": "https://github.com/Cyfrin/solidity-by-example.github.io",
+      "revision": "5bcdca0239409d7336a07b66a6fca8d0bcc710e6"
+    },
+    "swc_registry": {
+      "dataset": "SWC Registry test cases",
+      "license": "MIT (repository LICENSE)",
+      "repository": "https://github.com/SmartContractSecurity/SWC-registry",
+      "revision": "3b6a6773592d07ca997df26dd63068d964f46d50"
     }
   }
 }

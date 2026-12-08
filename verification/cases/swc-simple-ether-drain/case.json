@@ -1,0 +1,64 @@
+{
+  "aux": [],
+  "case_id": "swc-simple-ether-drain",
+  "class": "access-control",
+  "description": "SimpleEtherDrain: withdrawAllAnyone has no access check, so any caller takes the whole balance",
+  "family_id": "fam:swc:simple-ether-drain",
+  "legitimate": {
+    "expect": {
+      "all_tx_ok": true,
+      "sender_received": "$target_balance",
+      "target_paid": "$target_balance"
+    },
+    "steps": [
+      {
+        "args": [],
+        "from": "deployer",
+        "function": "withdrawAllAnyone()"
+      }
+    ]
+  },
+  "params": {
+    "actor_roles": [],
+    "owner": null
+  },
+  "patch": {
+    "description": "record the deployer as owner and require it in withdrawAllAnyone",
+    "edits": 2,
+    "why": "Only the deployer can withdraw; the faulty contract has no owner at all, so the patch adds one state variable and one require."
+  },
+  "provenance": {
+    "copy_note": "unmodified apart from CRLF -> LF",
+    "copy_sha256": "3c0305787bcb4487ddbf6ee6ee8ce78d32b9f1cba910f59a87712b1fc96d5de8",
+    "dataset": "SWC Registry test cases",
+    "license": "MIT (repository LICENSE)",
+    "path": "test_cases/solidity/unprotected_critical_functions/simple_ether_drain/simple_ether_drain.sol",
+    "repository": "https://github.com/SmartContractSecurity/SWC-registry",
+    "revision": "3b6a6773592d07ca997df26dd63068d964f46d50",
+    "revision_note": "last revision with test_cases/ (removed in 5203160); the default branch no longer carries them",
+    "sha256": "144f34b61dfce096402c11c5a9312e398cead65a53c8a25dafb43f88847a7812"
+  },
+  "review": {
+    "date": null,
+    "reviewer": null,
+    "status": "UNREVIEWED"
+  },
+  "schema": "amasca.case/v1",
+  "setup": [
+    {
+      "from": "honest:0",
+      "function": null,
+      "value_wei": "5000000000000000000"
+    },
+    {
+      "from": "honest:1",
+      "function": null,
+      "value_wei": "5000000000000000000"
+    }
+  ],
+  "target": {
+    "contract": "SimpleEtherDrain",
+    "solc": "0.4.22"
+  },
+  "template": "access-owner-integrity/v1"
+}

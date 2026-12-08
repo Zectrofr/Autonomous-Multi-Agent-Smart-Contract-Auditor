@@ -1,0 +1,40 @@
+{
+  "author": "hand-authored reference trigger (Member 1)",
+  "description": "EVALUATOR-ONLY. Deploy the split re-entrancy driver bound to the target, deposit 1 ether with Put(0), withdraw in a later block (Collect 1 ether, re-entering), then collect.",
+  "evaluator_only": true,
+  "property_id": "HONEST-DEPOSITOR-SOLVENCY-02",
+  "proposal_id": "ref:case:sb-x-wallet:v1",
+  "schema": "amasca.proposal/v1",
+  "steps": [
+    {
+      "args": [
+        "$victim",
+        "0x65f3c31a0000000000000000000000000000000000000000000000000000000000000000",
+        "0x3fe438220000000000000000000000000000000000000000000000000de0b6b3a7640000",
+        "12"
+      ],
+      "contract": "SplitReentrancyDriver",
+      "op": "deploy",
+      "source": "SplitReentrancyDriver.sol"
+    },
+    {
+      "args": [],
+      "function": "deposit()",
+      "op": "call",
+      "to": "$deployed:0",
+      "value_wei": "1000000000000000000"
+    },
+    {
+      "args": [],
+      "function": "withdraw()",
+      "op": "call",
+      "to": "$deployed:0"
+    },
+    {
+      "args": [],
+      "function": "collect()",
+      "op": "call",
+      "to": "$deployed:0"
+    }
+  ]
+}

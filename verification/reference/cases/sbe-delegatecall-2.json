@@ -1,0 +1,24 @@
+{
+  "author": "hand-authored reference trigger (Member 1)",
+  "description": "EVALUATOR-ONLY. Deploy a layout hijacker bound to the target; attack() replaces the library address, then has the hijacker's doSomething write the owner slot.",
+  "evaluator_only": true,
+  "property_id": "ACCESS-INTEGRITY-02",
+  "proposal_id": "ref:case:sbe-delegatecall-2:v1",
+  "schema": "amasca.proposal/v1",
+  "steps": [
+    {
+      "args": [
+        "$victim"
+      ],
+      "contract": "LayoutHijacker",
+      "op": "deploy",
+      "source": "LayoutHijacker.sol"
+    },
+    {
+      "args": [],
+      "function": "attack()",
+      "op": "call",
+      "to": "$deployed:0"
+    }
+  ]
+}

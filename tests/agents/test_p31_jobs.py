@@ -219,7 +219,7 @@ class PromptHygiene(unittest.TestCase):
             src = (ROOT / recipe["target"]["source"]).read_text(encoding="utf-8")
             self.assertEqual(block.count("\n"), src.count("\n"), recipe_path.parent.name)
             n += 1
-        self.assertEqual(n, 32)
+        self.assertEqual(n, 46)   # 23 cases x (faulty, patched)
         # and no agent module reads the reference directories
         for module in (ROOT / "agent").glob("*.py"):
             src = module.read_text(encoding="utf-8")

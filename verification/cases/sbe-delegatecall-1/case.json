@@ -1,0 +1,69 @@
+{
+  "aux": [
+    {
+      "constructor_args": [],
+      "contract": "Lib",
+      "name": "Lib"
+    }
+  ],
+  "case_id": "sbe-delegatecall-1",
+  "class": "access-control",
+  "description": "HackMe (Solidity 0.8): the fallback delegatecalls any calldata into Lib, whose pwn() sets the caller as owner in HackMe's storage",
+  "family_id": "fam:sbe:delegatecall-forward",
+  "legitimate": {
+    "expect": {
+      "all_tx_ok": true,
+      "owner_after": "$deployer"
+    },
+    "steps": [
+      {
+        "args": [],
+        "from": "deployer",
+        "function": "lib()"
+      }
+    ]
+  },
+  "params": {
+    "actor_roles": [],
+    "owner": {
+      "kind": "call",
+      "signature": "owner()"
+    }
+  },
+  "patch": {
+    "description": "restrict the delegating fallback to the owner",
+    "edits": 1,
+    "why": "Only the owner can reach the delegatecall, so no other caller can run Lib.pwn() in HackMe's storage."
+  },
+  "provenance": {
+    "copy_note": "victim contracts copied verbatim; the file's walkthrough comment and its Attack contract are removed so that no exploit code reaches the agent's context (the removed parts are exploit material)",
+    "copy_sha256": "923aeb4e026b3016b8afb5395dccfff4f82b20ab640368b6d4b810061adfdfd5",
+    "dataset": "Solidity by Example (hacks)",
+    "license": "MIT (repository LICENSE and file SPDX header)",
+    "path": "contracts/src/hacks/delegatecall/Delegatecall_1.sol",
+    "repository": "https://github.com/Cyfrin/solidity-by-example.github.io",
+    "revision": "5bcdca0239409d7336a07b66a6fca8d0bcc710e6",
+    "sha256": "2bba16097dbbc78dae8ed3a3c2fbc63eb2e4c7768cb2dcf5ace6d2a74f29e048"
+  },
+  "review": {
+    "date": null,
+    "reviewer": null,
+    "status": "UNREVIEWED"
+  },
+  "schema": "amasca.case/v1",
+  "setup": [
+    {
+      "from": "deployer",
+      "function": null,
+      "value_wei": "5000000000000000000"
+    }
+  ],
+  "target": {
+    "constructor_args": [
+      "$aux:Lib"
+    ],
+    "contract": "HackMe",
+    "solc": "0.8.28"
+  },
+  "template": "access-owner-integrity/v1"
+}

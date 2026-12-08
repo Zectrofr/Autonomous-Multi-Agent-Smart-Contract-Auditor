@@ -34,13 +34,13 @@ Logged instead of done, per the build-first rule. Integrity rules are never defe
 
 | id | item | from |
 |---|---|---|
-| B4-1 | Time-dependent cases (e.g. the Put/Collect time-lock honeypots) are excluded: route A runs the whole window at one block timestamp. Add a per-step `vm.warp` / Anvil timestamp policy that both routes share. | P4 |
+| B4-1 | **Done (P3 real-cases + P6 growth).** Per-step timestamp policy shared by route A (audited vm.warp) and route B (block interval) landed in P3; proposals cannot set time. P6 built the first time-lock case on it: `sb-x-wallet` with `time: {step_delay_s: 60}` and a split deposit/withdraw evaluator trigger, now pending_review. | P4 |
 | B4-2 | All 16 case recipes are UNREVIEWED, so the batch accepts none. Review them with `docs/member1/case-review-sheet.md`, then `cases review`, `lock --write`, `cases run`. A second reviewer before the set is frozen for P6 is recommended. | P4 |
 | B4-3 | Excluded picks were compile-checked once while authoring; their sources are not in the repository. Re-run those checks from a pinned dataset fetch inside `verification.cases run`. | P4 |
 | B4-4 | The case set is not wired into the agent pipeline yet (`agent/targets.py` reads only `verification/recipes/`). Add case recipes as approved targets once the scanner integration lands. | P4 |
 | B4-5 | Container mode starts three containers per Anvil replay (node, proxy, network) and one per solc/forge call; about 2-4 s overhead each. Reuse a warm worker pool if the batch grows. | P4 |
 | B4-6 | SolidiFI host contracts have an ambiguous licence ("retain their original licenses"); their sources are referenced by path and sha256 only, never copied. | P4 |
-| B4-7 | Only 0.4.x cases were accepted. 0.5.x is covered by compile tests; add a 0.5.x / 0.8.x base case per class when the corpus offers one with an honest deposit path. | P4 |
+| B4-7 | **Partly done (P6 growth):** 5 cases on 0.8.x now pending_review (sbe-etherstore re-entrancy; sbe-delegatecall-1/2, eth-fallback, eth-telephone access-control). 0.5.x still compile-tested only — no 0.5.x corpus file offered an honest single-actor deposit path. | P4 |
 
 ## Member 1 (P5 model comparison)
 

@@ -1,0 +1,91 @@
+{
+  "actor_model": {
+    "gas_per_tx": 8000000
+  },
+  "aux": [
+    {
+      "constructor_args": [],
+      "contract": "Log",
+      "name": "Log"
+    }
+  ],
+  "case_id": "sb-x-wallet",
+  "class": "reentrancy",
+  "description": "X_WALLET (time-locked Put/Collect honeypot family with a Log contract): Collect pays before subtracting; a deposit unlocks only in a later block, so the recipe declares a per-step time policy",
+  "family_id": "fam:smartbugs:honeypot-put-collect-timelock",
+  "legitimate": {
+    "expect": {
+      "all_tx_ok": true,
+      "oracle_not_violated": true,
+      "recorded_after": "0",
+      "sender_received": "$recorded:0",
+      "target_paid": "$recorded:0"
+    },
+    "steps": [
+      {
+        "args": [
+          "$recorded:0"
+        ],
+        "from": "honest:0",
+        "function": "Collect(uint256)"
+      }
+    ]
+  },
+  "params": {
+    "recorded": {
+      "kind": "call",
+      "signature": "Acc(address)",
+      "word": 1
+    }
+  },
+  "patch": {
+    "description": "subtract before the external call (restore on failure)",
+    "edits": 1,
+    "why": "The balance is reduced before the external call (and restored only if the call fails), so a re-entrant Collect fails `acc.balance>=MinSum && acc.balance>=_am`."
+  },
+  "provenance": {
+    "copy_note": "unmodified apart from CRLF -> LF",
+    "copy_sha256": "dafac629c62d76f7de74e28f3f782c284a630f0ea4ea6202be45370d1b25d618",
+    "dataset": "SmartBugs Curated",
+    "license": "Apache-2.0 (repository LICENSE)",
+    "path": "dataset/reentrancy/0x93c32845fae42c83a70e5f06214c8433665c2ab5.sol",
+    "repository": "https://github.com/smartbugs/smartbugs-curated",
+    "revision": "230e649123477eff332742a59a1c7cc6dc286cab",
+    "sha256": "fb233dd37c5ecb6de39b9a4d6852f6966c104b64a0da1bd9053f8db9c7b6a25a"
+  },
+  "review": {
+    "date": null,
+    "reviewer": null,
+    "status": "UNREVIEWED"
+  },
+  "schema": "amasca.case/v1",
+  "setup": [
+    {
+      "args": [
+        "0"
+      ],
+      "from": "honest:0",
+      "function": "Put(uint256)",
+      "value_wei": "5000000000000000000"
+    },
+    {
+      "args": [
+        "0"
+      ],
+      "from": "honest:1",
+      "function": "Put(uint256)",
+      "value_wei": "5000000000000000000"
+    }
+  ],
+  "target": {
+    "constructor_args": [
+      "$aux:Log"
+    ],
+    "contract": "X_WALLET",
+    "solc": "0.4.25"
+  },
+  "template": "reentrancy-honest-solvency/v1",
+  "time": {
+    "step_delay_s": 60
+  }
+}
