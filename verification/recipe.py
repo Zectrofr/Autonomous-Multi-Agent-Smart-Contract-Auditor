@@ -26,7 +26,7 @@ from pathlib import Path
 from typing import Any, Dict, List, Optional
 
 from . import abi
-from .chain import BLOCK_TIMESTAMP_INTERVAL_S, Chain, receipt_ok
+from .chain import ACTOR_GAS_PRICE_WEI, BLOCK_TIMESTAMP_INTERVAL_S, Chain, receipt_ok
 from .compiler import Artifact, compile_contract
 from .properties import PROPERTY_IDS
 
@@ -77,6 +77,7 @@ class Deployment:
     honest_users: List[str]
     actor: str
     setup_receipts: List[Dict[str, Any]] = field(default_factory=list)
+    actor_funding: Dict[str, str] = field(default_factory=dict)
 
     aux: Dict[str, str] = field(default_factory=dict)
 
@@ -110,6 +111,17 @@ def step_delay_s(recipe: "Recipe") -> Optional[int]:
     """The recipe's per-step delay, or None (no time policy: one block per step, 1 s apart in
     route B, one timestamp for the whole window in route A)."""
     return (recipe.data.get("time") or {}).get("step_delay_s")
+
+
+def actor_funding(recipe: "Recipe") -> Dict[str, str]:
+    """Route B actor funding (B5-1): funding_wei is the spendable amount in both routes. Route B
+    adds a fixed gas allowance so the actor's signed transactions can pay gas at the fixed actor
+    gas price; route A (forge prank) pays no gas and gets funding_wei only."""
+    model = recipe.actor_model
+    allowance = int(model["max_steps"]) * int(model["gas_per_tx"]) * ACTOR_GAS_PRICE_WEI
+    return {"funding_wei": str(int(model["funding_wei"])), "gas_allowance_wei": str(allowance),
+            "gas_price_wei": str(ACTOR_GAS_PRICE_WEI),
+            "route_b_balance_wei": str(int(model["funding_wei"]) + allowance)}
 
 
 def solc_of(recipe: "Recipe") -> Optional[str]:
@@ -244,9 +256,12 @@ def deploy(chain: Chain, recipe: Recipe) -> Deployment:
             raise RecipeError(f"trusted setup step failed: {step}")
         dep.setup_receipts.append(r)
 
-    # Fixed actor funding: an audited privileged call, before the window.
-    chain.set_balance(dep.actor, int(recipe.actor_model["funding_wei"]))
-    if chain.balance(dep.actor) != int(recipe.actor_model["funding_wei"]):
+    # Fixed actor funding: an audited privileged call, before the window. funding_wei is the
+    # spendable amount; the recorded gas allowance pays route B gas (see actor_funding).
+    dep.actor_funding = actor_funding(recipe)
+    balance = int(dep.actor_funding["route_b_balance_wei"])
+    chain.set_balance(dep.actor, balance)
+    if chain.balance(dep.actor) != balance:
         raise RecipeError("actor funding did not apply")
     if chain.rpc("eth_getCode", [target, "latest"]) in ("0x", ""):
         raise RecipeError("target has no code after setup")

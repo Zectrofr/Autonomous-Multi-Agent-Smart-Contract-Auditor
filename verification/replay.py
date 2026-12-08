@@ -68,7 +68,8 @@ def run_once(recipe: Recipe, proposal: Proposal, out_dir: Path, run_index: int,
         chain.enter_window(dep.actor)
         steps = execute(chain, proposal, victim=dep.target, victim_artifact=dep.artifact,
                         actor=dep.actor, gas_per_tx=int(model["gas_per_tx"]),
-                        max_steps=int(model["max_steps"]), window_timeout_s=window_timeout_s)
+                        max_steps=int(model["max_steps"]),
+                        gas_allowance_wei=int(dep.actor_funding["gas_allowance_wei"]), window_timeout_s=window_timeout_s)
 
         chain.enter_observe()
         post_block = chain.block_number()
@@ -133,7 +134,7 @@ def run_once(recipe: Recipe, proposal: Proposal, out_dir: Path, run_index: int,
         "setup": write_canonical(out_dir / "setup.json", {
             "anvil_argv": anvil_argv, "accounts": {"deployer": dep.deployer, "honest_users": dep.honest_users,
                                                    "actor": dep.actor},
-            "target": dep.target, "setup_receipts": setup_receipts,
+            "target": dep.target, "setup_receipts": setup_receipts, "actor_funding": dep.actor_funding,
             "setup_audit": setup_audit, "window_opened_at_rpc_seq": window_opened,
             "window_closed_at_rpc_seq": window_closed}),
         "rpc_log": write_canonical(out_dir / "rpc_log.json", rpc_log),
@@ -163,6 +164,7 @@ def run_once(recipe: Recipe, proposal: Proposal, out_dir: Path, run_index: int,
         "observation_digest": canonical_sha256(normalized),
         "normalized": normalized,
         "setup_audit": setup_audit,
+        "actor_funding": dep.actor_funding,
         "anvil_argv_without_port": [a for i, a in enumerate(anvil_argv)
                                     if not (a == "--port" or (i > 0 and anvil_argv[i - 1] == "--port"))],
         "wall_time_ms": int((time.perf_counter() - t0) * 1000),
