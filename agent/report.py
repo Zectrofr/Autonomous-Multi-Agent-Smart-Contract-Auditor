@@ -25,6 +25,8 @@ from evidence.validate import validate
 from verification.attempt import DEFAULT_ARTIFACTS
 from verification.recipe import REPO_ROOT
 
+from .outcome import PENDING_REVIEW, outcome_label, replay_facts, try_label  # noqa: F401 (re-exported)
+
 REPORT_SCHEMA = "amasca.report/v1"
 DISCLAIMER = ("Predictions are heuristic ordering scores and scanner claims; they are not verdicts. "
               "A verdict covers one property, one fixture environment and one actor model. CONFIRMED means "
@@ -49,19 +51,6 @@ def target_scope(finding: Dict[str, Any], manifest: Dict[str, Any], attempt_dir:
     return {"source_id": finding["source_id"], "runtime_code_sha256": runtime,
             "property_id": scope.get("property_id"), "environment_id": scope.get("environment_id"),
             "actor_model_sha256": scope.get("actor_model_sha256")}
-
-
-PENDING_REVIEW = "replays violated, pending review"
-
-
-def outcome_label(v: Dict[str, Any]) -> str:
-    """What the report shows. An UNREVIEWED recipe cannot confirm: when its replays all showed the
-    violation the outcome is "replays violated, pending review", never CONFIRMED."""
-    if v.get("verdict") == "UNCONFIRMED" and v.get("reason_code") == "EVIDENCE_INCOMPLETE"             and v.get("recipe_reviewed") is False and v.get("replays_violated") and all(v["replays_violated"]):
-        return PENDING_REVIEW
-    if v.get("verdict"):
-        return f"{v['verdict']} / {v['reason_code']}"
-    return f"no verdict ({v.get('execution_status')} / {v.get('reason_code')})"
 
 
 def entry_hash(entry: Dict[str, Any]) -> str:
@@ -97,6 +86,7 @@ def build_report(run_dir: Path) -> Dict[str, Any]:
                 job_id=row["job_id"], job_state=job["state"], tries=len(job["tries"]),
                 attempt_ids=[t["attempt_id"] for t in job["tries"]],
                 try_outcomes=[f"{t['execution_status']}/{t['verdict']}/{t['reason_code']}" for t in job["tries"]],
+                try_labels=[t.get("label") or try_label(t) for t in job["tries"]],
                 model={k: gen.get(k) for k in ("provider", "model_id", "model_version", "prompt_template",
                                                "token_count_method")},
                 resources=job["resources"])
@@ -112,10 +102,7 @@ def build_report(run_dir: Path) -> Dict[str, Any]:
             }
             scope = target_scope(f, manifest, adir)
             entry["target"] = {"scope": scope, "target_id": "sha256:" + canonical_sha256(scope)}
-            dscope = (manifest.get("decision") or {}).get("scope") or {}
-            replays = [b.get("violated") for b in (manifest.get("routes") or {}).get("B") or []]
-            entry["verdict"]["recipe_reviewed"] = dscope.get("recipe_reviewed", True)
-            entry["verdict"]["replays_violated"] = replays
+            entry["verdict"].update(replay_facts(manifest))
         entry["verdict"]["outcome"] = outcome_label(entry["verdict"])
         entries.append(entry)
     counts: Dict[str, int] = {}
@@ -123,11 +110,16 @@ def build_report(run_dir: Path) -> Dict[str, Any]:
         v = e["verdict"]
         key = v["outcome"]
         counts[key] = counts.get(key, 0) + 1
+    # Per-try counts use the same labels as the per-job counts (agent.outcome).
+    try_counts: Dict[str, int] = {}
+    for e in entries:
+        for lab in e["testing"].get("try_labels") or []:
+            try_counts[lab] = try_counts.get(lab, 0) + 1
     report = {"schema": REPORT_SCHEMA, "run_id": summary["run_id"], "pipeline": summary["pipeline"],
               "written_at": _dt.datetime.now(_dt.timezone.utc).isoformat(timespec="seconds"),
               "disclaimer": DISCLAIMER,
               "ranking": {"model_id": summary["ranking_model"], "semantics": summary["ranking_note"]},
-              "provider": summary.get("provider"), "counts": counts, "jobs": summary["jobs"],
+              "provider": summary.get("provider"), "counts": counts, "try_counts": try_counts, "jobs": summary["jobs"],
               "entries": entries}
     write_canonical(run_dir / "report" / "report.json", report)
     (run_dir / "report" / "report.md").write_text(render_markdown(report), encoding="utf-8", newline="\n")
@@ -138,7 +130,8 @@ def render_markdown(report: Dict[str, Any]) -> str:
     L = [f"# AMASCA run report: {report['run_id']}", "", f"_{report['disclaimer']}_", "",
          f"- Ranking: `{report['ranking']['model_id']}` ({report['ranking']['semantics']})",
          f"- Model: {json.dumps(report.get('provider'))}",
-         f"- Counts: {json.dumps(report['counts'])}",
+         f"- Counts per job (strongest try): {json.dumps(report['counts'])}",
+         f"- Counts per try: {json.dumps(report.get('try_counts', {}))}",
          f"- Jobs: {json.dumps(report['jobs']['states'])}; resources {json.dumps(report['jobs']['resources'])}", "",
          "| rank | finding | scanner (prediction) | score | tested | verdict | reason | tries | outcome |",
          "|---|---|---|---|---|---|---|---|---|"]

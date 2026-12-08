@@ -33,6 +33,7 @@ from verification.recipe import REPO_ROOT, load_recipe
 from verification.toolchain import SOLC_VERSION
 
 from . import jobs as J
+from .outcome import ends_job, pick_outcome, try_label
 from .providers import Provider, ProviderTimeout, ProviderUnavailable
 
 PROMPT_TEMPLATE = "p5-proposal-v2"  # v2: stricter format section + worked example (B5-2)
@@ -268,7 +269,9 @@ def run_job(store: J.JobStore, job_id: str, provider: Provider, finding: Dict[st
             stop_note = "cancelled"
             break
         counted = [t for t in job["tries"] if t["execution_status"] != "INFRA_ERROR"]
-        if counted and counted[-1]["verdict"] == V.CONFIRMED:
+        if counted and ends_job(counted[-1].get("label") or try_label(counted[-1])):
+            stop_note = stop_note or ("confirmed" if counted[-1]["verdict"] == V.CONFIRMED
+                                      else "replays violated, pending review")
             break
         if len(counted) >= budget["max_tries"]:
             stop_note = "max_tries reached"
@@ -368,6 +371,7 @@ def run_job(store: J.JobStore, job_id: str, provider: Provider, finding: Dict[st
                      reason_code=existing["reason_code"],
                      verifier_ms=existing["resources"]["wall_time_ms"],
                      result_path=(existing["evidence_manifest_ref"] or {}).get("path"))
+        entry["label"] = try_label(entry)
         entry["feedback"] = _feedback_line(n, existing, entry.get("parse_problem") or "")
         feedback.append(entry["feedback"])
         store.record_try(job, entry)
@@ -383,13 +387,7 @@ def run_job(store: J.JobStore, job_id: str, provider: Provider, finding: Dict[st
 
 
 def _pick_outcome(tries: List[Dict[str, Any]]) -> Optional[Dict[str, Any]]:
-    if not tries:
-        return None
-    for t in tries:
-        if t["verdict"] == V.CONFIRMED:
-            return t
-    with_verdict = [t for t in tries if t["verdict"] is not None]
-    return with_verdict[-1] if with_verdict else tries[-1]
+    return pick_outcome(tries)
 
 
 def _finish(store: J.JobStore, job_id: str, note: str, infra_failure: bool) -> Dict[str, Any]:
@@ -399,8 +397,8 @@ def _finish(store: J.JobStore, job_id: str, note: str, infra_failure: bool) -> D
         return store.transition(job, J.PENDING, f"retry scheduled: {note}")
     best = _pick_outcome(job["tries"])
     if best is not None:
-        store.set_outcome(job, {k: best[k] for k in ("attempt_id", "execution_status", "verdict",
-                                                     "reason_code", "result_path")}
+        store.set_outcome(job, {k: best.get(k) for k in ("attempt_id", "execution_status", "verdict",
+                                                         "reason_code", "result_path", "label")}
                           | {"attempt_ids": [t["attempt_id"] for t in job["tries"]]})
         job = store.get(job_id)
     if note == "cancelled":
