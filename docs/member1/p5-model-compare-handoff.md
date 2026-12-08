@@ -101,7 +101,7 @@ Use the project `.venv` (Python 3.11); the system `python` (3.10) lacks `eth_acc
 
 ## Tests
 - `tests.agents.test_p5_compare`: Ran 1 test, OK.
-- `tests/agents` (container, `AMASCA_REQUIRE_TOOLCHAIN=1`): see the PR description for the run at the head.
+- `tests/agents` (container, `AMASCA_REQUIRE_TOOLCHAIN=1`): Ran 45 tests in 207.7s, OK (skipped=1: the host-only prerelease-solc test). No verifier or trusted-set code changed, so the blockchain suite was not re-run.
 
 ## Unresolved
 - Hosted-provider run not done (no API key).
