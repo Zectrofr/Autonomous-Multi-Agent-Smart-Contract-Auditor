@@ -173,9 +173,10 @@ class AnthropicProvider(Provider):
                           wall_time_ms=int((time.perf_counter() - t0) * 1000), params={})
 
 
-def make_provider(name: str, model: Optional[str] = None) -> Provider:
+def make_provider(name: str, model: Optional[str] = None, seed: Optional[int] = None) -> Provider:
+    """seed: Ollama sampling seed (recorded in each completion's params); None keeps the default 7."""
     if name == "ollama":
-        return OllamaProvider(model)
+        return OllamaProvider(model) if seed is None else OllamaProvider(model, seed=seed)
     if name == "anthropic":
         return AnthropicProvider(model)
     raise ValueError(f"unknown provider {name!r} (mock is for tests only)")
