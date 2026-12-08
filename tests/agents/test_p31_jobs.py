@@ -202,7 +202,15 @@ class PromptHygiene(unittest.TestCase):
                 if text:
                     needles.add(text[:60])
         n = 0
-        for recipe_path in sorted((ROOT / "verification/cases").glob("*/recipe.*.json")):
+        case_recipes = sorted((ROOT / "verification/cases").glob("*/recipe.*.json"))
+        # P6 paired variants: every variant recipe, accepted or excluded, goes through the same prompt check
+        variant_recipes = sorted((ROOT / "verification/cases").glob("*/variants/*/recipe.*.json"))
+        for vj in (ROOT / "verification/cases").glob("*/variants/*/variant.json"):
+            rec = json.loads(vj.read_text(encoding="utf-8"))
+            reason = (rec.get("validation") or {}).get("exclusion_reason")
+            if reason:
+                needles.add(reason[:60])
+        for recipe_path in case_recipes + variant_recipes:
             recipe = load_recipe(recipe_path)
             cls = recipe["finding_id"].split(":")[1]
             finding = {"category": cls, "location": {"contract": recipe["target"]["contract"], "function": None},
@@ -219,7 +227,8 @@ class PromptHygiene(unittest.TestCase):
             src = (ROOT / recipe["target"]["source"]).read_text(encoding="utf-8")
             self.assertEqual(block.count("\n"), src.count("\n"), recipe_path.parent.name)
             n += 1
-        self.assertEqual(n, 46)   # 23 cases x (faulty, patched)
+        self.assertEqual(n, 46 + len(variant_recipes))   # 23 cases x (faulty, patched) + variants
+        self.assertGreater(len(variant_recipes), 0)
         # and no agent module reads the reference directories
         for module in (ROOT / "agent").glob("*.py"):
             src = module.read_text(encoding="utf-8")

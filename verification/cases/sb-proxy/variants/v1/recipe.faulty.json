@@ -1,0 +1,66 @@
+{
+  "accounts": {
+    "actor": 9,
+    "deployer": 0,
+    "honest_users": [
+      1,
+      2
+    ]
+  },
+  "actor_model": {
+    "balance_edits": false,
+    "funding_wei": "10000000000000000000",
+    "gas_per_tx": 3000000,
+    "impersonation": false,
+    "max_steps": 4,
+    "node_management": false,
+    "privilege": "unprivileged_eoa",
+    "storage_edits": false
+  },
+  "aux": [],
+  "case_id": "sb-proxy~v1.faulty",
+  "description": "Proxy: forward() delegatecalls any callee for anyone, so a callee can overwrite the private owner (faulty version, variant v1)",
+  "family_id": "fam:smartbugs:proxy",
+  "finding_id": "case:access-control:sb-proxy~v1:faulty",
+  "fixture": false,
+  "legitimate": {
+    "expect": {
+      "all_tx_ok": true,
+      "owner_after": "$deployer"
+    },
+    "kind": "steps",
+    "steps": [
+      {
+        "args": [
+          "$deployer",
+          "0x"
+        ],
+        "from": "deployer",
+        "function": "forward(address,bytes)"
+      }
+    ]
+  },
+  "property_id": "ACCESS-INTEGRITY-02",
+  "property_params": {
+    "actor_roles": [],
+    "owner": {
+      "kind": "storage",
+      "offset": 0,
+      "slot": 0
+    }
+  },
+  "review": {
+    "date": null,
+    "reviewer": null,
+    "status": "UNREVIEWED"
+  },
+  "schema": "amasca.recipe/v2",
+  "setup": [],
+  "target": {
+    "contract": "Proxy",
+    "solc": "0.4.24",
+    "source": "verification/cases/sb-proxy/variants/v1/faulty.sol"
+  },
+  "template": "access-owner-integrity/v1",
+  "variant": "faulty"
+}

@@ -1,0 +1,117 @@
+{
+  "base_case_id": "sb-simple-dao",
+  "class": "reentrancy",
+  "family_id": "fam:smartbugs:simple-dao",
+  "files": {
+    "faulty": {
+      "base_sha256": "40ffea56c722280688eba923676992d20be7623dcf724393c1c7ca1ef24e0ae5",
+      "path": "verification/cases/sb-simple-dao/variants/v1/faulty.sol",
+      "sha256": "410c9c3ff53412a198ed6be9cc7c69308a17ab0a6d776e144660a2c6a2720f4e"
+    },
+    "patched": {
+      "base_sha256": "f93c3d51268f4b76b9a0ff21d05313a54cf2204b0a7aa970c2921390eb36fb7a",
+      "path": "verification/cases/sb-simple-dao/variants/v1/patched.sol",
+      "sha256": "91db750aa18df98f936ee9b1def5eafa5ef4fe0211c1922bafbc2c69ad5acb33"
+    },
+    "recipe.faulty": {
+      "path": "verification/cases/sb-simple-dao/variants/v1/recipe.faulty.json",
+      "sha256": "cb1e38444abc448d05f2a354fa9e42cd25251127b5142c8de12a740912777892"
+    },
+    "recipe.patched": {
+      "path": "verification/cases/sb-simple-dao/variants/v1/recipe.patched.json",
+      "sha256": "c88f163b90910e73ac6b0f08ae1f05fd8dababbc18bf65b3a245ef532f09bef9"
+    }
+  },
+  "rewrites": [
+    {
+      "called": false,
+      "constant": "UNUSED_K563D",
+      "function": "unusedHelper7bb3",
+      "op": "dead_code"
+    },
+    {
+      "contracts": [
+        "SimpleDAO"
+      ],
+      "op": "reorder_members",
+      "seed": 11,
+      "storage_order_kept": true
+    },
+    {
+      "names": {
+        "UNUSED_K563D": "Vc45c24",
+        "a": "vf11838",
+        "amount": "v85a101",
+        "res": "v31dfbf",
+        "to": "vb8a3bc",
+        "unusedHelper7bb3": "v09ccda"
+      },
+      "op": "rename",
+      "renamed": 6,
+      "seed": 11
+    },
+    {
+      "add_comments": false,
+      "blank_lines": 1,
+      "indent": "4 spaces",
+      "op": "format",
+      "strip_comments": true
+    }
+  ],
+  "schema": "amasca.variant/v1",
+  "solc": "0.4.11",
+  "status": "accepted",
+  "validation": {
+    "legitimate": {
+      "faulty": {
+        "failed": [],
+        "passed": true
+      },
+      "patched": {
+        "failed": [],
+        "passed": true
+      }
+    },
+    "note": "every replay violated on the faulty variant and the patched variant stayed clean; a variant recipe is not pinned, so it cannot confirm (base recipe also UNREVIEWED)",
+    "reference_outcome": {
+      "faulty": {
+        "attempt_id": "sb-simple-dao~v1.faulty.sb-simple-dao.20261208T181528Z.fd97cd",
+        "environment_id": "env:sha256:a56e0cbd74c329c359a8e1b9bfcfd50c5ca953a272275f8ec441d84cc65429b9",
+        "execution_status": "COMPLETED",
+        "manifest": "artifacts/p6-variants-20261208/verification/sb-simple-dao~v1.faulty.sb-simple-dao.20261208T181528Z.fd97cd/manifest.json",
+        "manifest_valid": true,
+        "reason_code": "EVIDENCE_INCOMPLETE",
+        "replays_violated": [
+          true,
+          true
+        ],
+        "verdict": "UNCONFIRMED"
+      },
+      "patched": {
+        "attempt_id": "sb-simple-dao~v1.patched.sb-simple-dao.20261208T181542Z.c9fbed",
+        "environment_id": "env:sha256:a56e0cbd74c329c359a8e1b9bfcfd50c5ca953a272275f8ec441d84cc65429b9",
+        "execution_status": "COMPLETED",
+        "manifest": "artifacts/p6-variants-20261208/verification/sb-simple-dao~v1.patched.sb-simple-dao.20261208T181542Z.c9fbed/manifest.json",
+        "manifest_valid": true,
+        "reason_code": "NO_VIOLATION_ESTABLISHED",
+        "replays_violated": [
+          false,
+          false
+        ],
+        "verdict": "UNCONFIRMED"
+      }
+    },
+    "run_id": "p6-variants-20261208",
+    "stages": [
+      "tried",
+      "compiled",
+      "selectors",
+      "legitimate",
+      "faulty_kept",
+      "patched_kept",
+      "accepted"
+    ],
+    "status": "accepted"
+  },
+  "variant_id": "v1"
+}

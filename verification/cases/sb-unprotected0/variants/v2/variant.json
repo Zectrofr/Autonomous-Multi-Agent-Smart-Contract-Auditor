@@ -1,0 +1,155 @@
+{
+  "base_case_id": "sb-unprotected0",
+  "class": "access-control",
+  "family_id": "fam:smartbugs:unprotected0",
+  "files": {
+    "faulty": {
+      "base_sha256": "8cfc8702a1a0afe407c2ea83e0c48e97909f66af1955ee5e1321f1dc2818a045",
+      "path": "verification/cases/sb-unprotected0/variants/v2/faulty.sol",
+      "sha256": "113f27da15f9e3c2fec32377b6165ac8821ddd702323a3f9de68f40eb4b36ad5"
+    },
+    "patched": {
+      "base_sha256": "17ce3d5d047782d2514d7e9a6a6e2c67c01bef80dd09f22a0680d0f2690a69f7",
+      "path": "verification/cases/sb-unprotected0/variants/v2/patched.sol",
+      "sha256": "53970e2846d582bddb1769fdfde472ae3a2e40c8730eec1c7844dd92f0c8f6c6"
+    },
+    "recipe.faulty": {
+      "path": "verification/cases/sb-unprotected0/variants/v2/recipe.faulty.json",
+      "sha256": "6d7716d62cac3145e2cfe917f63f7d733017a94708df439eae7f55cd50f55a5b"
+    },
+    "recipe.patched": {
+      "path": "verification/cases/sb-unprotected0/variants/v2/recipe.patched.json",
+      "sha256": "920ac9e67e24f0eadfd2ebac38217ebc89a8584f91c654a4a8603a784a537325"
+    }
+  },
+  "rewrites": [
+    {
+      "function": "changeOwner",
+      "helper": "changeOwnerStepa55e",
+      "op": "split_function"
+    },
+    {
+      "called": false,
+      "constant": "UNUSED_K3088",
+      "function": "unusedHelper61c1",
+      "op": "dead_code"
+    },
+    {
+      "names": {
+        "UNUSED_K3088": "V0ea247",
+        "_newOwner": "V0c0fcd",
+        "a": "v986389",
+        "changeOwnerStepa55e": "vfc8865",
+        "onlyowner": "v4604a3",
+        "owner": "vfbd8c5",
+        "unusedHelper61c1": "v5f5abc"
+      },
+      "op": "rename",
+      "renamed": 7,
+      "seed": 22
+    },
+    {
+      "add_comments": true,
+      "blank_lines": 0,
+      "indent": "tab",
+      "op": "format",
+      "strip_comments": true
+    }
+  ],
+  "rewrites_patched": [
+    {
+      "function": "changeOwner",
+      "helper": "changeOwnerStepa55e",
+      "op": "split_function"
+    },
+    {
+      "inlined": [
+        "onlyowner->changeOwner"
+      ],
+      "op": "inline_modifier"
+    },
+    {
+      "called": false,
+      "constant": "UNUSED_K3088",
+      "function": "unusedHelper61c1",
+      "op": "dead_code"
+    },
+    {
+      "names": {
+        "UNUSED_K3088": "V0ea247",
+        "_newOwner": "V0c0fcd",
+        "a": "v986389",
+        "changeOwnerStepa55e": "vfc8865",
+        "onlyowner": "v4604a3",
+        "owner": "vfbd8c5",
+        "unusedHelper61c1": "v5f5abc"
+      },
+      "op": "rename",
+      "renamed": 7,
+      "seed": 22
+    },
+    {
+      "add_comments": true,
+      "blank_lines": 0,
+      "indent": "tab",
+      "op": "format",
+      "strip_comments": true
+    }
+  ],
+  "schema": "amasca.variant/v1",
+  "solc": "0.4.15",
+  "status": "accepted",
+  "validation": {
+    "legitimate": {
+      "faulty": {
+        "failed": [],
+        "passed": true
+      },
+      "patched": {
+        "failed": [],
+        "passed": true
+      }
+    },
+    "note": "every replay violated on the faulty variant and the patched variant stayed clean; a variant recipe is not pinned, so it cannot confirm (base recipe also UNREVIEWED)",
+    "reference_outcome": {
+      "faulty": {
+        "attempt_id": "sb-unprotected0~v2.faulty.sb-unprotected0.20261208T182530Z.fbf12c",
+        "environment_id": "env:sha256:106cb5a8f0726634b71e555992fd7885148267ff3881695e6ce34cae1cec3853",
+        "execution_status": "COMPLETED",
+        "manifest": "artifacts/p6-variants-20261208/verification/sb-unprotected0~v2.faulty.sb-unprotected0.20261208T182530Z.fbf12c/manifest.json",
+        "manifest_valid": true,
+        "reason_code": "EVIDENCE_INCOMPLETE",
+        "replays_violated": [
+          true,
+          true
+        ],
+        "verdict": "UNCONFIRMED"
+      },
+      "patched": {
+        "attempt_id": "sb-unprotected0~v2.patched.sb-unprotected0.20261208T182541Z.bf7dcf",
+        "environment_id": "env:sha256:106cb5a8f0726634b71e555992fd7885148267ff3881695e6ce34cae1cec3853",
+        "execution_status": "COMPLETED",
+        "manifest": "artifacts/p6-variants-20261208/verification/sb-unprotected0~v2.patched.sb-unprotected0.20261208T182541Z.bf7dcf/manifest.json",
+        "manifest_valid": true,
+        "reason_code": "NO_VIOLATION_ESTABLISHED",
+        "replays_violated": [
+          false,
+          false
+        ],
+        "verdict": "UNCONFIRMED"
+      }
+    },
+    "run_id": "p6-variants-20261208",
+    "stages": [
+      "tried",
+      "compiled",
+      "selectors",
+      "legitimate",
+      "faulty_kept",
+      "patched_kept",
+      "accepted"
+    ],
+    "status": "accepted"
+  },
+  "variant_id": "v2"
+}

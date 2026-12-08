@@ -1,0 +1,98 @@
+{
+  "accounts": {
+    "actor": 9,
+    "deployer": 0,
+    "honest_users": [
+      1,
+      2
+    ]
+  },
+  "actor_model": {
+    "balance_edits": false,
+    "funding_wei": "10000000000000000000",
+    "gas_per_tx": 8000000,
+    "impersonation": false,
+    "max_steps": 4,
+    "node_management": false,
+    "privilege": "unprivileged_eoa",
+    "storage_edits": false
+  },
+  "aux": [
+    {
+      "constructor_args": [],
+      "contract": "LogFile",
+      "name": "LogFile"
+    }
+  ],
+  "case_id": "sb-personal-bank~v2.faulty",
+  "description": "PERSONAL_BANK (honeypot family with SetLogFile / MinSum): Collect pays before subtracting; the deployer points the log at the benign LogFile from the same file and initialises (faulty version, variant v2)",
+  "family_id": "fam:smartbugs:honeypot-collect-logfile",
+  "finding_id": "case:reentrancy:sb-personal-bank~v2:faulty",
+  "fixture": false,
+  "legitimate": {
+    "expect": {
+      "all_tx_ok": true,
+      "oracle_not_violated": true,
+      "recorded_after": "0",
+      "sender_received": "$recorded:0",
+      "target_paid": "$recorded:0"
+    },
+    "kind": "steps",
+    "steps": [
+      {
+        "args": [
+          "$recorded:0"
+        ],
+        "from": "honest:0",
+        "function": "Collect(uint256)"
+      }
+    ]
+  },
+  "property_id": "HONEST-DEPOSITOR-SOLVENCY-02",
+  "property_params": {
+    "recorded": {
+      "kind": "call",
+      "signature": "balances(address)",
+      "word": 0
+    }
+  },
+  "review": {
+    "date": null,
+    "reviewer": null,
+    "status": "UNREVIEWED"
+  },
+  "schema": "amasca.recipe/v2",
+  "setup": [
+    {
+      "args": [
+        "$aux:LogFile"
+      ],
+      "from": "deployer",
+      "function": "SetLogFile(address)"
+    },
+    {
+      "args": [],
+      "from": "deployer",
+      "function": "Initialized()"
+    },
+    {
+      "args": [],
+      "from": "honest:0",
+      "function": "Deposit()",
+      "value_wei": "5000000000000000000"
+    },
+    {
+      "args": [],
+      "from": "honest:1",
+      "function": "Deposit()",
+      "value_wei": "5000000000000000000"
+    }
+  ],
+  "target": {
+    "contract": "PERSONAL_BANK",
+    "solc": "0.4.19",
+    "source": "verification/cases/sb-personal-bank/variants/v2/faulty.sol"
+  },
+  "template": "reentrancy-honest-solvency/v1",
+  "variant": "faulty"
+}

@@ -1,0 +1,121 @@
+{
+  "base_case_id": "sb-multiowned",
+  "class": "access-control",
+  "family_id": "fam:smartbugs:multiowned",
+  "files": {
+    "faulty": {
+      "base_sha256": "ee0df823e630dd8fc538222bfb82ad97fd563b9f1185e3eba3d02dfefd812fc6",
+      "path": "verification/cases/sb-multiowned/variants/v2/faulty.sol",
+      "sha256": "7e81b1b0a23dffbbcc9c1352fce581e130ec901b5b7e30b09b070754d4e370e6"
+    },
+    "patched": {
+      "base_sha256": "510606c17b8a3b5cbd2f921ac13405a3af800f01bed89abfe1d738c2d47aaf03",
+      "path": "verification/cases/sb-multiowned/variants/v2/patched.sol",
+      "sha256": "5018907b37929d59448fbe86ea05821d5022a944142c63d533d963670144eba2"
+    },
+    "recipe.faulty": {
+      "path": "verification/cases/sb-multiowned/variants/v2/recipe.faulty.json",
+      "sha256": "0a99e8b94b8b10d1d4331d604980e00bc9371c4afe0727ec93b784cd97b1823c"
+    },
+    "recipe.patched": {
+      "path": "verification/cases/sb-multiowned/variants/v2/recipe.patched.json",
+      "sha256": "ea4bd9d5189866f4330af7576a2353f7f1e2f40f0ae6a6bd0b2aa635d24836d1"
+    }
+  },
+  "rewrites": [
+    {
+      "function": "withdrawAll",
+      "helper": "withdrawAllStep4f6a",
+      "op": "split_function"
+    },
+    {
+      "inlined": [
+        "onlyOwner->deleteOwner",
+        "onlyOwner->withdrawAll"
+      ],
+      "op": "inline_modifier"
+    },
+    {
+      "called": false,
+      "constant": "UNUSED_K6C96",
+      "function": "unusedHelper4f4b",
+      "op": "dead_code"
+    },
+    {
+      "names": {
+        "UNUSED_K6C96": "V568a8d",
+        "_owner": "V61fd2b",
+        "a": "v986389",
+        "onlyOwner": "vd125d0",
+        "unusedHelper4f4b": "v104b10",
+        "withdrawAllStep4f6a": "ve3ad0e"
+      },
+      "op": "rename",
+      "renamed": 6,
+      "seed": 22
+    },
+    {
+      "add_comments": true,
+      "blank_lines": 0,
+      "indent": "tab",
+      "op": "format",
+      "strip_comments": true
+    }
+  ],
+  "schema": "amasca.variant/v1",
+  "solc": "0.4.23",
+  "status": "accepted",
+  "validation": {
+    "legitimate": {
+      "faulty": {
+        "failed": [],
+        "passed": true
+      },
+      "patched": {
+        "failed": [],
+        "passed": true
+      }
+    },
+    "note": "every replay violated on the faulty variant and the patched variant stayed clean; a variant recipe is not pinned, so it cannot confirm (base recipe also UNREVIEWED)",
+    "reference_outcome": {
+      "faulty": {
+        "attempt_id": "sb-multiowned~v2.faulty.sb-multiowned.20261208T182647Z.cfe48e",
+        "environment_id": "env:sha256:3e57a752b60ddb465eb0bd9618a58d53db1b55da46832468c3ad917895ad9439",
+        "execution_status": "COMPLETED",
+        "manifest": "artifacts/p6-variants-20261208/verification/sb-multiowned~v2.faulty.sb-multiowned.20261208T182647Z.cfe48e/manifest.json",
+        "manifest_valid": true,
+        "reason_code": "EVIDENCE_INCOMPLETE",
+        "replays_violated": [
+          true,
+          true
+        ],
+        "verdict": "UNCONFIRMED"
+      },
+      "patched": {
+        "attempt_id": "sb-multiowned~v2.patched.sb-multiowned.20261208T182700Z.09b565",
+        "environment_id": "env:sha256:3e57a752b60ddb465eb0bd9618a58d53db1b55da46832468c3ad917895ad9439",
+        "execution_status": "COMPLETED",
+        "manifest": "artifacts/p6-variants-20261208/verification/sb-multiowned~v2.patched.sb-multiowned.20261208T182700Z.09b565/manifest.json",
+        "manifest_valid": true,
+        "reason_code": "NO_VIOLATION_ESTABLISHED",
+        "replays_violated": [
+          false,
+          false
+        ],
+        "verdict": "UNCONFIRMED"
+      }
+    },
+    "run_id": "p6-variants-20261208",
+    "stages": [
+      "tried",
+      "compiled",
+      "selectors",
+      "legitimate",
+      "faulty_kept",
+      "patched_kept",
+      "accepted"
+    ],
+    "status": "accepted"
+  },
+  "variant_id": "v2"
+}

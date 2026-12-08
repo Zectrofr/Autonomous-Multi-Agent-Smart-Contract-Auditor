@@ -1,0 +1,117 @@
+{
+  "base_case_id": "sb-reentrance",
+  "class": "reentrancy",
+  "family_id": "fam:smartbugs:reentrance",
+  "files": {
+    "faulty": {
+      "base_sha256": "78ebf8f92bb978386a96fb1b4bec2ad2aaa77916a6ed7e49c2ae74c92f466ea4",
+      "path": "verification/cases/sb-reentrance/variants/v1/faulty.sol",
+      "sha256": "ac956e814f8436cf2e78ef5ee9c3a2a5afec1eb96cad040f0fe67b5388bff31e"
+    },
+    "patched": {
+      "base_sha256": "79b8c0a08c4af7b0fb521ab8c2ce95f26de5b540bed04efc5398ec74afa76512",
+      "path": "verification/cases/sb-reentrance/variants/v1/patched.sol",
+      "sha256": "3c5aee094373fb75faaf9837954be344a513080b0e3c95d1a23335526f41bb0a"
+    },
+    "recipe.faulty": {
+      "path": "verification/cases/sb-reentrance/variants/v1/recipe.faulty.json",
+      "sha256": "aa351394b59278fcc73e372657f9f862237c3d4fcf39175652de29bf5eecbacd"
+    },
+    "recipe.patched": {
+      "path": "verification/cases/sb-reentrance/variants/v1/recipe.patched.json",
+      "sha256": "8aa34485e50b5aca23234db720d565d730a76c17e073fff30c0a59da9e6bf472"
+    }
+  },
+  "rewrites": [
+    {
+      "called": false,
+      "constant": "UNUSED_KEB80",
+      "function": "unusedHelperd643",
+      "op": "dead_code"
+    },
+    {
+      "contracts": [
+        "Reentrance"
+      ],
+      "op": "reorder_members",
+      "seed": 11,
+      "storage_order_kept": true
+    },
+    {
+      "names": {
+        "UNUSED_KEB80": "Vf95228",
+        "_amount": "V355f66",
+        "_to": "Vcebb61",
+        "_who": "V2f4644",
+        "a": "vf11838",
+        "unusedHelperd643": "vcd14d4"
+      },
+      "op": "rename",
+      "renamed": 6,
+      "seed": 11
+    },
+    {
+      "add_comments": false,
+      "blank_lines": 1,
+      "indent": "4 spaces",
+      "op": "format",
+      "strip_comments": true
+    }
+  ],
+  "schema": "amasca.variant/v1",
+  "solc": "0.4.18",
+  "status": "accepted",
+  "validation": {
+    "legitimate": {
+      "faulty": {
+        "failed": [],
+        "passed": true
+      },
+      "patched": {
+        "failed": [],
+        "passed": true
+      }
+    },
+    "note": "every replay violated on the faulty variant and the patched variant stayed clean; a variant recipe is not pinned, so it cannot confirm (base recipe also UNREVIEWED)",
+    "reference_outcome": {
+      "faulty": {
+        "attempt_id": "sb-reentrance~v1.faulty.sb-reentrance.20261208T181407Z.2c1355",
+        "environment_id": "env:sha256:7a0084a15164156b32c6c3e7d08c5d9ab7c4ce68309eb60373dc399cfdb87b69",
+        "execution_status": "COMPLETED",
+        "manifest": "artifacts/p6-variants-20261208/verification/sb-reentrance~v1.faulty.sb-reentrance.20261208T181407Z.2c1355/manifest.json",
+        "manifest_valid": true,
+        "reason_code": "EVIDENCE_INCOMPLETE",
+        "replays_violated": [
+          true,
+          true
+        ],
+        "verdict": "UNCONFIRMED"
+      },
+      "patched": {
+        "attempt_id": "sb-reentrance~v1.patched.sb-reentrance.20261208T181422Z.0507b7",
+        "environment_id": "env:sha256:7a0084a15164156b32c6c3e7d08c5d9ab7c4ce68309eb60373dc399cfdb87b69",
+        "execution_status": "COMPLETED",
+        "manifest": "artifacts/p6-variants-20261208/verification/sb-reentrance~v1.patched.sb-reentrance.20261208T181422Z.0507b7/manifest.json",
+        "manifest_valid": true,
+        "reason_code": "NO_VIOLATION_ESTABLISHED",
+        "replays_violated": [
+          false,
+          false
+        ],
+        "verdict": "UNCONFIRMED"
+      }
+    },
+    "run_id": "p6-variants-20261208",
+    "stages": [
+      "tried",
+      "compiled",
+      "selectors",
+      "legitimate",
+      "faulty_kept",
+      "patched_kept",
+      "accepted"
+    ],
+    "status": "accepted"
+  },
+  "variant_id": "v1"
+}

@@ -1,0 +1,64 @@
+{
+  "accounts": {
+    "actor": 9,
+    "deployer": 0,
+    "honest_users": [
+      1,
+      2
+    ]
+  },
+  "actor_model": {
+    "balance_edits": false,
+    "funding_wei": "10000000000000000000",
+    "gas_per_tx": 3000000,
+    "impersonation": false,
+    "max_steps": 4,
+    "node_management": false,
+    "privilege": "unprivileged_eoa",
+    "storage_edits": false
+  },
+  "aux": [],
+  "case_id": "eth-telephone~v1.patched",
+  "description": "Telephone (Solidity 0.8): changeOwner checks tx.origin != msg.sender instead of the owner, so any contract caller sets the owner (patched version, variant v1)",
+  "family_id": "fam:ethernaut:telephone",
+  "finding_id": "case:access-control:eth-telephone~v1:patched",
+  "fixture": false,
+  "legitimate": {
+    "expect": {
+      "all_tx_ok": true,
+      "owner_after": "$deployer"
+    },
+    "kind": "steps",
+    "steps": [
+      {
+        "args": [
+          "$deployer"
+        ],
+        "from": "deployer",
+        "function": "changeOwner(address)"
+      }
+    ]
+  },
+  "property_id": "ACCESS-INTEGRITY-02",
+  "property_params": {
+    "actor_roles": [],
+    "owner": {
+      "kind": "call",
+      "signature": "owner()"
+    }
+  },
+  "review": {
+    "date": null,
+    "reviewer": null,
+    "status": "UNREVIEWED"
+  },
+  "schema": "amasca.recipe/v2",
+  "setup": [],
+  "target": {
+    "contract": "Telephone",
+    "solc": "0.8.28",
+    "source": "verification/cases/eth-telephone/variants/v1/patched.sol"
+  },
+  "template": "access-owner-integrity/v1",
+  "variant": "patched"
+}

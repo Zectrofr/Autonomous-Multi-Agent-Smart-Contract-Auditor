@@ -1,0 +1,116 @@
+{
+  "base_case_id": "sb-reentrancy-simple",
+  "class": "reentrancy",
+  "family_id": "fam:smartbugs:reentrancy-simple",
+  "files": {
+    "faulty": {
+      "base_sha256": "98b4c8b45c2e6711b1c58fb6991375f698a66f148799ca7aff6e27db8a9803e1",
+      "path": "verification/cases/sb-reentrancy-simple/variants/v1/faulty.sol",
+      "sha256": "4fc90c2a604ad936a730620800881e18e20e35c9f23c3db1a50a41d0cf5ce3f6"
+    },
+    "patched": {
+      "base_sha256": "689238c83588ac916e6f9f46695ca964b600fd8b3b402f28d85275f1a5edaf63",
+      "path": "verification/cases/sb-reentrancy-simple/variants/v1/patched.sol",
+      "sha256": "eb01c6540b70bf3030a3153a04fae1ab4be4947f81e9756df411c1631f40b628"
+    },
+    "recipe.faulty": {
+      "path": "verification/cases/sb-reentrancy-simple/variants/v1/recipe.faulty.json",
+      "sha256": "897a6364c1d427b2fc55829d468fe13d51d8445a31516c0080b6111a94abbcc6"
+    },
+    "recipe.patched": {
+      "path": "verification/cases/sb-reentrancy-simple/variants/v1/recipe.patched.json",
+      "sha256": "cdba9baef2a5ff64230fd15acccf7ebd4da518125a8c157313c32dc3fe4f67f0"
+    }
+  },
+  "rewrites": [
+    {
+      "called": false,
+      "constant": "UNUSED_K8A8A",
+      "function": "unusedHelperb149",
+      "op": "dead_code"
+    },
+    {
+      "contracts": [
+        "Reentrance"
+      ],
+      "op": "reorder_members",
+      "seed": 11,
+      "storage_order_kept": true
+    },
+    {
+      "names": {
+        "UNUSED_K8A8A": "Vccf98c",
+        "a": "vf11838",
+        "u": "v366be7",
+        "unusedHelperb149": "v998feb",
+        "userBalance": "va864b9"
+      },
+      "op": "rename",
+      "renamed": 5,
+      "seed": 11
+    },
+    {
+      "add_comments": false,
+      "blank_lines": 1,
+      "indent": "4 spaces",
+      "op": "format",
+      "strip_comments": true
+    }
+  ],
+  "schema": "amasca.variant/v1",
+  "solc": "0.4.15",
+  "status": "accepted",
+  "validation": {
+    "legitimate": {
+      "faulty": {
+        "failed": [],
+        "passed": true
+      },
+      "patched": {
+        "failed": [],
+        "passed": true
+      }
+    },
+    "note": "every replay violated on the faulty variant and the patched variant stayed clean; a variant recipe is not pinned, so it cannot confirm (base recipe also UNREVIEWED)",
+    "reference_outcome": {
+      "faulty": {
+        "attempt_id": "sb-reentrancy-simple~v1.faulty.sb-reentrancy-simple.20261208T181807Z.643646",
+        "environment_id": "env:sha256:106cb5a8f0726634b71e555992fd7885148267ff3881695e6ce34cae1cec3853",
+        "execution_status": "COMPLETED",
+        "manifest": "artifacts/p6-variants-20261208/verification/sb-reentrancy-simple~v1.faulty.sb-reentrancy-simple.20261208T181807Z.643646/manifest.json",
+        "manifest_valid": true,
+        "reason_code": "EVIDENCE_INCOMPLETE",
+        "replays_violated": [
+          true,
+          true
+        ],
+        "verdict": "UNCONFIRMED"
+      },
+      "patched": {
+        "attempt_id": "sb-reentrancy-simple~v1.patched.sb-reentrancy-simple.20261208T181820Z.cdb76b",
+        "environment_id": "env:sha256:106cb5a8f0726634b71e555992fd7885148267ff3881695e6ce34cae1cec3853",
+        "execution_status": "COMPLETED",
+        "manifest": "artifacts/p6-variants-20261208/verification/sb-reentrancy-simple~v1.patched.sb-reentrancy-simple.20261208T181820Z.cdb76b/manifest.json",
+        "manifest_valid": true,
+        "reason_code": "NO_VIOLATION_ESTABLISHED",
+        "replays_violated": [
+          false,
+          false
+        ],
+        "verdict": "UNCONFIRMED"
+      }
+    },
+    "run_id": "p6-variants-20261208",
+    "stages": [
+      "tried",
+      "compiled",
+      "selectors",
+      "legitimate",
+      "faulty_kept",
+      "patched_kept",
+      "accepted"
+    ],
+    "status": "accepted"
+  },
+  "variant_id": "v1"
+}

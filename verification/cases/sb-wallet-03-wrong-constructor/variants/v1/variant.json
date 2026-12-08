@@ -1,0 +1,118 @@
+{
+  "base_case_id": "sb-wallet-03-wrong-constructor",
+  "class": "access-control",
+  "family_id": "fam:smartbugs:wallet-series",
+  "files": {
+    "faulty": {
+      "base_sha256": "6f5e18f2dbfb404c4bece60b475d17bd49d66ad3da34cffee8a47f7326ae0aa9",
+      "path": "verification/cases/sb-wallet-03-wrong-constructor/variants/v1/faulty.sol",
+      "sha256": "90c0eb88e10572af514aa24d484f329eb573c82fcbf8edf0bd8a57676ffb9be2"
+    },
+    "patched": {
+      "base_sha256": "995c72b0fcbc957836fb45efa3a4441e7de9dee0204b45115326351c530671ea",
+      "path": "verification/cases/sb-wallet-03-wrong-constructor/variants/v1/patched.sol",
+      "sha256": "140d3548f43906d63340b3732d49114b72ea391b9da1e682c0b9357c362e6f82"
+    },
+    "recipe.faulty": {
+      "path": "verification/cases/sb-wallet-03-wrong-constructor/variants/v1/recipe.faulty.json",
+      "sha256": "40b2a749de1ea0d73cdd653379b803e180a76ad3ec5e51778ced4fb1c7076f5d"
+    },
+    "recipe.patched": {
+      "path": "verification/cases/sb-wallet-03-wrong-constructor/variants/v1/recipe.patched.json",
+      "sha256": "018fd75a2623e683ca64e7bdf4541322dd134d1850f5f93395cc5a4e1642e36b"
+    }
+  },
+  "rewrites": [
+    {
+      "called": false,
+      "constant": "UNUSED_KE751",
+      "function": "unusedHelper3f5a",
+      "op": "dead_code"
+    },
+    {
+      "contracts": [
+        "Wallet"
+      ],
+      "op": "reorder_members",
+      "seed": 11,
+      "storage_order_kept": true
+    },
+    {
+      "names": {
+        "UNUSED_KE751": "Vc81cf7",
+        "a": "vf11838",
+        "amount": "v85a101",
+        "balances": "v2cb8fe",
+        "creator": "v496e30",
+        "to": "vb8a3bc",
+        "unusedHelper3f5a": "v0b6ff1"
+      },
+      "op": "rename",
+      "renamed": 7,
+      "seed": 11
+    },
+    {
+      "add_comments": false,
+      "blank_lines": 1,
+      "indent": "4 spaces",
+      "op": "format",
+      "strip_comments": true
+    }
+  ],
+  "schema": "amasca.variant/v1",
+  "solc": "0.4.24",
+  "status": "accepted",
+  "validation": {
+    "legitimate": {
+      "faulty": {
+        "failed": [],
+        "passed": true
+      },
+      "patched": {
+        "failed": [],
+        "passed": true
+      }
+    },
+    "note": "every replay violated on the faulty variant and the patched variant stayed clean; a variant recipe is not pinned, so it cannot confirm (base recipe also UNREVIEWED)",
+    "reference_outcome": {
+      "faulty": {
+        "attempt_id": "sb-wallet-03-wrong-constructor~v1.faulty.sb-wallet-03-wrong-constructor.20261208T182727Z.7ecc06",
+        "environment_id": "env:sha256:a6ca3a28b140094b1fbe0558f82f8167bf6dbf1fd93bedcddd6516d847cfc6b5",
+        "execution_status": "COMPLETED",
+        "manifest": "artifacts/p6-variants-20261208/verification/sb-wallet-03-wrong-constructor~v1.faulty.sb-wallet-03-wrong-constructor.20261208T182727Z.7ecc06/manifest.json",
+        "manifest_valid": true,
+        "reason_code": "EVIDENCE_INCOMPLETE",
+        "replays_violated": [
+          true,
+          true
+        ],
+        "verdict": "UNCONFIRMED"
+      },
+      "patched": {
+        "attempt_id": "sb-wallet-03-wrong-constructor~v1.patched.sb-wallet-03-wrong-constructor.20261208T182740Z.516258",
+        "environment_id": "env:sha256:a6ca3a28b140094b1fbe0558f82f8167bf6dbf1fd93bedcddd6516d847cfc6b5",
+        "execution_status": "COMPLETED",
+        "manifest": "artifacts/p6-variants-20261208/verification/sb-wallet-03-wrong-constructor~v1.patched.sb-wallet-03-wrong-constructor.20261208T182740Z.516258/manifest.json",
+        "manifest_valid": true,
+        "reason_code": "NO_VIOLATION_ESTABLISHED",
+        "replays_violated": [
+          false,
+          false
+        ],
+        "verdict": "UNCONFIRMED"
+      }
+    },
+    "run_id": "p6-variants-20261208",
+    "stages": [
+      "tried",
+      "compiled",
+      "selectors",
+      "legitimate",
+      "faulty_kept",
+      "patched_kept",
+      "accepted"
+    ],
+    "status": "accepted"
+  },
+  "variant_id": "v1"
+}

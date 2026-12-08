@@ -1,0 +1,80 @@
+{
+  "accounts": {
+    "actor": 9,
+    "deployer": 0,
+    "honest_users": [
+      1,
+      2
+    ]
+  },
+  "actor_model": {
+    "balance_edits": false,
+    "funding_wei": "10000000000000000000",
+    "gas_per_tx": 3000000,
+    "impersonation": false,
+    "max_steps": 4,
+    "node_management": false,
+    "privilege": "unprivileged_eoa",
+    "storage_edits": false
+  },
+  "aux": [],
+  "case_id": "sb-etherstore~v1.faulty",
+  "description": "EtherStore: withdrawFunds pays before updating balance and last-withdraw time (1 ether limit) (faulty version, variant v1)",
+  "family_id": "fam:smartbugs:etherstore",
+  "finding_id": "case:reentrancy:sb-etherstore~v1:faulty",
+  "fixture": false,
+  "legitimate": {
+    "expect": {
+      "all_tx_ok": true,
+      "oracle_not_violated": true,
+      "recorded_after": "4000000000000000000",
+      "sender_received": "1000000000000000000",
+      "target_paid": "1000000000000000000"
+    },
+    "kind": "steps",
+    "steps": [
+      {
+        "args": [
+          "1000000000000000000"
+        ],
+        "from": "honest:0",
+        "function": "withdrawFunds(uint256)"
+      }
+    ]
+  },
+  "property_id": "HONEST-DEPOSITOR-SOLVENCY-02",
+  "property_params": {
+    "recorded": {
+      "kind": "call",
+      "signature": "balances(address)",
+      "word": 0
+    }
+  },
+  "review": {
+    "date": null,
+    "reviewer": null,
+    "status": "UNREVIEWED"
+  },
+  "schema": "amasca.recipe/v2",
+  "setup": [
+    {
+      "args": [],
+      "from": "honest:0",
+      "function": "depositFunds()",
+      "value_wei": "5000000000000000000"
+    },
+    {
+      "args": [],
+      "from": "honest:1",
+      "function": "depositFunds()",
+      "value_wei": "5000000000000000000"
+    }
+  ],
+  "target": {
+    "contract": "EtherStore",
+    "solc": "0.4.11",
+    "source": "verification/cases/sb-etherstore/variants/v1/faulty.sol"
+  },
+  "template": "reentrancy-honest-solvency/v1",
+  "variant": "faulty"
+}

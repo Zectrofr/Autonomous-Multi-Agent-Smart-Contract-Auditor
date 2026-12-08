@@ -1,0 +1,113 @@
+{
+  "base_case_id": "eth-telephone",
+  "class": "access-control",
+  "family_id": "fam:ethernaut:telephone",
+  "files": {
+    "faulty": {
+      "base_sha256": "0e75050ce89c2317a5ca14434cbeead8ceca6f515afe567e0999f3dde962d9df",
+      "path": "verification/cases/eth-telephone/variants/v2/faulty.sol",
+      "sha256": "841e4c2dba7191df9eafce9d5b9a8656569492d454eb85c07c9cf353538e4d26"
+    },
+    "patched": {
+      "base_sha256": "4d1b7489fa991e57269e2892035371801d462e3bd9b62ff1c59c3ff7b0617ab2",
+      "path": "verification/cases/eth-telephone/variants/v2/patched.sol",
+      "sha256": "3e5009a40496967ba906c1e388c57857a07f78014f91b3012129e96dc54969ef"
+    },
+    "recipe.faulty": {
+      "path": "verification/cases/eth-telephone/variants/v2/recipe.faulty.json",
+      "sha256": "ec1f8053f17829f7b969134b7689a5aecfe376514a522ac1afbcbbba0509d6ce"
+    },
+    "recipe.patched": {
+      "path": "verification/cases/eth-telephone/variants/v2/recipe.patched.json",
+      "sha256": "0268abf8d7e5538afeefb6176077a24251ce20af9ae7fe869d27088b5f7429e6"
+    }
+  },
+  "rewrites": [
+    {
+      "function": "changeOwner",
+      "helper": "changeOwnerStepa55e",
+      "op": "split_function"
+    },
+    {
+      "called": false,
+      "constant": "UNUSED_KD326",
+      "function": "unusedHelperd120",
+      "op": "dead_code"
+    },
+    {
+      "names": {
+        "UNUSED_KD326": "Vc96475",
+        "_owner": "V61fd2b",
+        "a": "v986389",
+        "changeOwnerStepa55e": "vfc8865",
+        "unusedHelperd120": "v34e58d"
+      },
+      "op": "rename",
+      "renamed": 5,
+      "seed": 22
+    },
+    {
+      "add_comments": true,
+      "blank_lines": 0,
+      "indent": "tab",
+      "op": "format",
+      "strip_comments": true
+    }
+  ],
+  "schema": "amasca.variant/v1",
+  "solc": "0.8.28",
+  "status": "accepted",
+  "validation": {
+    "legitimate": {
+      "faulty": {
+        "failed": [],
+        "passed": true
+      },
+      "patched": {
+        "failed": [],
+        "passed": true
+      }
+    },
+    "note": "every replay violated on the faulty variant and the patched variant stayed clean; a variant recipe is not pinned, so it cannot confirm (base recipe also UNREVIEWED)",
+    "reference_outcome": {
+      "faulty": {
+        "attempt_id": "eth-telephone~v2.faulty.eth-telephone.20261208T184356Z.ee04ea",
+        "environment_id": "env:sha256:27329308a54c23bfaaec8e880f99bfd4869fc134a1820138f1d4afdf0ce02c0e",
+        "execution_status": "COMPLETED",
+        "manifest": "artifacts/p6-variants-20261208/verification/eth-telephone~v2.faulty.eth-telephone.20261208T184356Z.ee04ea/manifest.json",
+        "manifest_valid": true,
+        "reason_code": "EVIDENCE_INCOMPLETE",
+        "replays_violated": [
+          true,
+          true
+        ],
+        "verdict": "UNCONFIRMED"
+      },
+      "patched": {
+        "attempt_id": "eth-telephone~v2.patched.eth-telephone.20261208T184409Z.d21833",
+        "environment_id": "env:sha256:27329308a54c23bfaaec8e880f99bfd4869fc134a1820138f1d4afdf0ce02c0e",
+        "execution_status": "COMPLETED",
+        "manifest": "artifacts/p6-variants-20261208/verification/eth-telephone~v2.patched.eth-telephone.20261208T184409Z.d21833/manifest.json",
+        "manifest_valid": true,
+        "reason_code": "NO_VIOLATION_ESTABLISHED",
+        "replays_violated": [
+          false,
+          false
+        ],
+        "verdict": "UNCONFIRMED"
+      }
+    },
+    "run_id": "p6-variants-20261208",
+    "stages": [
+      "tried",
+      "compiled",
+      "selectors",
+      "legitimate",
+      "faulty_kept",
+      "patched_kept",
+      "accepted"
+    ],
+    "status": "accepted"
+  },
+  "variant_id": "v2"
+}

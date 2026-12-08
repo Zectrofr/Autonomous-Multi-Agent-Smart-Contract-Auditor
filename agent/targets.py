@@ -46,22 +46,28 @@ class Target:
     contract: str
     variant: str
     seed_finding_id: str
-    kind: str = "fixture"            # fixture | case
+    kind: str = "fixture"            # fixture | case | variant
     solc: str = SOLC_VERSION
     reviewed: bool = True
     family_id: Optional[str] = None
 
 
-def _recipe_paths(recipes_dir: Path, cases_dir: Optional[Path]) -> List[Tuple[str, Path]]:
+def _recipe_paths(recipes_dir: Path, cases_dir: Optional[Path], include_variants: bool = False
+                  ) -> List[Tuple[str, Path]]:
     out = [("fixture", p) for p in sorted(Path(recipes_dir).glob("*.json"))]
     if cases_dir is not None:
         out += [("case", p) for p in sorted(Path(cases_dir).glob("*/recipe.*.json"))]
+        if include_variants:
+            # P6 paired variants: only accepted ones (verification/cases/<case>/variants/<id>/)
+            from verification.variants import accepted_variant_recipes
+            out += [("variant", p) for p in accepted_variant_recipes(Path(cases_dir))]
     return out
 
 
-def load_targets(recipes_dir: Path = RECIPES_DIR, cases_dir: Optional[Path] = CASES_DIR) -> List[Target]:
+def load_targets(recipes_dir: Path = RECIPES_DIR, cases_dir: Optional[Path] = CASES_DIR,
+                 include_variants: bool = False) -> List[Target]:
     out = []
-    for kind, path in _recipe_paths(recipes_dir, cases_dir):
+    for kind, path in _recipe_paths(recipes_dir, cases_dir, include_variants):
         r = load_recipe(path)
         pid = r["property_id"]
         if pid not in PROPERTY_CATEGORY:

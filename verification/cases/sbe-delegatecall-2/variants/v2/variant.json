@@ -1,0 +1,114 @@
+{
+  "base_case_id": "sbe-delegatecall-2",
+  "class": "access-control",
+  "family_id": "fam:sbe:delegatecall-layout",
+  "files": {
+    "faulty": {
+      "base_sha256": "ae39f20ed2f95012a3d898ddfb40c00c1650cf86e4c02a04d969163a9e673869",
+      "path": "verification/cases/sbe-delegatecall-2/variants/v2/faulty.sol",
+      "sha256": "bf817ecb96e4cccd8e2fd7b26c57065d32c438fdde3f449be6ed4a97e9baa218"
+    },
+    "patched": {
+      "base_sha256": "c22f8e468dfca27f10052b728331ecf9f962f5a702955dc82eb1e1d7bb4b1f52",
+      "path": "verification/cases/sbe-delegatecall-2/variants/v2/patched.sol",
+      "sha256": "4b218af6cd9730f52315911a0f065ee1a68d750da438f97616e0e3281ba67ba8"
+    },
+    "recipe.faulty": {
+      "path": "verification/cases/sbe-delegatecall-2/variants/v2/recipe.faulty.json",
+      "sha256": "ed8deba372cd43373d5ead23a701e11a62d2166cf37bee7051f148f8f48a2e94"
+    },
+    "recipe.patched": {
+      "path": "verification/cases/sbe-delegatecall-2/variants/v2/recipe.patched.json",
+      "sha256": "1305e0bae6cbd6105cc8374b929fc7d246c60af87864cc43eb1411a0ea7a52e6"
+    }
+  },
+  "rewrites": [
+    {
+      "function": "doSomething",
+      "helper": "doSomethingStepe46e",
+      "op": "split_function"
+    },
+    {
+      "called": false,
+      "constant": "UNUSED_KCA55",
+      "function": "unusedHelper578f",
+      "op": "dead_code"
+    },
+    {
+      "names": {
+        "UNUSED_KCA55": "V9d4e1c",
+        "_lib": "V861758",
+        "_num": "Vc78725",
+        "a": "v986389",
+        "doSomethingStepe46e": "v56c7d1",
+        "unusedHelper578f": "v3c6211"
+      },
+      "op": "rename",
+      "renamed": 6,
+      "seed": 22
+    },
+    {
+      "add_comments": true,
+      "blank_lines": 0,
+      "indent": "tab",
+      "op": "format",
+      "strip_comments": true
+    }
+  ],
+  "schema": "amasca.variant/v1",
+  "solc": "0.8.28",
+  "status": "accepted",
+  "validation": {
+    "legitimate": {
+      "faulty": {
+        "failed": [],
+        "passed": true
+      },
+      "patched": {
+        "failed": [],
+        "passed": true
+      }
+    },
+    "note": "every replay violated on the faulty variant and the patched variant stayed clean; a variant recipe is not pinned, so it cannot confirm (base recipe also UNREVIEWED)",
+    "reference_outcome": {
+      "faulty": {
+        "attempt_id": "sbe-delegatecall-2~v2.faulty.sbe-delegatecall-2.20261208T184115Z.fc63b9",
+        "environment_id": "env:sha256:27329308a54c23bfaaec8e880f99bfd4869fc134a1820138f1d4afdf0ce02c0e",
+        "execution_status": "COMPLETED",
+        "manifest": "artifacts/p6-variants-20261208/verification/sbe-delegatecall-2~v2.faulty.sbe-delegatecall-2.20261208T184115Z.fc63b9/manifest.json",
+        "manifest_valid": true,
+        "reason_code": "EVIDENCE_INCOMPLETE",
+        "replays_violated": [
+          true,
+          true
+        ],
+        "verdict": "UNCONFIRMED"
+      },
+      "patched": {
+        "attempt_id": "sbe-delegatecall-2~v2.patched.sbe-delegatecall-2.20261208T184129Z.c1a615",
+        "environment_id": "env:sha256:27329308a54c23bfaaec8e880f99bfd4869fc134a1820138f1d4afdf0ce02c0e",
+        "execution_status": "COMPLETED",
+        "manifest": "artifacts/p6-variants-20261208/verification/sbe-delegatecall-2~v2.patched.sbe-delegatecall-2.20261208T184129Z.c1a615/manifest.json",
+        "manifest_valid": true,
+        "reason_code": "NO_VIOLATION_ESTABLISHED",
+        "replays_violated": [
+          false,
+          false
+        ],
+        "verdict": "UNCONFIRMED"
+      }
+    },
+    "run_id": "p6-variants-20261208",
+    "stages": [
+      "tried",
+      "compiled",
+      "selectors",
+      "legitimate",
+      "faulty_kept",
+      "patched_kept",
+      "accepted"
+    ],
+    "status": "accepted"
+  },
+  "variant_id": "v2"
+}

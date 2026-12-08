@@ -52,3 +52,12 @@ Logged instead of done, per the build-first rule. Integrity rules are never defe
 | B5-4 | Ollama "token repeat limit reached" aborts (7B on sb-proxy) are recorded as ENVIRONMENT_FAILURE. Record the provider abort distinctly in the manifest; optionally tune sampling (repeat penalty) with a fresh baseline. | P5 |
 | B5-5 | **Done** (agents/p5-job-outcome): Job outcome (`agent/bounded._pick_outcome`) reports the last try's verdict, so a replay-violated try on an unreviewed recipe is hidden by a later no-violation try (demo-p5-fix-14b: 6 jobs with a replay-violated try, 2 by job outcome). Keep the strongest evidence or stop the job after replays violate; then update `agent.compare`. | P5 fix |
 | B5-6 | 6 remaining POLICY_REJECTED are `"1 ether"` in value_wei (14B). Feed the exact rejection back with the allowed form; never guess units. | P5 fix |
+
+## Member 1 (P6 paired variants)
+
+| id | item | from |
+|---|---|---|
+| B6-1 | Variants never rename public ABI names (functions, events, public state), since recipe signatures, property getters and reference calldata depend on them. A selector-aware rewrite of recipe + reference would allow ABI-level renaming. | P6.1 |
+| B6-2 | Inlining covers parameterless modifiers only (where last in the list); private-function inlining is not implemented. | P6.1 |
+| B6-3 | Variant recipes are not in the lock, so a variant can never confirm even after its base case is reviewed. Decide whether reviewing a base case also pins its accepted variants before P6.2. | P6.1 |
+| B6-4 | The generator takes a fresh solc AST after each rewrite (several container solc calls per source); fine at 46 variants, batch it if the set grows. | P6.1 |
