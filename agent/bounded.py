@@ -35,7 +35,7 @@ from verification.toolchain import SOLC_VERSION
 from . import jobs as J
 from .providers import Provider, ProviderTimeout, ProviderUnavailable
 
-PROMPT_TEMPLATE = "p3-proposal-v1"
+PROMPT_TEMPLATE = "p5-proposal-v2"  # v2: stricter format section + worked example (B5-2)
 DEFAULT_BUDGET = {"max_tries": 3, "max_tokens": 24000, "time_s": 900, "max_tokens_per_call": 2048}
 
 SYSTEM = """You write check proposals for a smart-contract verifier.
@@ -56,13 +56,28 @@ or
   {"op": "call", "to": "$victim" | "$deployed:N", "function": "<name>(<types>)", "args": [...], "value_wei": "<decimal>"}
 Rules:
 - Every transaction is sent from the actor account. Never add from/sender fields.
-- args are strings: decimal integers, 0x addresses, or placeholders "$victim" (target address), "$actor" (actor address), "$deployed:N" (address of the N-th contract you deployed, from 0). Booleans may be true/false.
-- Supported ABI types: address, uint256, bool. "function" is the exact signature, e.g. "transfer(address,uint256)".
-- value_wei is optional, a decimal string in wei.
+- args are JSON strings: decimal integers ("1000"), 0x addresses, or placeholders "$victim" (target address), "$actor" (actor address), "$deployed:N" (address of the N-th contract you deployed, from 0). Booleans may be true/false.
+- Supported ABI types: address, uint256, bool. Never write uint, int or other aliases.
+- "function" is the exact signature: name, then the parameter types only, comma separated, no spaces, no parameter names, e.g. "transfer(address,uint256)" or "withdraw()".
+- value_wei is optional. When present it is a JSON STRING of decimal digits in wei: "1000000000000000000" for one ether, "0" for none. Never a JSON number (1000000000000000000), never a unit word ("1 ether", "1e18", "1 gwei"), never hex.
 - Step count must not exceed the actor's max_steps.
+- Never put contract bytecode in args; deploy helper contracts with a deploy step.
 - If you deploy a helper contract, give its full Solidity source in a ```solidity block whose first line is
   // file: <File>.sol
   Use pragma solidity 0.8.28; and no imports. Cheatcodes, vm.*, and test libraries are rejected.
+Worked example of the format only (a made-up target, not a hint about yours):
+```json
+{
+  "schema": "amasca.proposal/v1",
+  "property_id": "EXAMPLE-01",
+  "description": "Deploy a helper, send one ether through it, then call the target directly.",
+  "steps": [
+    {"op": "deploy", "source": "Helper.sol", "contract": "Helper", "args": ["$victim"], "value_wei": "0"},
+    {"op": "call", "to": "$deployed:0", "function": "run(uint256)", "args": ["2"], "value_wei": "1000000000000000000"},
+    {"op": "call", "to": "$victim", "function": "setLimit(address,uint256)", "args": ["$actor", "500"]}
+  ]
+}
+```
 Answer with exactly one ```json block holding the proposal, plus one ```solidity block per deployed file. No other code blocks."""
 
 
@@ -133,8 +148,33 @@ _FILE = re.compile(r"^\s*//\s*file:\s*([A-Za-z0-9_]+\.sol)\s*$", re.M)
 _CONTRACT = re.compile(r"\bcontract\s+([A-Za-z_][A-Za-z0-9_]*)")
 
 
+def normalize_proposal(proposal: Dict[str, Any]) -> List[str]:
+    """The only lossless normalisation (B5-2): a non-negative JSON integer value_wei becomes its
+    decimal string. Nothing else is changed: floats, unit words, hex and negative numbers stay as
+    written, so the verifier rejects them. Never guesses units. Returns one note per change."""
+    notes: List[str] = []
+    steps = proposal.get("steps")
+    if not isinstance(steps, list):
+        return notes
+    for i, step in enumerate(steps):
+        if not isinstance(step, dict) or "value_wei" not in step:
+            continue
+        v = step["value_wei"]
+        if type(v) is int and v >= 0:       # bool is excluded by the exact type check
+            step["value_wei"] = str(v)
+            notes.append(f"step {i}: value_wei JSON integer {v} -> decimal string")
+    return notes
+
+
 def parse_response(text: str) -> Tuple[Optional[Dict[str, Any]], Dict[str, str], Optional[str]]:
-    """Returns (proposal dict or None, {file name: solidity source}, parse problem)."""
+    """Returns (proposal dict or None, {file name: solidity source}, parse problem).
+    Use parse_response_ex for the normalisation notes."""
+    proposal, files, problem, _ = parse_response_ex(text)
+    return proposal, files, problem
+
+
+def parse_response_ex(text: str) -> Tuple[Optional[Dict[str, Any]], Dict[str, str], Optional[str], List[str]]:
+    """parse_response plus the list of lossless normalisations applied (normalize_proposal)."""
     proposal = None
     files: Dict[str, str] = {}
     blocks = _BLOCK.findall(text)
@@ -167,7 +207,8 @@ def parse_response(text: str) -> Tuple[Optional[Dict[str, Any]], Dict[str, str],
         except json.JSONDecodeError:
             pass
     problem = None if proposal is not None else "no JSON proposal object found in the model output"
-    return proposal, files, problem
+    notes = normalize_proposal(proposal) if proposal is not None else []
+    return proposal, files, problem, notes
 
 
 def _feedback_line(n: int, result: Dict[str, Any], note: str = "") -> str:
@@ -301,7 +342,9 @@ def run_job(store: J.JobStore, job_id: str, provider: Provider, finding: Dict[st
                 (tdir / "response.txt").write_text(c.text, encoding="utf-8", newline="\n")
             generator.update({k: comp[k] for k in ("provider", "model_id", "model_version", "token_count_method",
                                                    "params", "response_sha256")})
-            proposal, files, problem = parse_response(comp["text"])
+            proposal, files, problem, normalizations = parse_response_ex(comp["text"])
+            if normalizations:
+                generator["normalizations"] = normalizations     # recorded in the attempt manifest
             pdir = tdir / "proposal"
             pdir.mkdir(parents=True, exist_ok=True)
             ppath = pdir / "proposal.json"
@@ -320,7 +363,7 @@ def run_job(store: J.JobStore, job_id: str, provider: Provider, finding: Dict[st
                                    attempt_id=attempt_id, finding_id=job["finding_id"],
                                    generator=generator, tokens=tokens)
             entry.update(prompt_tokens=comp["prompt_tokens"], completion_tokens=comp["completion_tokens"],
-                         llm_calls=1, parse_problem=problem)
+                         llm_calls=1, parse_problem=problem, normalizations=normalizations)
         entry.update(execution_status=existing["execution_status"], verdict=existing["verdict"],
                      reason_code=existing["reason_code"],
                      verifier_ms=existing["resources"]["wall_time_ms"],
