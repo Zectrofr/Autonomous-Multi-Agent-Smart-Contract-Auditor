@@ -18,11 +18,11 @@
     },
     {
       "path": "verification/attempt.py",
-      "sha256": "26e4bf63f9887982f4e48d885becdba637a94d70577cfb1b5ea3f64749b4ed0f"
+      "sha256": "6f04599b1fa3591cfdd65d0d2119829107db0a86ce2a72de32e085dfbc602315"
     },
     {
       "path": "verification/chain.py",
-      "sha256": "324138f0d61bf7fe286739c9730e777c88cc0ce0ab011898b02fc0d4a279e417"
+      "sha256": "85e0e9322b3e73a4ef18c4dd6fd1ce1b9b75045c5747eb07db36b6a5f55cb25f"
     },
     {
       "path": "verification/compiler.py",
@@ -30,7 +30,7 @@
     },
     {
       "path": "verification/decide.py",
-      "sha256": "671a04b0750b8df70afbbfce3c466b30bb7d06dbf7067e73ea55855af10fa990"
+      "sha256": "93610354362e5996d7f8856afc68184c9f5093848b8588b179a09338792a0913"
     },
     {
       "path": "verification/fixtures/Vault.sol",
@@ -58,7 +58,7 @@
     },
     {
       "path": "verification/harness.py",
-      "sha256": "5aea5dab492cf70e22be87ebbe42870ffec5c0064834e87239d23c7d303d315a"
+      "sha256": "88f1eccfe0e3586d1b6abf0fe2328d875faa38aad2b89bf1ad30aa1dcfc5cd7e"
     },
     {
       "path": "verification/keystore.py",
@@ -94,11 +94,11 @@
     },
     {
       "path": "verification/proposal.py",
-      "sha256": "eea14275af7b64490d44fbeb0dfc5411648b2f6a4d3d949599faeb0c9fbb9001"
+      "sha256": "ac02b05ceee0ce0451fadc11bc27ec9068916423664eb0cb4c84d709e35581ea"
     },
     {
       "path": "verification/recipe.py",
-      "sha256": "88c4fc0784129e92b5547479f3d8103b3954ca19b4a6f5897a8d5635a7bbe824"
+      "sha256": "5242f4d6eaba7e405bda7720ba38098d1b5769519d2cf829a01117501918a936"
     },
     {
       "path": "verification/recipes/access-faulty.json",
@@ -118,11 +118,11 @@
     },
     {
       "path": "verification/redecide.py",
-      "sha256": "351d43821becdc5ea24e5f1994a4be5b1f5a0ece76fb32e8f35f95223e7e8e26"
+      "sha256": "7ec42ba539291ff6456719da02194c1931d29c82f69abd0b0d8d754cc49e6532"
     },
     {
       "path": "verification/replay.py",
-      "sha256": "058e92ad6c4a81fe240b9f30d1069b2ac13eb4c659413011bfda14de18776f04"
+      "sha256": "42e9dec60c710586edc54e8d0449f7e583f8a52f671777100e6dec836249e21e"
     },
     {
       "path": "verification/rpc_proxy.py",
