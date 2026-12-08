@@ -1,0 +1,118 @@
+{
+  "base_case_id": "sb-arbitrary-location-write",
+  "class": "access-control",
+  "family_id": "fam:smartbugs:arbitrary-location-write",
+  "files": {
+    "faulty": {
+      "base_sha256": "bbbdb5367463fd3d1e11b2c569695d8b4734e3f88fcf937a34469a23121b01ab",
+      "path": "verification/cases/sb-arbitrary-location-write/variants/v1/faulty.sol",
+      "sha256": "efbce0ee055a8e14d16ab0c3eded28447ff74a4b58daf456b2dd6efee3b440bf"
+    },
+    "patched": {
+      "base_sha256": "3429801dbac8ecae1555d3ee420c73dd3926e3ab250d94c322b1e961926df49e",
+      "path": "verification/cases/sb-arbitrary-location-write/variants/v1/patched.sol",
+      "sha256": "3a0038a883ab39f96399b4392eb7b819ab8d441d42dc2815a82c64bd5f9c7549"
+    },
+    "recipe.faulty": {
+      "path": "verification/cases/sb-arbitrary-location-write/variants/v1/recipe.faulty.json",
+      "sha256": "4a651e9ebc21cca1c0343d9e3faf0114df840331ab0e760ed67e5be800dce53e"
+    },
+    "recipe.patched": {
+      "path": "verification/cases/sb-arbitrary-location-write/variants/v1/recipe.patched.json",
+      "sha256": "b89bddc8d55c8aa85edd3b01e13067f8225cd4cb185cfed4b3ba70ec1d0438a6"
+    }
+  },
+  "rewrites": [
+    {
+      "called": false,
+      "constant": "UNUSED_K9870",
+      "function": "unusedHelperca4e",
+      "op": "dead_code"
+    },
+    {
+      "contracts": [
+        "Wallet"
+      ],
+      "op": "reorder_members",
+      "seed": 11,
+      "storage_order_kept": true
+    },
+    {
+      "names": {
+        "UNUSED_K9870": "Vfeeb60",
+        "a": "vf11838",
+        "bonusCodes": "vab7286",
+        "c": "v64f8d9",
+        "idx": "v598c49",
+        "owner": "v549b99",
+        "unusedHelperca4e": "v83b5e0"
+      },
+      "op": "rename",
+      "renamed": 7,
+      "seed": 11
+    },
+    {
+      "add_comments": false,
+      "blank_lines": 1,
+      "indent": "4 spaces",
+      "op": "format",
+      "strip_comments": true
+    }
+  ],
+  "schema": "amasca.variant/v1",
+  "solc": "0.4.25",
+  "status": "accepted",
+  "validation": {
+    "legitimate": {
+      "faulty": {
+        "failed": [],
+        "passed": true
+      },
+      "patched": {
+        "failed": [],
+        "passed": true
+      }
+    },
+    "note": "every replay violated on the faulty variant and the patched variant stayed clean; a variant recipe is not pinned, so it cannot confirm (base recipe also UNREVIEWED)",
+    "reference_outcome": {
+      "faulty": {
+        "attempt_id": "sb-arbitrary-location-write~v1.faulty.sb-arbitrary-location-write.20261208T183120Z.fe855e",
+        "environment_id": "env:sha256:bf6ad1876a988d7a4ed4374ab512c8136f64a2e6cf4bdedca7c9d7c0d33c9cb1",
+        "execution_status": "COMPLETED",
+        "manifest": "artifacts/p6-variants-20261208/verification/sb-arbitrary-location-write~v1.faulty.sb-arbitrary-location-write.20261208T183120Z.fe855e/manifest.json",
+        "manifest_valid": true,
+        "reason_code": "EVIDENCE_INCOMPLETE",
+        "replays_violated": [
+          true,
+          true
+        ],
+        "verdict": "UNCONFIRMED"
+      },
+      "patched": {
+        "attempt_id": "sb-arbitrary-location-write~v1.patched.sb-arbitrary-location-write.20261208T183134Z.499378",
+        "environment_id": "env:sha256:bf6ad1876a988d7a4ed4374ab512c8136f64a2e6cf4bdedca7c9d7c0d33c9cb1",
+        "execution_status": "COMPLETED",
+        "manifest": "artifacts/p6-variants-20261208/verification/sb-arbitrary-location-write~v1.patched.sb-arbitrary-location-write.20261208T183134Z.499378/manifest.json",
+        "manifest_valid": true,
+        "reason_code": "NO_VIOLATION_ESTABLISHED",
+        "replays_violated": [
+          false,
+          false
+        ],
+        "verdict": "UNCONFIRMED"
+      }
+    },
+    "run_id": "p6-variants-20261208",
+    "stages": [
+      "tried",
+      "compiled",
+      "selectors",
+      "legitimate",
+      "faulty_kept",
+      "patched_kept",
+      "accepted"
+    ],
+    "status": "accepted"
+  },
+  "variant_id": "v1"
+}

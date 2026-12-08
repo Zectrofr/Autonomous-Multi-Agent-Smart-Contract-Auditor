@@ -1,0 +1,71 @@
+{
+  "accounts": {
+    "actor": 9,
+    "deployer": 0,
+    "honest_users": [
+      1,
+      2
+    ]
+  },
+  "actor_model": {
+    "balance_edits": false,
+    "funding_wei": "10000000000000000000",
+    "gas_per_tx": 3000000,
+    "impersonation": false,
+    "max_steps": 4,
+    "node_management": false,
+    "privilege": "unprivileged_eoa",
+    "storage_edits": false
+  },
+  "aux": [],
+  "case_id": "swc-simple-ether-drain~v2.patched",
+  "description": "SimpleEtherDrain: withdrawAllAnyone has no access check, so any caller takes the whole balance (patched version, variant v2)",
+  "family_id": "fam:swc:simple-ether-drain",
+  "finding_id": "case:access-control:swc-simple-ether-drain~v2:patched",
+  "fixture": false,
+  "legitimate": {
+    "expect": {
+      "all_tx_ok": true,
+      "sender_received": "$target_balance",
+      "target_paid": "$target_balance"
+    },
+    "kind": "steps",
+    "steps": [
+      {
+        "args": [],
+        "from": "deployer",
+        "function": "withdrawAllAnyone()"
+      }
+    ]
+  },
+  "property_id": "ACCESS-INTEGRITY-02",
+  "property_params": {
+    "actor_roles": [],
+    "owner": null
+  },
+  "review": {
+    "date": null,
+    "reviewer": null,
+    "status": "UNREVIEWED"
+  },
+  "schema": "amasca.recipe/v2",
+  "setup": [
+    {
+      "from": "honest:0",
+      "function": null,
+      "value_wei": "5000000000000000000"
+    },
+    {
+      "from": "honest:1",
+      "function": null,
+      "value_wei": "5000000000000000000"
+    }
+  ],
+  "target": {
+    "contract": "SimpleEtherDrain",
+    "solc": "0.4.22",
+    "source": "verification/cases/swc-simple-ether-drain/variants/v2/patched.sol"
+  },
+  "template": "access-owner-integrity/v1",
+  "variant": "patched"
+}

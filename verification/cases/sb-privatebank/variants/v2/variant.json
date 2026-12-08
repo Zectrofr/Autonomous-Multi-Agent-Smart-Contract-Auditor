@@ -1,0 +1,119 @@
+{
+  "base_case_id": "sb-privatebank",
+  "class": "reentrancy",
+  "family_id": "fam:smartbugs:honeypot-cashout-log",
+  "files": {
+    "faulty": {
+      "base_sha256": "bcd0fdfad9f6594fdbc940967321856490ed4bffbe8b6ab9c75c6b85072528a5",
+      "path": "verification/cases/sb-privatebank/variants/v2/faulty.sol",
+      "sha256": "8d82d591cb351ee85d7ec0b1633ca2e2b85c567538b5117069e77cb6d8a4ef0d"
+    },
+    "patched": {
+      "base_sha256": "b627764e1f58590a489acbac094796f56ee6f9dde298aca9b740d539eb5a3804",
+      "path": "verification/cases/sb-privatebank/variants/v2/patched.sol",
+      "sha256": "81c6af491cb7c5d6187a422d34ec0edfc9f58207f1d4cb46d651ded255d50cd6"
+    },
+    "recipe.faulty": {
+      "path": "verification/cases/sb-privatebank/variants/v2/recipe.faulty.json",
+      "sha256": "b9814e0d581da878933a7da7e13b6d5dc89dfcef53166264b47e4289e6ae7333"
+    },
+    "recipe.patched": {
+      "path": "verification/cases/sb-privatebank/variants/v2/recipe.patched.json",
+      "sha256": "3c28c08321aa01f13d6fde099016afb8e765b3b61281d93d4cce75f11e019832"
+    }
+  },
+  "rewrites": [
+    {
+      "function": "CashOut",
+      "helper": "CashOutStepcbb6",
+      "op": "split_function"
+    },
+    {
+      "called": false,
+      "constant": "UNUSED_KEC40",
+      "function": "unusedHelper2b32",
+      "op": "dead_code"
+    },
+    {
+      "names": {
+        "CashOutStepcbb6": "V9fa0a6",
+        "LastMsg": "Vaee15f",
+        "TransferLog": "V0c8406",
+        "UNUSED_KEC40": "V09139d",
+        "_adr": "V4ba53f",
+        "_am": "V4cef8d",
+        "_data": "V637880",
+        "_log": "V6bcc46",
+        "_val": "Va9fe0d",
+        "a": "v986389",
+        "unusedHelper2b32": "vf135ee"
+      },
+      "op": "rename",
+      "renamed": 11,
+      "seed": 22
+    },
+    {
+      "add_comments": true,
+      "blank_lines": 0,
+      "indent": "tab",
+      "op": "format",
+      "strip_comments": true
+    }
+  ],
+  "schema": "amasca.variant/v1",
+  "solc": "0.4.19",
+  "status": "accepted",
+  "validation": {
+    "legitimate": {
+      "faulty": {
+        "failed": [],
+        "passed": true
+      },
+      "patched": {
+        "failed": [],
+        "passed": true
+      }
+    },
+    "note": "every replay violated on the faulty variant and the patched variant stayed clean; a variant recipe is not pinned, so it cannot confirm (base recipe also UNREVIEWED)",
+    "reference_outcome": {
+      "faulty": {
+        "attempt_id": "sb-privatebank~v2.faulty.sb-privatebank.20261208T182126Z.7119c5",
+        "environment_id": "env:sha256:5ea54b56f302e7e1e3f6746d04e2775e86baa9035b8851dddb64ac5fb18a16f0",
+        "execution_status": "COMPLETED",
+        "manifest": "artifacts/p6-variants-20261208/verification/sb-privatebank~v2.faulty.sb-privatebank.20261208T182126Z.7119c5/manifest.json",
+        "manifest_valid": true,
+        "reason_code": "EVIDENCE_INCOMPLETE",
+        "replays_violated": [
+          true,
+          true
+        ],
+        "verdict": "UNCONFIRMED"
+      },
+      "patched": {
+        "attempt_id": "sb-privatebank~v2.patched.sb-privatebank.20261208T182140Z.35b7c5",
+        "environment_id": "env:sha256:5ea54b56f302e7e1e3f6746d04e2775e86baa9035b8851dddb64ac5fb18a16f0",
+        "execution_status": "COMPLETED",
+        "manifest": "artifacts/p6-variants-20261208/verification/sb-privatebank~v2.patched.sb-privatebank.20261208T182140Z.35b7c5/manifest.json",
+        "manifest_valid": true,
+        "reason_code": "NO_VIOLATION_ESTABLISHED",
+        "replays_violated": [
+          false,
+          false
+        ],
+        "verdict": "UNCONFIRMED"
+      }
+    },
+    "run_id": "p6-variants-20261208",
+    "stages": [
+      "tried",
+      "compiled",
+      "selectors",
+      "legitimate",
+      "faulty_kept",
+      "patched_kept",
+      "accepted"
+    ],
+    "status": "accepted"
+  },
+  "variant_id": "v2"
+}

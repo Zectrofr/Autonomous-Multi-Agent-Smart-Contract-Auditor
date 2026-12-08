@@ -1,0 +1,118 @@
+{
+  "base_case_id": "sb-wallet-02-refund-nosub",
+  "class": "access-control",
+  "family_id": "fam:smartbugs:wallet-series",
+  "files": {
+    "faulty": {
+      "base_sha256": "3bf849eea5a234dcf2755aa526f934b3edfa560ee7eac3d70385887e3bc6ff79",
+      "path": "verification/cases/sb-wallet-02-refund-nosub/variants/v1/faulty.sol",
+      "sha256": "0856b60238cd11347fc00cec7148bb29a10865c2857d70ba35bf07b7bf3ff44b"
+    },
+    "patched": {
+      "base_sha256": "3b7503db745f3791a8e72b39f5138676518228d9a666c7820a53c7605dd7ff67",
+      "path": "verification/cases/sb-wallet-02-refund-nosub/variants/v1/patched.sol",
+      "sha256": "3cc267086418481e010bba6aadb57713e7e1116cf5ae8839720d455950cede6b"
+    },
+    "recipe.faulty": {
+      "path": "verification/cases/sb-wallet-02-refund-nosub/variants/v1/recipe.faulty.json",
+      "sha256": "c955e0beaa58667a1a6024fb5182602a3328da2eec42598d7f1736980058a01f"
+    },
+    "recipe.patched": {
+      "path": "verification/cases/sb-wallet-02-refund-nosub/variants/v1/recipe.patched.json",
+      "sha256": "70339fd117013087e03d108859ebd0446c0cc30333c6a816a648afd848f62f60"
+    }
+  },
+  "rewrites": [
+    {
+      "called": false,
+      "constant": "UNUSED_K9B53",
+      "function": "unusedHelper27e6",
+      "op": "dead_code"
+    },
+    {
+      "contracts": [
+        "Wallet"
+      ],
+      "op": "reorder_members",
+      "seed": 11,
+      "storage_order_kept": true
+    },
+    {
+      "names": {
+        "UNUSED_K9B53": "Vdc10d7",
+        "a": "vf11838",
+        "amount": "v85a101",
+        "balances": "v2cb8fe",
+        "creator": "v496e30",
+        "to": "vb8a3bc",
+        "unusedHelper27e6": "vc86284"
+      },
+      "op": "rename",
+      "renamed": 7,
+      "seed": 11
+    },
+    {
+      "add_comments": false,
+      "blank_lines": 1,
+      "indent": "4 spaces",
+      "op": "format",
+      "strip_comments": true
+    }
+  ],
+  "schema": "amasca.variant/v1",
+  "solc": "0.4.24",
+  "status": "accepted",
+  "validation": {
+    "legitimate": {
+      "faulty": {
+        "failed": [],
+        "passed": true
+      },
+      "patched": {
+        "failed": [],
+        "passed": true
+      }
+    },
+    "note": "every replay violated on the faulty variant and the patched variant stayed clean; a variant recipe is not pinned, so it cannot confirm (base recipe also UNREVIEWED)",
+    "reference_outcome": {
+      "faulty": {
+        "attempt_id": "sb-wallet-02-refund-nosub~v1.faulty.sb-wallet-02-refund-nosub.20261208T182959Z.e81f74",
+        "environment_id": "env:sha256:a6ca3a28b140094b1fbe0558f82f8167bf6dbf1fd93bedcddd6516d847cfc6b5",
+        "execution_status": "COMPLETED",
+        "manifest": "artifacts/p6-variants-20261208/verification/sb-wallet-02-refund-nosub~v1.faulty.sb-wallet-02-refund-nosub.20261208T182959Z.e81f74/manifest.json",
+        "manifest_valid": true,
+        "reason_code": "EVIDENCE_INCOMPLETE",
+        "replays_violated": [
+          true,
+          true
+        ],
+        "verdict": "UNCONFIRMED"
+      },
+      "patched": {
+        "attempt_id": "sb-wallet-02-refund-nosub~v1.patched.sb-wallet-02-refund-nosub.20261208T183013Z.7054bf",
+        "environment_id": "env:sha256:a6ca3a28b140094b1fbe0558f82f8167bf6dbf1fd93bedcddd6516d847cfc6b5",
+        "execution_status": "COMPLETED",
+        "manifest": "artifacts/p6-variants-20261208/verification/sb-wallet-02-refund-nosub~v1.patched.sb-wallet-02-refund-nosub.20261208T183013Z.7054bf/manifest.json",
+        "manifest_valid": true,
+        "reason_code": "NO_VIOLATION_ESTABLISHED",
+        "replays_violated": [
+          false,
+          false
+        ],
+        "verdict": "UNCONFIRMED"
+      }
+    },
+    "run_id": "p6-variants-20261208",
+    "stages": [
+      "tried",
+      "compiled",
+      "selectors",
+      "legitimate",
+      "faulty_kept",
+      "patched_kept",
+      "accepted"
+    ],
+    "status": "accepted"
+  },
+  "variant_id": "v1"
+}

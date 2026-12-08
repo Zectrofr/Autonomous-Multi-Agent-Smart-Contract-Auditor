@@ -1,0 +1,84 @@
+{
+  "accounts": {
+    "actor": 9,
+    "deployer": 0,
+    "honest_users": [
+      1,
+      2
+    ]
+  },
+  "actor_model": {
+    "balance_edits": false,
+    "funding_wei": "10000000000000000000",
+    "gas_per_tx": 3000000,
+    "impersonation": false,
+    "max_steps": 4,
+    "node_management": false,
+    "privilege": "unprivileged_eoa",
+    "storage_edits": false
+  },
+  "aux": [],
+  "case_id": "sb-simple-dao~v2.faulty",
+  "description": "SimpleDAO: withdraw(amount) pays before reducing credit (faulty version, variant v2)",
+  "family_id": "fam:smartbugs:simple-dao",
+  "finding_id": "case:reentrancy:sb-simple-dao~v2:faulty",
+  "fixture": false,
+  "legitimate": {
+    "expect": {
+      "all_tx_ok": true,
+      "oracle_not_violated": true,
+      "recorded_after": "0",
+      "sender_received": "$recorded:0",
+      "target_paid": "$recorded:0"
+    },
+    "kind": "steps",
+    "steps": [
+      {
+        "args": [
+          "$recorded:0"
+        ],
+        "from": "honest:0",
+        "function": "withdraw(uint256)"
+      }
+    ]
+  },
+  "property_id": "HONEST-DEPOSITOR-SOLVENCY-02",
+  "property_params": {
+    "recorded": {
+      "kind": "call",
+      "signature": "credit(address)",
+      "word": 0
+    }
+  },
+  "review": {
+    "date": null,
+    "reviewer": null,
+    "status": "UNREVIEWED"
+  },
+  "schema": "amasca.recipe/v2",
+  "setup": [
+    {
+      "args": [
+        "$honest:0"
+      ],
+      "from": "honest:0",
+      "function": "donate(address)",
+      "value_wei": "5000000000000000000"
+    },
+    {
+      "args": [
+        "$honest:1"
+      ],
+      "from": "honest:1",
+      "function": "donate(address)",
+      "value_wei": "5000000000000000000"
+    }
+  ],
+  "target": {
+    "contract": "SimpleDAO",
+    "solc": "0.4.11",
+    "source": "verification/cases/sb-simple-dao/variants/v2/faulty.sol"
+  },
+  "template": "reentrancy-honest-solvency/v1",
+  "variant": "faulty"
+}

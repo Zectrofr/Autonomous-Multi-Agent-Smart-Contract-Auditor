@@ -1,0 +1,123 @@
+{
+  "base_case_id": "sb-personal-bank",
+  "class": "reentrancy",
+  "family_id": "fam:smartbugs:honeypot-collect-logfile",
+  "files": {
+    "faulty": {
+      "base_sha256": "0196d033850b295690465d0f7d2baae8b3570df29c9d03d507496b45155a84e5",
+      "path": "verification/cases/sb-personal-bank/variants/v1/faulty.sol",
+      "sha256": "bc0a4faca4364dc7a52ce9584185e89aeec9c9806ec093ae2920f1813f53cedf"
+    },
+    "patched": {
+      "base_sha256": "5151698831389cbd2a0d3f0c1fb523f0452786bf168ddd3522ccc70f67d39254",
+      "path": "verification/cases/sb-personal-bank/variants/v1/patched.sol",
+      "sha256": "fb4d91c78127e1850767a0d0fd96f7504bd8a8f8929ab29b1dd84e1030c417b7"
+    },
+    "recipe.faulty": {
+      "path": "verification/cases/sb-personal-bank/variants/v1/recipe.faulty.json",
+      "sha256": "ea7c82d061dbb22721b6cb5b2f8cf9c57a4e82db723433a7216c5118ba974117"
+    },
+    "recipe.patched": {
+      "path": "verification/cases/sb-personal-bank/variants/v1/recipe.patched.json",
+      "sha256": "8d7e88cf731205d60e9f0d4cf96b9947e010af1e5aa8ecf74f4f11eca10efb43"
+    }
+  },
+  "rewrites": [
+    {
+      "called": false,
+      "constant": "UNUSED_K2D4C",
+      "function": "unusedHelperc40f",
+      "op": "dead_code"
+    },
+    {
+      "contracts": [
+        "PERSONAL_BANK",
+        "LogFile"
+      ],
+      "op": "reorder_members",
+      "seed": 11,
+      "storage_order_kept": true
+    },
+    {
+      "names": {
+        "LastMsg": "Vccbf68",
+        "Log": "V2fe1f7",
+        "UNUSED_K2D4C": "V1fa3e0",
+        "_adr": "V964eb1",
+        "_am": "V1baf1c",
+        "_data": "V9a87dd",
+        "_log": "V9f3a3b",
+        "_val": "V756f97",
+        "a": "vf11838",
+        "intitalized": "v502f69",
+        "unusedHelperc40f": "ve7782e"
+      },
+      "op": "rename",
+      "renamed": 11,
+      "seed": 11
+    },
+    {
+      "add_comments": false,
+      "blank_lines": 1,
+      "indent": "4 spaces",
+      "op": "format",
+      "strip_comments": true
+    }
+  ],
+  "schema": "amasca.variant/v1",
+  "solc": "0.4.19",
+  "status": "accepted",
+  "validation": {
+    "legitimate": {
+      "faulty": {
+        "failed": [],
+        "passed": true
+      },
+      "patched": {
+        "failed": [],
+        "passed": true
+      }
+    },
+    "note": "every replay violated on the faulty variant and the patched variant stayed clean; a variant recipe is not pinned, so it cannot confirm (base recipe also UNREVIEWED)",
+    "reference_outcome": {
+      "faulty": {
+        "attempt_id": "sb-personal-bank~v1.faulty.sb-personal-bank.20261208T182212Z.886348",
+        "environment_id": "env:sha256:5ea54b56f302e7e1e3f6746d04e2775e86baa9035b8851dddb64ac5fb18a16f0",
+        "execution_status": "COMPLETED",
+        "manifest": "artifacts/p6-variants-20261208/verification/sb-personal-bank~v1.faulty.sb-personal-bank.20261208T182212Z.886348/manifest.json",
+        "manifest_valid": true,
+        "reason_code": "EVIDENCE_INCOMPLETE",
+        "replays_violated": [
+          true,
+          true
+        ],
+        "verdict": "UNCONFIRMED"
+      },
+      "patched": {
+        "attempt_id": "sb-personal-bank~v1.patched.sb-personal-bank.20261208T182227Z.3a9a78",
+        "environment_id": "env:sha256:5ea54b56f302e7e1e3f6746d04e2775e86baa9035b8851dddb64ac5fb18a16f0",
+        "execution_status": "COMPLETED",
+        "manifest": "artifacts/p6-variants-20261208/verification/sb-personal-bank~v1.patched.sb-personal-bank.20261208T182227Z.3a9a78/manifest.json",
+        "manifest_valid": true,
+        "reason_code": "NO_VIOLATION_ESTABLISHED",
+        "replays_violated": [
+          false,
+          false
+        ],
+        "verdict": "UNCONFIRMED"
+      }
+    },
+    "run_id": "p6-variants-20261208",
+    "stages": [
+      "tried",
+      "compiled",
+      "selectors",
+      "legitimate",
+      "faulty_kept",
+      "patched_kept",
+      "accepted"
+    ],
+    "status": "accepted"
+  },
+  "variant_id": "v1"
+}

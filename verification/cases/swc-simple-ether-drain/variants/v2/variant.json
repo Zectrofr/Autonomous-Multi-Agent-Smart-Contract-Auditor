@@ -1,0 +1,112 @@
+{
+  "base_case_id": "swc-simple-ether-drain",
+  "class": "access-control",
+  "family_id": "fam:swc:simple-ether-drain",
+  "files": {
+    "faulty": {
+      "base_sha256": "3c0305787bcb4487ddbf6ee6ee8ce78d32b9f1cba910f59a87712b1fc96d5de8",
+      "path": "verification/cases/swc-simple-ether-drain/variants/v2/faulty.sol",
+      "sha256": "603b066d0507a783d3bf1083b8d7561e1957546fcfdaffc4ea31e56b757418c9"
+    },
+    "patched": {
+      "base_sha256": "91679a305a817cdfb2078d7cb8f39fb9ff15b58c64fe105106fb7836bc5cf2bf",
+      "path": "verification/cases/swc-simple-ether-drain/variants/v2/patched.sol",
+      "sha256": "79ba950463304a8b597680ffaf3f0847ab516dedbfa3b465572348ef8693ddaf"
+    },
+    "recipe.faulty": {
+      "path": "verification/cases/swc-simple-ether-drain/variants/v2/recipe.faulty.json",
+      "sha256": "b515b91f166a3010c8ace61c3e8b48d8741fba1a95078cf30a07de15c2111b8f"
+    },
+    "recipe.patched": {
+      "path": "verification/cases/swc-simple-ether-drain/variants/v2/recipe.patched.json",
+      "sha256": "14942837edbf23e9c2b48ab568bc11664933ead9052308bf8e8d6c1c2d841a35"
+    }
+  },
+  "rewrites": [
+    {
+      "function": "withdrawAllAnyone",
+      "helper": "withdrawAllAnyoneStep6355",
+      "op": "split_function"
+    },
+    {
+      "called": false,
+      "constant": "UNUSED_K2756",
+      "function": "unusedHelpere89c",
+      "op": "dead_code"
+    },
+    {
+      "names": {
+        "UNUSED_K2756": "V813820",
+        "a": "v986389",
+        "unusedHelpere89c": "v420f3c",
+        "withdrawAllAnyoneStep6355": "v3f2571"
+      },
+      "op": "rename",
+      "renamed": 4,
+      "seed": 22
+    },
+    {
+      "add_comments": true,
+      "blank_lines": 0,
+      "indent": "tab",
+      "op": "format",
+      "strip_comments": true
+    }
+  ],
+  "schema": "amasca.variant/v1",
+  "solc": "0.4.22",
+  "status": "accepted",
+  "validation": {
+    "legitimate": {
+      "faulty": {
+        "failed": [],
+        "passed": true
+      },
+      "patched": {
+        "failed": [],
+        "passed": true
+      }
+    },
+    "note": "every replay violated on the faulty variant and the patched variant stayed clean; a variant recipe is not pinned, so it cannot confirm (base recipe also UNREVIEWED)",
+    "reference_outcome": {
+      "faulty": {
+        "attempt_id": "swc-simple-ether-drain~v2.faulty.swc-simple-ether-drain.20261208T183832Z.1534bf",
+        "environment_id": "env:sha256:a5c68b8f0c6d83ae6cd62c6ec97439386e4074950dedf38e57970e30811b414d",
+        "execution_status": "COMPLETED",
+        "manifest": "artifacts/p6-variants-20261208/verification/swc-simple-ether-drain~v2.faulty.swc-simple-ether-drain.20261208T183832Z.1534bf/manifest.json",
+        "manifest_valid": true,
+        "reason_code": "EVIDENCE_INCOMPLETE",
+        "replays_violated": [
+          true,
+          true
+        ],
+        "verdict": "UNCONFIRMED"
+      },
+      "patched": {
+        "attempt_id": "swc-simple-ether-drain~v2.patched.swc-simple-ether-drain.20261208T183844Z.5f1cfe",
+        "environment_id": "env:sha256:a5c68b8f0c6d83ae6cd62c6ec97439386e4074950dedf38e57970e30811b414d",
+        "execution_status": "COMPLETED",
+        "manifest": "artifacts/p6-variants-20261208/verification/swc-simple-ether-drain~v2.patched.swc-simple-ether-drain.20261208T183844Z.5f1cfe/manifest.json",
+        "manifest_valid": true,
+        "reason_code": "NO_VIOLATION_ESTABLISHED",
+        "replays_violated": [
+          false,
+          false
+        ],
+        "verdict": "UNCONFIRMED"
+      }
+    },
+    "run_id": "p6-variants-20261208",
+    "stages": [
+      "tried",
+      "compiled",
+      "selectors",
+      "legitimate",
+      "faulty_kept",
+      "patched_kept",
+      "accepted"
+    ],
+    "status": "accepted"
+  },
+  "variant_id": "v2"
+}

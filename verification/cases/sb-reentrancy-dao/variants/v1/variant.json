@@ -1,0 +1,117 @@
+{
+  "base_case_id": "sb-reentrancy-dao",
+  "class": "reentrancy",
+  "family_id": "fam:smartbugs:reentrancy-dao",
+  "files": {
+    "faulty": {
+      "base_sha256": "e507ae792671a38307734b38b8d35abf062a7e78889e0178f8647838a2527dd2",
+      "path": "verification/cases/sb-reentrancy-dao/variants/v1/faulty.sol",
+      "sha256": "4a1d071dcd61cdb31e65eb67b0eea7ae0711f5bb45adc02d9dfad4fc96ddef89"
+    },
+    "patched": {
+      "base_sha256": "80670b1e6aeee117aefdd4e80a7b88afb32620b838a11a42939c1480bf34094a",
+      "path": "verification/cases/sb-reentrancy-dao/variants/v1/patched.sol",
+      "sha256": "dd3574889a97c1a0cae8209d3b059cafdd32d9ce939345d413ea7bac817e2595"
+    },
+    "recipe.faulty": {
+      "path": "verification/cases/sb-reentrancy-dao/variants/v1/recipe.faulty.json",
+      "sha256": "b7ee66c9e6bfdb6c96f0becdcf9d95b7be6a4a5c1d7519bd073b89bf68417b17"
+    },
+    "recipe.patched": {
+      "path": "verification/cases/sb-reentrancy-dao/variants/v1/recipe.patched.json",
+      "sha256": "2e32599d5d2771cbec9bbdcd941987d656fbf969b4bf65d2e5e2dcfa57e5a4fe"
+    }
+  },
+  "rewrites": [
+    {
+      "called": false,
+      "constant": "UNUSED_K7C80",
+      "function": "unusedHelpera65f",
+      "op": "dead_code"
+    },
+    {
+      "contracts": [
+        "ReentrancyDAO"
+      ],
+      "op": "reorder_members",
+      "seed": 11,
+      "storage_order_kept": true
+    },
+    {
+      "names": {
+        "UNUSED_K7C80": "Vb37564",
+        "a": "vf11838",
+        "callResult": "v076dc4",
+        "credit": "va09112",
+        "oCredit": "v6aa917",
+        "unusedHelpera65f": "vccefcf"
+      },
+      "op": "rename",
+      "renamed": 6,
+      "seed": 11
+    },
+    {
+      "add_comments": false,
+      "blank_lines": 1,
+      "indent": "4 spaces",
+      "op": "format",
+      "strip_comments": true
+    }
+  ],
+  "schema": "amasca.variant/v1",
+  "solc": "0.4.19",
+  "status": "accepted",
+  "validation": {
+    "legitimate": {
+      "faulty": {
+        "failed": [],
+        "passed": true
+      },
+      "patched": {
+        "failed": [],
+        "passed": true
+      }
+    },
+    "note": "every replay violated on the faulty variant and the patched variant stayed clean; a variant recipe is not pinned, so it cannot confirm (base recipe also UNREVIEWED)",
+    "reference_outcome": {
+      "faulty": {
+        "attempt_id": "sb-reentrancy-dao~v1.faulty.sb-reentrancy-dao.20261208T181648Z.7e260f",
+        "environment_id": "env:sha256:5ea54b56f302e7e1e3f6746d04e2775e86baa9035b8851dddb64ac5fb18a16f0",
+        "execution_status": "COMPLETED",
+        "manifest": "artifacts/p6-variants-20261208/verification/sb-reentrancy-dao~v1.faulty.sb-reentrancy-dao.20261208T181648Z.7e260f/manifest.json",
+        "manifest_valid": true,
+        "reason_code": "EVIDENCE_INCOMPLETE",
+        "replays_violated": [
+          true,
+          true
+        ],
+        "verdict": "UNCONFIRMED"
+      },
+      "patched": {
+        "attempt_id": "sb-reentrancy-dao~v1.patched.sb-reentrancy-dao.20261208T181701Z.82172c",
+        "environment_id": "env:sha256:5ea54b56f302e7e1e3f6746d04e2775e86baa9035b8851dddb64ac5fb18a16f0",
+        "execution_status": "COMPLETED",
+        "manifest": "artifacts/p6-variants-20261208/verification/sb-reentrancy-dao~v1.patched.sb-reentrancy-dao.20261208T181701Z.82172c/manifest.json",
+        "manifest_valid": true,
+        "reason_code": "NO_VIOLATION_ESTABLISHED",
+        "replays_violated": [
+          false,
+          false
+        ],
+        "verdict": "UNCONFIRMED"
+      }
+    },
+    "run_id": "p6-variants-20261208",
+    "stages": [
+      "tried",
+      "compiled",
+      "selectors",
+      "legitimate",
+      "faulty_kept",
+      "patched_kept",
+      "accepted"
+    ],
+    "status": "accepted"
+  },
+  "variant_id": "v1"
+}

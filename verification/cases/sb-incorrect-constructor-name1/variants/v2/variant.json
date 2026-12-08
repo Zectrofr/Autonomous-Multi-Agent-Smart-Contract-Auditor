@@ -1,0 +1,120 @@
+{
+  "base_case_id": "sb-incorrect-constructor-name1",
+  "class": "access-control",
+  "family_id": "fam:smartbugs:incorrect-constructor-name",
+  "files": {
+    "faulty": {
+      "base_sha256": "d918731cebddf34ad385dd799691237e0ec1aab09f34ce7eb6bbe83ec86cd8c8",
+      "path": "verification/cases/sb-incorrect-constructor-name1/variants/v2/faulty.sol",
+      "sha256": "b5743f2b464394a937487b5043c94f6a2eb149195a9cb871b4cb42bee23e5b27"
+    },
+    "patched": {
+      "base_sha256": "9a8c754d8dca63cddbec1c254e00fb8da282fe53184de8b0e8e34f52b54e7688",
+      "path": "verification/cases/sb-incorrect-constructor-name1/variants/v2/patched.sol",
+      "sha256": "7a6c80a57acb5a36734f5acd10f6210b32258e734ec87cb4f5084b0010248491"
+    },
+    "recipe.faulty": {
+      "path": "verification/cases/sb-incorrect-constructor-name1/variants/v2/recipe.faulty.json",
+      "sha256": "5e367414223673adc362c9dea615e36242e8cc41defb09d10441128019897b2e"
+    },
+    "recipe.patched": {
+      "path": "verification/cases/sb-incorrect-constructor-name1/variants/v2/recipe.patched.json",
+      "sha256": "a26398b5452c3b27b392375afb8f6a996f2ad0bf3196248da857750a9e2ae314"
+    }
+  },
+  "rewrites": [
+    {
+      "function": "withdraw",
+      "helper": "withdrawStep3ca1",
+      "op": "split_function"
+    },
+    {
+      "inlined": [
+        "onlyowner->withdraw"
+      ],
+      "op": "inline_modifier"
+    },
+    {
+      "called": false,
+      "constant": "UNUSED_K03C0",
+      "function": "unusedHelper705a",
+      "op": "dead_code"
+    },
+    {
+      "names": {
+        "UNUSED_K03C0": "V95d724",
+        "a": "v986389",
+        "onlyowner": "v4604a3",
+        "owner": "vfbd8c5",
+        "unusedHelper705a": "vb4b897",
+        "withdrawStep3ca1": "vbe1014"
+      },
+      "op": "rename",
+      "renamed": 6,
+      "seed": 22
+    },
+    {
+      "add_comments": true,
+      "blank_lines": 0,
+      "indent": "tab",
+      "op": "format",
+      "strip_comments": true
+    }
+  ],
+  "schema": "amasca.variant/v1",
+  "solc": "0.4.24",
+  "status": "accepted",
+  "validation": {
+    "legitimate": {
+      "faulty": {
+        "failed": [],
+        "passed": true
+      },
+      "patched": {
+        "failed": [],
+        "passed": true
+      }
+    },
+    "note": "every replay violated on the faulty variant and the patched variant stayed clean; a variant recipe is not pinned, so it cannot confirm (base recipe also UNREVIEWED)",
+    "reference_outcome": {
+      "faulty": {
+        "attempt_id": "sb-incorrect-constructor-name1~v2.faulty.sb-incorrect-constructor-name1.20261208T182414Z.9f7217",
+        "environment_id": "env:sha256:a6ca3a28b140094b1fbe0558f82f8167bf6dbf1fd93bedcddd6516d847cfc6b5",
+        "execution_status": "COMPLETED",
+        "manifest": "artifacts/p6-variants-20261208/verification/sb-incorrect-constructor-name1~v2.faulty.sb-incorrect-constructor-name1.20261208T182414Z.9f7217/manifest.json",
+        "manifest_valid": true,
+        "reason_code": "EVIDENCE_INCOMPLETE",
+        "replays_violated": [
+          true,
+          true
+        ],
+        "verdict": "UNCONFIRMED"
+      },
+      "patched": {
+        "attempt_id": "sb-incorrect-constructor-name1~v2.patched.sb-incorrect-constructor-name1.20261208T182427Z.c9f0df",
+        "environment_id": "env:sha256:a6ca3a28b140094b1fbe0558f82f8167bf6dbf1fd93bedcddd6516d847cfc6b5",
+        "execution_status": "COMPLETED",
+        "manifest": "artifacts/p6-variants-20261208/verification/sb-incorrect-constructor-name1~v2.patched.sb-incorrect-constructor-name1.20261208T182427Z.c9f0df/manifest.json",
+        "manifest_valid": true,
+        "reason_code": "NO_VIOLATION_ESTABLISHED",
+        "replays_violated": [
+          false,
+          false
+        ],
+        "verdict": "UNCONFIRMED"
+      }
+    },
+    "run_id": "p6-variants-20261208",
+    "stages": [
+      "tried",
+      "compiled",
+      "selectors",
+      "legitimate",
+      "faulty_kept",
+      "patched_kept",
+      "accepted"
+    ],
+    "status": "accepted"
+  },
+  "variant_id": "v2"
+}

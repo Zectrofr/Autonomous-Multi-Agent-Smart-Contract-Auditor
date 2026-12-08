@@ -1,0 +1,115 @@
+{
+  "base_case_id": "eth-fallback",
+  "class": "access-control",
+  "family_id": "fam:ethernaut:fallback",
+  "files": {
+    "faulty": {
+      "base_sha256": "f1999ba65da738e55792593fe7e86c81f862da783d1def120738b7e6c5d98675",
+      "path": "verification/cases/eth-fallback/variants/v1/faulty.sol",
+      "sha256": "bb35515c3a887d89ff91bb3ad79fe93a678a6493831eaeaa1ce49a4494fe9b5b"
+    },
+    "patched": {
+      "base_sha256": "26a1594db1b4b059bbe57d443d535021616a7b1a5e1fa8da17545d3418c4f45a",
+      "path": "verification/cases/eth-fallback/variants/v1/patched.sol",
+      "sha256": "ee6920662143a865a3ae0819caf98900eb2559006f4f4317d11d01a471ecb335"
+    },
+    "recipe.faulty": {
+      "path": "verification/cases/eth-fallback/variants/v1/recipe.faulty.json",
+      "sha256": "2bfd0dc037a6b10e6ae2953be35442362c639c7738f9b2627a7cd314a1b48a0f"
+    },
+    "recipe.patched": {
+      "path": "verification/cases/eth-fallback/variants/v1/recipe.patched.json",
+      "sha256": "e6865fcd48fadcc9ecd3dac8254a9c4393706b8bb29cab207d97fde6758f2f9c"
+    }
+  },
+  "rewrites": [
+    {
+      "called": false,
+      "constant": "UNUSED_K9D8A",
+      "function": "unusedHelper33de",
+      "op": "dead_code"
+    },
+    {
+      "contracts": [
+        "Fallback"
+      ],
+      "op": "reorder_members",
+      "seed": 11,
+      "storage_order_kept": true
+    },
+    {
+      "names": {
+        "UNUSED_K9D8A": "V904f5d",
+        "a": "vf11838",
+        "onlyOwner": "vb3645b",
+        "unusedHelper33de": "v3a1f5a"
+      },
+      "op": "rename",
+      "renamed": 4,
+      "seed": 11
+    },
+    {
+      "add_comments": false,
+      "blank_lines": 1,
+      "indent": "4 spaces",
+      "op": "format",
+      "strip_comments": true
+    }
+  ],
+  "schema": "amasca.variant/v1",
+  "solc": "0.8.28",
+  "status": "accepted",
+  "validation": {
+    "legitimate": {
+      "faulty": {
+        "failed": [],
+        "passed": true
+      },
+      "patched": {
+        "failed": [],
+        "passed": true
+      }
+    },
+    "note": "every replay violated on the faulty variant and the patched variant stayed clean; a variant recipe is not pinned, so it cannot confirm (base recipe also UNREVIEWED)",
+    "reference_outcome": {
+      "faulty": {
+        "attempt_id": "eth-fallback~v1.faulty.eth-fallback.20261208T184156Z.70869b",
+        "environment_id": "env:sha256:27329308a54c23bfaaec8e880f99bfd4869fc134a1820138f1d4afdf0ce02c0e",
+        "execution_status": "COMPLETED",
+        "manifest": "artifacts/p6-variants-20261208/verification/eth-fallback~v1.faulty.eth-fallback.20261208T184156Z.70869b/manifest.json",
+        "manifest_valid": true,
+        "reason_code": "EVIDENCE_INCOMPLETE",
+        "replays_violated": [
+          true,
+          true
+        ],
+        "verdict": "UNCONFIRMED"
+      },
+      "patched": {
+        "attempt_id": "eth-fallback~v1.patched.eth-fallback.20261208T184210Z.99d164",
+        "environment_id": "env:sha256:27329308a54c23bfaaec8e880f99bfd4869fc134a1820138f1d4afdf0ce02c0e",
+        "execution_status": "COMPLETED",
+        "manifest": "artifacts/p6-variants-20261208/verification/eth-fallback~v1.patched.eth-fallback.20261208T184210Z.99d164/manifest.json",
+        "manifest_valid": true,
+        "reason_code": "NO_VIOLATION_ESTABLISHED",
+        "replays_violated": [
+          false,
+          false
+        ],
+        "verdict": "UNCONFIRMED"
+      }
+    },
+    "run_id": "p6-variants-20261208",
+    "stages": [
+      "tried",
+      "compiled",
+      "selectors",
+      "legitimate",
+      "faulty_kept",
+      "patched_kept",
+      "accepted"
+    ],
+    "status": "accepted"
+  },
+  "variant_id": "v1"
+}

@@ -1,0 +1,138 @@
+{
+  "base_case_id": "sb-rubixi",
+  "class": "access-control",
+  "family_id": "fam:smartbugs:rubixi",
+  "files": {
+    "faulty": {
+      "base_sha256": "a4c33aa1b035feff8e114e5afab6a15e524636d4ea4660459d3b5909272eabed",
+      "path": "verification/cases/sb-rubixi/variants/v2/faulty.sol",
+      "sha256": "17b9c5cf6c30e871d4cc4adee88233296b61510b3ea31842c483cf6a258a4a35"
+    },
+    "patched": {
+      "base_sha256": "15a49263ab6c5eac4343e1f6f3db081b73c9270094b13f6112c864060781b58b",
+      "path": "verification/cases/sb-rubixi/variants/v2/patched.sol",
+      "sha256": "e4cb075b7f094ef15f608a771a269f6482bc9c8ecf691b422c3b1951e4af0b68"
+    },
+    "recipe.faulty": {
+      "path": "verification/cases/sb-rubixi/variants/v2/recipe.faulty.json",
+      "sha256": "ca67c985492d6cdcca7c86f9ad4339b3960dd6312f378d19e211e664bd643753"
+    },
+    "recipe.patched": {
+      "path": "verification/cases/sb-rubixi/variants/v2/recipe.patched.json",
+      "sha256": "fdfc2efc0cbb8e6ad8736883f327e01b6aaaacf95cecd6e766c63544567c8375"
+    }
+  },
+  "rewrites": [
+    {
+      "function": "currentMultiplier",
+      "helper": "currentMultiplierStep7f48",
+      "op": "split_function"
+    },
+    {
+      "called": false,
+      "constant": "UNUSED_KE21B",
+      "function": "unusedHelper94d2",
+      "op": "dead_code"
+    },
+    {
+      "names": {
+        "Address": "V1ac52c",
+        "Payout": "V30e872",
+        "UNUSED_KE21B": "V90b79c",
+        "_amt": "V4fdae4",
+        "_fee": "Vc93034",
+        "_mult": "Va15eb1",
+        "_owner": "V61fd2b",
+        "_pcent": "Vdae740",
+        "a": "v986389",
+        "addPayout": "v89b809",
+        "balancePayout": "va40a3f",
+        "collectedFees": "v521aba",
+        "count": "v3de069",
+        "creator": "v1ba924",
+        "currentMultiplierStep7f48": "vfa3c2c",
+        "fee": "v5451e3",
+        "feePercent": "v515c53",
+        "fees": "v41f3ae",
+        "feesToCollect": "v6c5210",
+        "info": "vb7efc7",
+        "init": "vca3738",
+        "multiplier": "va00bd2",
+        "onlyowner": "v4604a3",
+        "orderInPyramid": "v2c2e92",
+        "participants": "v79c034",
+        "payoutOrder": "v833079",
+        "payoutToSend": "vd8c510",
+        "pyramidBalance": "v4d7248",
+        "pyramidMultiplier": "vc328a3",
+        "unusedHelper94d2": "va3719e"
+      },
+      "op": "rename",
+      "renamed": 30,
+      "seed": 22
+    },
+    {
+      "add_comments": true,
+      "blank_lines": 0,
+      "indent": "tab",
+      "op": "format",
+      "strip_comments": true
+    }
+  ],
+  "schema": "amasca.variant/v1",
+  "solc": "0.4.15",
+  "status": "accepted",
+  "validation": {
+    "legitimate": {
+      "faulty": {
+        "failed": [],
+        "passed": true
+      },
+      "patched": {
+        "failed": [],
+        "passed": true
+      }
+    },
+    "note": "every replay violated on the faulty variant and the patched variant stayed clean; a variant recipe is not pinned, so it cannot confirm (base recipe also UNREVIEWED)",
+    "reference_outcome": {
+      "faulty": {
+        "attempt_id": "sb-rubixi~v2.faulty.sb-rubixi.20261208T183432Z.755eb9",
+        "environment_id": "env:sha256:106cb5a8f0726634b71e555992fd7885148267ff3881695e6ce34cae1cec3853",
+        "execution_status": "COMPLETED",
+        "manifest": "artifacts/p6-variants-20261208/verification/sb-rubixi~v2.faulty.sb-rubixi.20261208T183432Z.755eb9/manifest.json",
+        "manifest_valid": true,
+        "reason_code": "EVIDENCE_INCOMPLETE",
+        "replays_violated": [
+          true,
+          true
+        ],
+        "verdict": "UNCONFIRMED"
+      },
+      "patched": {
+        "attempt_id": "sb-rubixi~v2.patched.sb-rubixi.20261208T183444Z.8db9ea",
+        "environment_id": "env:sha256:106cb5a8f0726634b71e555992fd7885148267ff3881695e6ce34cae1cec3853",
+        "execution_status": "COMPLETED",
+        "manifest": "artifacts/p6-variants-20261208/verification/sb-rubixi~v2.patched.sb-rubixi.20261208T183444Z.8db9ea/manifest.json",
+        "manifest_valid": true,
+        "reason_code": "NO_VIOLATION_ESTABLISHED",
+        "replays_violated": [
+          false,
+          false
+        ],
+        "verdict": "UNCONFIRMED"
+      }
+    },
+    "run_id": "p6-variants-20261208",
+    "stages": [
+      "tried",
+      "compiled",
+      "selectors",
+      "legitimate",
+      "faulty_kept",
+      "patched_kept",
+      "accepted"
+    ],
+    "status": "accepted"
+  },
+  "variant_id": "v2"
+}

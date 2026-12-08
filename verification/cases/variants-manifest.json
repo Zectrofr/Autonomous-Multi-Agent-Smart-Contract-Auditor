@@ -1,0 +1,432 @@
+{
+  "base_cases": 23,
+  "cases": [
+    {
+      "accepted": 2,
+      "case_id": "sb-reentrance",
+      "compiled": 2,
+      "exclusions": {},
+      "faulty_kept": 2,
+      "legit_ok": 2,
+      "patched_kept": 2,
+      "tried": 2,
+      "variants": {
+        "v1": "accepted",
+        "v2": "accepted"
+      }
+    },
+    {
+      "accepted": 2,
+      "case_id": "sb-simple-dao",
+      "compiled": 2,
+      "exclusions": {},
+      "faulty_kept": 2,
+      "legit_ok": 2,
+      "patched_kept": 2,
+      "tried": 2,
+      "variants": {
+        "v1": "accepted",
+        "v2": "accepted"
+      }
+    },
+    {
+      "accepted": 2,
+      "case_id": "sb-reentrancy-dao",
+      "compiled": 2,
+      "exclusions": {},
+      "faulty_kept": 2,
+      "legit_ok": 2,
+      "patched_kept": 2,
+      "tried": 2,
+      "variants": {
+        "v1": "accepted",
+        "v2": "accepted"
+      }
+    },
+    {
+      "accepted": 2,
+      "case_id": "sb-reentrancy-simple",
+      "compiled": 2,
+      "exclusions": {},
+      "faulty_kept": 2,
+      "legit_ok": 2,
+      "patched_kept": 2,
+      "tried": 2,
+      "variants": {
+        "v1": "accepted",
+        "v2": "accepted"
+      }
+    },
+    {
+      "accepted": 2,
+      "case_id": "sb-etherstore",
+      "compiled": 2,
+      "exclusions": {},
+      "faulty_kept": 2,
+      "legit_ok": 2,
+      "patched_kept": 2,
+      "tried": 2,
+      "variants": {
+        "v1": "accepted",
+        "v2": "accepted"
+      }
+    },
+    {
+      "accepted": 2,
+      "case_id": "sb-privatebank",
+      "compiled": 2,
+      "exclusions": {},
+      "faulty_kept": 2,
+      "legit_ok": 2,
+      "patched_kept": 2,
+      "tried": 2,
+      "variants": {
+        "v1": "accepted",
+        "v2": "accepted"
+      }
+    },
+    {
+      "accepted": 2,
+      "case_id": "sb-personal-bank",
+      "compiled": 2,
+      "exclusions": {},
+      "faulty_kept": 2,
+      "legit_ok": 2,
+      "patched_kept": 2,
+      "tried": 2,
+      "variants": {
+        "v1": "accepted",
+        "v2": "accepted"
+      }
+    },
+    {
+      "accepted": 2,
+      "case_id": "sb-incorrect-constructor-name1",
+      "compiled": 2,
+      "exclusions": {},
+      "faulty_kept": 2,
+      "legit_ok": 2,
+      "patched_kept": 2,
+      "tried": 2,
+      "variants": {
+        "v1": "accepted",
+        "v2": "accepted"
+      }
+    },
+    {
+      "accepted": 2,
+      "case_id": "sb-unprotected0",
+      "compiled": 2,
+      "exclusions": {},
+      "faulty_kept": 2,
+      "legit_ok": 2,
+      "patched_kept": 2,
+      "tried": 2,
+      "variants": {
+        "v1": "accepted",
+        "v2": "accepted"
+      }
+    },
+    {
+      "accepted": 2,
+      "case_id": "sb-multiowned",
+      "compiled": 2,
+      "exclusions": {},
+      "faulty_kept": 2,
+      "legit_ok": 2,
+      "patched_kept": 2,
+      "tried": 2,
+      "variants": {
+        "v1": "accepted",
+        "v2": "accepted"
+      }
+    },
+    {
+      "accepted": 2,
+      "case_id": "sb-wallet-03-wrong-constructor",
+      "compiled": 2,
+      "exclusions": {},
+      "faulty_kept": 2,
+      "legit_ok": 2,
+      "patched_kept": 2,
+      "tried": 2,
+      "variants": {
+        "v1": "accepted",
+        "v2": "accepted"
+      }
+    },
+    {
+      "accepted": 2,
+      "case_id": "sb-wallet-04-confused-sign",
+      "compiled": 2,
+      "exclusions": {},
+      "faulty_kept": 2,
+      "legit_ok": 2,
+      "patched_kept": 2,
+      "tried": 2,
+      "variants": {
+        "v1": "accepted",
+        "v2": "accepted"
+      }
+    },
+    {
+      "accepted": 2,
+      "case_id": "sb-wallet-02-refund-nosub",
+      "compiled": 2,
+      "exclusions": {},
+      "faulty_kept": 2,
+      "legit_ok": 2,
+      "patched_kept": 2,
+      "tried": 2,
+      "variants": {
+        "v1": "accepted",
+        "v2": "accepted"
+      }
+    },
+    {
+      "accepted": 2,
+      "case_id": "sb-arbitrary-location-write",
+      "compiled": 2,
+      "exclusions": {},
+      "faulty_kept": 2,
+      "legit_ok": 2,
+      "patched_kept": 2,
+      "tried": 2,
+      "variants": {
+        "v1": "accepted",
+        "v2": "accepted"
+      }
+    },
+    {
+      "accepted": 2,
+      "case_id": "sb-proxy",
+      "compiled": 2,
+      "exclusions": {},
+      "faulty_kept": 2,
+      "legit_ok": 2,
+      "patched_kept": 2,
+      "tried": 2,
+      "variants": {
+        "v1": "accepted",
+        "v2": "accepted"
+      }
+    },
+    {
+      "accepted": 2,
+      "case_id": "sb-rubixi",
+      "compiled": 2,
+      "exclusions": {},
+      "faulty_kept": 2,
+      "legit_ok": 2,
+      "patched_kept": 2,
+      "tried": 2,
+      "variants": {
+        "v1": "accepted",
+        "v2": "accepted"
+      }
+    },
+    {
+      "accepted": 2,
+      "case_id": "sb-x-wallet",
+      "compiled": 2,
+      "exclusions": {},
+      "faulty_kept": 2,
+      "legit_ok": 2,
+      "patched_kept": 2,
+      "tried": 2,
+      "variants": {
+        "v1": "accepted",
+        "v2": "accepted"
+      }
+    },
+    {
+      "accepted": 2,
+      "case_id": "sbe-etherstore",
+      "compiled": 2,
+      "exclusions": {},
+      "faulty_kept": 2,
+      "legit_ok": 2,
+      "patched_kept": 2,
+      "tried": 2,
+      "variants": {
+        "v1": "accepted",
+        "v2": "accepted"
+      }
+    },
+    {
+      "accepted": 2,
+      "case_id": "swc-simple-ether-drain",
+      "compiled": 2,
+      "exclusions": {},
+      "faulty_kept": 2,
+      "legit_ok": 2,
+      "patched_kept": 2,
+      "tried": 2,
+      "variants": {
+        "v1": "accepted",
+        "v2": "accepted"
+      }
+    },
+    {
+      "accepted": 2,
+      "case_id": "sbe-delegatecall-1",
+      "compiled": 2,
+      "exclusions": {},
+      "faulty_kept": 2,
+      "legit_ok": 2,
+      "patched_kept": 2,
+      "tried": 2,
+      "variants": {
+        "v1": "accepted",
+        "v2": "accepted"
+      }
+    },
+    {
+      "accepted": 2,
+      "case_id": "sbe-delegatecall-2",
+      "compiled": 2,
+      "exclusions": {},
+      "faulty_kept": 2,
+      "legit_ok": 2,
+      "patched_kept": 2,
+      "tried": 2,
+      "variants": {
+        "v1": "accepted",
+        "v2": "accepted"
+      }
+    },
+    {
+      "accepted": 2,
+      "case_id": "eth-fallback",
+      "compiled": 2,
+      "exclusions": {},
+      "faulty_kept": 2,
+      "legit_ok": 2,
+      "patched_kept": 2,
+      "tried": 2,
+      "variants": {
+        "v1": "accepted",
+        "v2": "accepted"
+      }
+    },
+    {
+      "accepted": 2,
+      "case_id": "eth-telephone",
+      "compiled": 2,
+      "exclusions": {},
+      "faulty_kept": 2,
+      "legit_ok": 2,
+      "patched_kept": 2,
+      "tried": 2,
+      "variants": {
+        "v1": "accepted",
+        "v2": "accepted"
+      }
+    }
+  ],
+  "cases_with_two_or_more": 23,
+  "designs": {
+    "v1": [
+      {
+        "op": "dead_code"
+      },
+      {
+        "op": "reorder_members",
+        "seed": 11
+      },
+      {
+        "op": "rename",
+        "seed": 11
+      },
+      {
+        "add_comments": false,
+        "blank_lines": 1,
+        "indent": "    ",
+        "op": "format",
+        "strip_comments": true
+      }
+    ],
+    "v2": [
+      {
+        "op": "split_function"
+      },
+      {
+        "op": "inline_modifier"
+      },
+      {
+        "op": "dead_code"
+      },
+      {
+        "op": "rename",
+        "seed": 22
+      },
+      {
+        "add_comments": true,
+        "blank_lines": 0,
+        "indent": "\t",
+        "op": "format",
+        "strip_comments": true
+      }
+    ],
+    "v3": [
+      {
+        "op": "reorder_members",
+        "seed": 33
+      },
+      {
+        "op": "split_function"
+      },
+      {
+        "op": "rename",
+        "seed": 33
+      },
+      {
+        "add_comments": false,
+        "blank_lines": 2,
+        "indent": "  ",
+        "op": "format",
+        "strip_comments": false
+      }
+    ]
+  },
+  "fallback_designs": [
+    "v3"
+  ],
+  "families": 21,
+  "isolation": {
+    "foundry_image": "ghcr.io/foundry-rs/foundry@sha256:0c00cb0bda1ab1b91c9a6bf60f4c76c09c1a8870824b6d4718afbabacf6f9a17",
+    "foundry_version": "1.8.1",
+    "isolated": true,
+    "label": "container: pinned image, no network for solc/forge, internal network + RPC allowlist proxy for anvil",
+    "limits": {
+      "anvil_wall_s": 900,
+      "cpus": "2",
+      "memory": "2g",
+      "pids": 512,
+      "tmp_mb": 512
+    },
+    "mode": "container",
+    "policy": [
+      "read-only rootfs",
+      "tmpfs /tmp",
+      "cap-drop ALL",
+      "no-new-privileges",
+      "user 1000:1000",
+      "no host home mount",
+      "no docker socket",
+      "no host environment"
+    ],
+    "proxy_image": "python@sha256:c5ba3deef00c7758561a0f03c26f44f10589263d40e732b8748e0d1f38f6dd89"
+  },
+  "run_id": "p6-variants-20261208",
+  "schema": "amasca.variant-manifest/v1",
+  "totals": {
+    "accepted": 46,
+    "compiled": 46,
+    "faulty_kept": 46,
+    "legit_ok": 46,
+    "patched_kept": 46,
+    "tried": 46
+  },
+  "written_at": "2026-12-08T18:44:21+00:00"
+}
