@@ -651,6 +651,8 @@ def generate_one(case_id: str, vid: str) -> Dict[str, Any]:
         recipe["case_id"] = f"{case_id}~{vid}.{side}"
         recipe["finding_id"] = f"case:{case['class']}:{case_id}~{vid}:{side}"
         recipe["description"] = f"{case['description']} ({side} version, variant {vid})"
+        # A variant recipe is never REVIEWED on its own: it is pinned only through pin_variants (B6-3).
+        recipe["review"] = {"status": "UNREVIEWED", "reviewer": None, "date": None}
         validate_recipe(recipe)
         write_canonical(out_dir / f"recipe.{side}.json", recipe)
         record["files"][f"recipe.{side}"] = {
@@ -758,6 +760,62 @@ def validate_one(case_id: str, vid: str, run_id: str, artifacts_root: Optional[P
                                  + ("" if reviewed else " (base recipe also UNREVIEWED)"))
     write_canonical(vdir / "variant.json", rec)
     return rec
+
+
+def _variant_stale(case_dir: Path, vdir: Path, rec: Dict[str, Any]) -> Optional[str]:
+    """Why the stored validation evidence no longer covers the files on disk (None: it still does)."""
+    val = rec.get("validation") or {}
+    if rec.get("status") != "accepted" or val.get("status") != "accepted" or "accepted" not in val.get("stages", []):
+        return f"variant status {rec.get('status')!r}, not accepted"
+    for side in SIDES:
+        files = rec["files"]
+        if not (vdir / f"{side}.sol").is_file() or _sha((vdir / f"{side}.sol").read_bytes()) != files[side]["sha256"]:
+            return f"{side}.sol does not match the sha256 its validation recorded"
+        if _sha((case_dir / f"{side}.sol").read_bytes()) != files[side]["base_sha256"]:
+            return f"base {side}.sol changed since the variant was generated"
+        r = vdir / f"recipe.{side}.json"
+        if not r.is_file() or _sha(r.read_bytes()) != files[f"recipe.{side}"]["sha256"]:
+            return f"recipe.{side}.json does not match the sha256 its validation recorded"
+    fo, po = val["reference_outcome"]["faulty"], val["reference_outcome"]["patched"]
+    if not (fo.get("manifest_valid") and fo.get("replays_violated") and all(fo["replays_violated"])):
+        return "faulty reference outcome does not show every replay violated with a valid manifest"
+    if (po.get("verdict"), po.get("reason_code")) != ("UNCONFIRMED", "NO_VIOLATION_ESTABLISHED"):
+        return "patched reference outcome is not NO_VIOLATION_ESTABLISHED"
+    return None
+
+
+def pin_variants(case_id: str, cases_dir: Path = CASES) -> Dict[str, Any]:
+    """B6-3: after a base case is REVIEWED, pin its accepted variants whose validation evidence still
+    matches their files. A pinned variant's recipes get the base review plus pinned_via and enter the
+    lock at the next `verification.lock --write`. Unaccepted or changed variants stay unpinned."""
+    case_dir = Path(cases_dir) / case_id
+    case = load_case(case_dir)
+    review = case.get("review") or {}
+    out: Dict[str, Any] = {"case_id": case_id, "pinned": [], "unpinned": {}}
+    if review.get("status") != "REVIEWED" or not str(review.get("reviewer") or "").strip():
+        out["unpinned"] = {"*": "base case is not REVIEWED"}
+        return out
+    via = {"base_case_id": case_id, "status": "REVIEWED", "reviewer": review["reviewer"], "date": review.get("date")}
+    for vj in sorted((case_dir / "variants").glob("*/variant.json")):
+        rec = json.loads(vj.read_text(encoding="utf-8"))
+        vid, vdir = rec["variant_id"], vj.parent
+        why = _variant_stale(case_dir, vdir, rec)
+        if why:
+            out["unpinned"][vid] = why
+            continue
+        for side in SIDES:
+            rp = vdir / f"recipe.{side}.json"
+            recipe = json.loads(rp.read_text(encoding="utf-8"))
+            recipe["review"] = {**review, "pinned_via": via}
+            validate_recipe(recipe)
+            write_canonical(rp, recipe)
+            entry = rec["files"][f"recipe.{side}"]
+            entry.setdefault("validated_sha256", entry["sha256"])   # the recipe the evidence was produced with
+            entry["sha256"] = _sha(rp.read_bytes())
+        rec["pinned_via"] = via
+        write_canonical(vj, rec)
+        out["pinned"].append(vid)
+    return out
 
 
 def accepted_variant_recipes(cases_dir: Path = CASES) -> List[Path]:

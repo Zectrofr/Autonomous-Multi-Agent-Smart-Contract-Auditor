@@ -66,7 +66,7 @@
     },
     {
       "path": "verification/lock.py",
-      "sha256": "b8970d6131bfedff84202ddfa313088add32db09790abfdbf1b8c616d00477b3"
+      "sha256": "35aefd51374536ed0784eb37d0bace5097cf540896c17a2d5d886095f75e8dc0"
     },
     {
       "path": "verification/policy.py",

@@ -118,8 +118,10 @@ def render_all() -> List[Path]:
     return written
 
 
-def review(case_id: str, reviewer: str, note: str = "") -> None:
-    path = CASES / case_id / "case.json"
+def review(case_id: str, reviewer: str, note: str = "", cases_dir: Path = CASES) -> Dict[str, Any]:
+    """Mark a base case REVIEWED, then pin its accepted, unchanged variants (B6-3)."""
+    from .variants import pin_variants
+    path = Path(cases_dir) / case_id / "case.json"
     case = load_case(path.parent)
     case["review"] = {
         "status": "REVIEWED", "reviewer": reviewer,
@@ -130,6 +132,7 @@ def review(case_id: str, reviewer: str, note: str = "") -> None:
         "note": note,
     }
     write_canonical(path, case)
+    return pin_variants(case_id, cases_dir)
 
 
 # ------------------------------------------------------------------ funnel
@@ -381,8 +384,9 @@ def main(argv: List[str]) -> int:
         for p in render_all():
             print(p.relative_to(REPO_ROOT).as_posix())
     elif a.cmd == "review":
-        review(a.case_id, a.reviewer, a.note)
+        pins = review(a.case_id, a.reviewer, a.note)
         render_all()
+        print(json.dumps(pins, indent=1))
     else:
         m = run(a.run_id, only=a.only)
         print(json.dumps(m["funnel"]["counts"]))

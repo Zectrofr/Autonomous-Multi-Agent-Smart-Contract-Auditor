@@ -17,6 +17,9 @@ Rules:
     sources enter the lock only once the recipe's review.status is REVIEWED
     with a named reviewer. Until then the recipe and its case source run
     unpinned (never CONFIRMED)
+  - a variant recipe (verification/cases/<case>/variants/<v>/recipe.*.json)
+    and its source enter the lock only if it is REVIEWED with pinned_via in
+    both the recipe and its accepted variant.json (set by the base case review)
 
 Regenerate deliberately after reviewing a trusted-file change:
     python -m verification.lock --write
@@ -42,15 +45,22 @@ LOCK_SCHEMA = "amasca.trusted-set-lock/v1"
 CASES_DIR = "verification/cases/"
 
 
-def reviewed_case_files() -> List[str]:
-    """Recipe + target source of every REVIEWED case recipe (repo-relative)."""
+def reviewed_case_files(root: Path = REPO_ROOT) -> List[str]:
+    """Recipe + target source of every REVIEWED case recipe and pinned variant recipe (repo-relative)."""
     out = set()
-    for path in sorted((REPO_ROOT / CASES_DIR).glob("*/recipe.*.json")):
+    cases = root / CASES_DIR
+    for path in sorted(cases.glob("*/recipe.*.json")) + sorted(cases.glob("*/variants/*/recipe.*.json")):
         data = json.loads(path.read_text(encoding="utf-8"))
         review = data.get("review") or {}
-        if review.get("status") == "REVIEWED" and str(review.get("reviewer") or "").strip():
-            out.add(path.relative_to(REPO_ROOT).as_posix())
-            out.add(data["target"]["source"])
+        if review.get("status") != "REVIEWED" or not str(review.get("reviewer") or "").strip():
+            continue
+        if path.parent.parent.name == "variants":
+            vj = path.parent / "variant.json"
+            rec = json.loads(vj.read_text(encoding="utf-8")) if vj.is_file() else {}
+            if not (review.get("pinned_via") and rec.get("pinned_via") and rec.get("status") == "accepted"):
+                continue
+        out.add(path.relative_to(root).as_posix())
+        out.add(data["target"]["source"])
     return sorted(out)
 
 

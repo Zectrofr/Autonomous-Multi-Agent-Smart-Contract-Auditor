@@ -59,5 +59,5 @@ Logged instead of done, per the build-first rule. Integrity rules are never defe
 |---|---|---|
 | B6-1 | Variants never rename public ABI names (functions, events, public state), since recipe signatures, property getters and reference calldata depend on them. A selector-aware rewrite of recipe + reference would allow ABI-level renaming. | P6.1 |
 | B6-2 | Inlining covers parameterless modifiers only (where last in the list); private-function inlining is not implemented. | P6.1 |
-| B6-3 | Variant recipes are not in the lock, so a variant can never confirm even after its base case is reviewed. Decide whether reviewing a base case also pins its accepted variants before P6.2. | P6.1 |
+| B6-3 | Variant recipes are not in the lock, so a variant can never confirm even after its base case is reviewed. Decide whether reviewing a base case also pins its accepted variants before P6.2. **Done** on `blockchain/p6-variant-pinning`: `verification.cases review` pins accepted variants whose evidence still matches (see `docs/member1/p6-variant-pinning-handoff.md`). | P6.1 |
 | B6-4 | The generator takes a fresh solc AST after each rewrite (several container solc calls per source); fine at 46 variants, batch it if the set grows. | P6.1 |
