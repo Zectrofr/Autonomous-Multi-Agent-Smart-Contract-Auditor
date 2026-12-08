@@ -59,8 +59,14 @@ images, no network for solc/forge, Anvil behind the RPC allowlist proxy).
   is written under Member 2's folders.
 
 ### Step 5 — real end-to-end run (container isolation, local Ollama)
-`python -m agent.demo --run-id demo-p3 --provider ollama --model qwen2.5-coder:7b --max-jobs 40
---max-tries 3 --time-s 180`, over all 20 approved targets (4 fixtures + 16 cases). Bounded budget:
+`python -m agent.demo --run-id demo-p3b --provider ollama --model qwen2.5-coder:7b --max-jobs 40
+--max-tries 3 --time-s 180 --registry-dir .registry-demo-p3b`, over all 20 approved targets
+(4 fixtures + 16 cases), at the branch head.
+
+Why `demo-p3b`: the first run (`demo-p3`) was made before a docstring-only edit to
+`verification/keystore.py`, which changed that trusted file's pinned hash. Its manifests therefore
+no longer validate against this branch's lock, so the run was repeated at the head. The outcomes
+and token counts came out identical; the numbers below are from `demo-p3b`. Bounded budget:
 **3 tries per job**; total wall time is bounded by max-jobs × (per-job time-s + verify), i.e. the
 run is capped, not open-ended.
 
@@ -68,14 +74,24 @@ Honest results (exit 0 = evidence verifies against the registry; it says nothing
 findings were confirmed):
 
 - Model `qwen2.5-coder:7b`; 108 LLM calls / 108 tries; 104,500 prompt + 25,866 completion tokens.
-- Wall time 1,568,895 ms (~26.1 min); verifier 803,817 ms (~13.4 min).
+- Wall time 1,543,917 ms (~25.7 min; 1,612 s including report and registry); verifier
+  780,355 ms (~13.0 min).
 - 36 agent jobs: 34 DONE, 2 FAILED (both `sb-proxy`).
 - Outcomes over 316 findings: **1 CONFIRMED** (the reviewed access-control fixture),
   **2 "replays violated, pending review"** (UNREVIEWED cases `sb-multiowned.faulty`,
   `sb-unprotected0.faulty` — a violation was replayed but an unreviewed recipe cannot CONFIRM),
   24 other UNCONFIRMED, 4 COMPILATION_FAILED, 4 POLICY_REJECTED, 1 ENVIRONMENT_FAILURE,
   8 NOT_SCHEDULED, 272 UNSUPPORTED_TARGET (scanner checks with no property oracle).
-- Registry: 36 records committed by the signed issuer; `verify_run` OK.
+- Registry: 36 records committed by the signed issuer; `python -m agent.report --run-id demo-p3b
+  --registry-dir .registry-demo-p3b verify` → `"ok": true`, no problems.
+- Evidence check: `evidence.validate` over all 116 attempt manifests of `demo-p3b`. VALID: 56,
+  covering every attempt whose evidence is complete (the 1 CONFIRMED, 47 NO_VIOLATION_ESTABLISHED,
+  4 EVIDENCE_CONTRADICTION, and 4 EVIDENCE_INCOMPLETE). INVALID: 60, every one an attempt that
+  never produced complete evidence (20 COMPILATION_FAILED, 23 POLICY_REJECTED, 8 NOT_SCHEDULED,
+  6 ENVIRONMENT_FAILURE, and 3 EVIDENCE_INCOMPLETE with no route-B replay). None of those is
+  counted as a confirmation or as a negative.
+- Export: `python -m evidence.export --run-id demo-p3b` → 316 AttemptResults in
+  `attempts.jsonl` plus `index.json`.
 
 What this shows: the container scanner surfaced real reentrancy / access-control findings on the
 case sources; the ranker ordered them; the bounded local agent proposed exploits; the independent
@@ -108,6 +124,21 @@ python -m unittest discover -s tests/blockchain -v
 python -m unittest discover -s tests/agents -v
 python -m verification.lock --check
 ```
+
+## Tests
+
+Real output, 2026-12-08, at the branch head, Python 3.11 (`.venv`), Docker engine up,
+`AMASCA_REQUIRE_TOOLCHAIN=1` (plus `AMASCA_REQUIRE_CONTAINER=1` for container blockchain):
+
+| suite | host mode | container mode |
+|---|---|---|
+| `tests/blockchain` | Ran 118 tests in 490.0s, OK | Ran 118 tests in 445.5s, OK |
+| `tests/agents` | Ran 44 tests in 197.5s, OK | Ran 44 tests in 207.5s, OK (skipped=1: the host-only prerelease-solc scan test) |
+| `python -m verification.lock --check` | LOCK OK | |
+| evidence check on `demo-p3b` | 116 manifests: all 56 with complete evidence VALID; 60 incomplete attempts INVALID as expected (see Step 5) | |
+
+Note: the system `python` here is 3.10 and has no `eth_account` (needed by the signing code since
+Step 3); run the suites with the project's `.venv` Python 3.11.
 
 ## Next steps for Member 1 (from the guide)
 - Review the 16 case recipes with `docs/member1/case-review-sheet.md` (your decision), then
