@@ -48,8 +48,12 @@ def main(argv=None) -> int:
     ap.add_argument("--max-tokens", type=int, default=DEFAULT_BUDGET["max_tokens"])
     ap.add_argument("--artifacts-root", type=Path, default=None)
     ap.add_argument("--registry-dir", type=Path, default=None)
+    ap.add_argument("--seed", type=int, default=None,
+                    help="Ollama sampling seed (default 7); recorded in every completion's params")
     a = ap.parse_args(argv)
-    out = run_demo(a.run_id, make_provider(a.provider, a.model), artifacts_root=a.artifacts_root,
+    if a.seed is not None and a.provider != "ollama":
+        ap.error("--seed applies to the ollama provider only")
+    out = run_demo(a.run_id, make_provider(a.provider, a.model, seed=a.seed), artifacts_root=a.artifacts_root,
                    registry_dir=a.registry_dir, max_jobs=a.max_jobs,
                    budget={"max_tries": a.max_tries, "time_s": a.time_s, "max_tokens": a.max_tokens})
     _print_table(out["summary"])
