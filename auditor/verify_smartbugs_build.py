@@ -2,7 +2,7 @@
 import argparse
 import json
 from collections import Counter
-from pathlib import Path
+from pathlib import Path, PureWindowsPath
 import subprocess
 import zipfile
 
@@ -19,6 +19,21 @@ def read(path):
 def require(value, reason):
     if not value:
         raise ValueError(reason)
+
+
+def recorded_invocation_matches(recorded, expected, repo_name):
+    """Match historical absolute tool paths after a repository relocation."""
+    recorded_path = PureWindowsPath(str(recorded))
+    expected_path = PureWindowsPath(str(expected))
+    if recorded_path == expected_path:
+        return True
+    if expected_path.is_absolute() or not expected_path.parts:
+        return False
+    recorded_parts = tuple(part.casefold() for part in recorded_path.parts)
+    expected_parts = tuple(part.casefold() for part in expected_path.parts)
+    marker = repo_name.casefold()
+    return any(recorded_parts[i] == marker and recorded_parts[i + 1:] == expected_parts
+               for i in range(len(recorded_parts)))
 
 
 def verify(*, probe_runtime=True):
@@ -49,7 +64,9 @@ def verify(*, probe_runtime=True):
 
     def check(a, v, dest, raw):
         p = profiles[v]
-        require(Path(a["evidence"]) == dest and Path(a["command"][0]).resolve() == Path(p["path"]).resolve()
+        require(Path(a["evidence"]) == dest
+                and recorded_invocation_matches(a["command"][0], p["path"],
+                                               Path(__file__).resolve().parents[1].name)
                 and a["command"][1:] == [*p["args"], "source.sol"], "attempt linkage")
         require((dest/"source.sol").read_bytes() == raw, "source bytes")
         if a["status"] == "compiled":

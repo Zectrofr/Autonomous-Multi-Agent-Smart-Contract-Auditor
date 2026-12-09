@@ -54,3 +54,20 @@ class RuntimeIdentityTests(unittest.TestCase):
             self.assertEqual(self.identity(node,actual,b"x",b"x"),actual.split()[1])
             with self.assertRaises(ValueError):
                 self.identity(self.node,actual,b"x",b"x")
+
+
+class InvocationPathTests(unittest.TestCase):
+    from auditor.verify_smartbugs_build import recorded_invocation_matches as _matches
+    matches = staticmethod(_matches)
+
+    def test_historical_absolute_path_matches_same_repo_relative_tool(self):
+        recorded = r'C:\previous\Autonomous-Multi-Agent-Smart-Contract-Auditor\artifacts\toolchains\solc-0.4.23-windows-amd64-verified\bin\solc.exe'
+        expected = 'artifacts/toolchains/solc-0.4.23-windows-amd64-verified/bin/solc.exe'
+        self.assertTrue(self.matches(recorded, expected, 'Autonomous-Multi-Agent-Smart-Contract-Auditor'))
+
+    def test_mismatched_tool_path_or_repository_is_rejected(self):
+        recorded = r'C:\work\Autonomous-Multi-Agent-Smart-Contract-Auditor\artifacts\toolchains\solc-0.4.23-windows-amd64-verified\bin\solc.exe'
+        expected = 'artifacts/toolchains/solc-0.4.24-windows-amd64-verified/bin/solc.exe'
+        self.assertFalse(self.matches(recorded, expected, 'Autonomous-Multi-Agent-Smart-Contract-Auditor'))
+        expected = 'artifacts/toolchains/solc-0.4.23-windows-amd64-verified/bin/solc.exe'
+        self.assertFalse(self.matches(recorded, expected, 'different-repository'))
