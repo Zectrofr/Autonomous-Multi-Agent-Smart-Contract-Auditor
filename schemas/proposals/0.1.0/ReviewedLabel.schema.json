@@ -1,0 +1,135 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:amasca:proposal:0.1.0:ReviewedLabel",
+  "type": "object",
+  "properties": {
+    "schema_version": {
+      "const": "0.1.0-proposal"
+    },
+    "label_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "finding_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "attempt_ids": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 1
+      },
+      "minItems": 0,
+      "uniqueItems": true
+    },
+    "label_value": {
+      "enum": [
+        "POSITIVE",
+        "NEGATIVE_SCOPE",
+        "UNLABELED"
+      ]
+    },
+    "label_source": {
+      "type": "object",
+      "properties": {
+        "kind": {
+          "enum": [
+            "BENCHMARK_ADJUDICATION",
+            "EXECUTION_REVIEW",
+            "PATCH_REVIEW"
+          ]
+        },
+        "evidence_refs": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          },
+          "minItems": 0,
+          "uniqueItems": true
+        },
+        "reviewer_id": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "minLength": 1
+        },
+        "reviewed_at": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "minLength": 1
+        },
+        "supersedes_label_id": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "minLength": 1
+        }
+      },
+      "required": [
+        "kind",
+        "evidence_refs",
+        "reviewer_id",
+        "reviewed_at",
+        "supersedes_label_id"
+      ],
+      "additionalProperties": false
+    },
+    "scope": {
+      "type": "object",
+      "properties": {
+        "property_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "environment_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "source_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "build_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "attacker_model_ref": {
+          "type": "string",
+          "minLength": 1
+        }
+      },
+      "required": [
+        "property_id",
+        "environment_id",
+        "source_id",
+        "build_id",
+        "attacker_model_ref"
+      ],
+      "additionalProperties": false
+    },
+    "review_status": {
+      "enum": [
+        "PENDING",
+        "APPROVED",
+        "REJECTED"
+      ]
+    }
+  },
+  "required": [
+    "schema_version",
+    "label_id",
+    "finding_id",
+    "attempt_ids",
+    "label_value",
+    "label_source",
+    "scope",
+    "review_status"
+  ],
+  "additionalProperties": false
+}

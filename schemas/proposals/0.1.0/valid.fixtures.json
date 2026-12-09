@@ -1,0 +1,92 @@
+[
+  {
+    "fixture": true,
+    "record_type": "Finding",
+    "record": {
+      "schema_version": "0.1.0-proposal",
+      "finding_id": "fixture:f1",
+      "source_id": "fixture:source1",
+      "build_id": "fixture:build1",
+      "location": {
+        "path": "Vault.sol",
+        "function": "withdraw()",
+        "start_line": 12,
+        "end_line": 14
+      },
+      "category": "reentrancy",
+      "scanner": [
+        {
+          "name": "fixture-scanner",
+          "version": "fixture",
+          "rule_id": "reentrancy",
+          "raw_record_ref": "fixture:raw1"
+        }
+      ]
+    }
+  },
+  {
+    "fixture": true,
+    "record_type": "RankedCandidate",
+    "record": {
+      "schema_version": "0.1.0-proposal",
+      "finding_id": "fixture:f1",
+      "model_id": "fixture:heuristic1",
+      "score": 4.0,
+      "score_semantics": "RANKING_SCORE",
+      "rank": 1,
+      "budget": {
+        "wall_time_ms": 1000,
+        "tokens": 30,
+        "attempts": 1
+      }
+    }
+  },
+  {
+    "fixture": true,
+    "record_type": "AttemptResult",
+    "record": {
+      "schema_version": "0.1.0-proposal",
+      "attempt_id": "fixture:a1",
+      "finding_id": "fixture:f1",
+      "execution_status": "TIMEOUT",
+      "verdict": null,
+      "reason_code": "TIME_BUDGET_EXCEEDED",
+      "oracle_id": "fixture:oracle1",
+      "environment_id": "fixture:env1",
+      "evidence_manifest_ref": null,
+      "resources": {
+        "wall_time_ms": 1000,
+        "tokens": 30,
+        "attempts": 1
+      }
+    }
+  },
+  {
+    "fixture": true,
+    "record_type": "ReviewedLabel",
+    "record": {
+      "schema_version": "0.1.0-proposal",
+      "label_id": "fixture:l1",
+      "finding_id": "fixture:f1",
+      "attempt_ids": [
+        "fixture:a1"
+      ],
+      "label_value": "UNLABELED",
+      "label_source": {
+        "kind": "EXECUTION_REVIEW",
+        "evidence_refs": [],
+        "reviewer_id": null,
+        "reviewed_at": null,
+        "supersedes_label_id": null
+      },
+      "scope": {
+        "property_id": "fixture:property1",
+        "environment_id": "fixture:env1",
+        "source_id": "fixture:source1",
+        "build_id": "fixture:build1",
+        "attacker_model_ref": "fixture:attacker1"
+      },
+      "review_status": "PENDING"
+    }
+  }
+]

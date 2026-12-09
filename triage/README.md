@@ -1,5 +1,12 @@
 # triage/ - Module C1 baseline triage (model-only)
 
+**Current implementation:** `triage.rank` refuses legacy training until reviewed
+labels and frozen family splits exist. The historical description below does
+not describe its current execution behavior. Use the offline severity/random
+policies documented in [ranking-baselines](../docs/member2/ranking-baselines.md)
+for evidence-bound Finding packages. XGBoost and the program-slice GNN remain
+required future comparisons; baseline scores are not exploitability probabilities.
+
 C1 is the yardstick the gap experiment compares against. It scores every finding
 in `data/findings.csv` for exploitability using only cheap static metadata, so
 the F harness has a model-only ranking to hold up against model-plus-execution.

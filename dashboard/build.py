@@ -412,6 +412,7 @@ def build_honest(module_d):
 # Assemble the full data object
 # --------------------------------------------------------------------------
 def build_data():
+    raise RuntimeError("Legacy dashboard disabled: invalid evaluation truth. See docs/member2/handoff.md.")
     module_a, all_scores = build_module_a()
     triage = build_triage(all_scores)
     module_d = build_module_d()

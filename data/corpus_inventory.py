@@ -28,13 +28,16 @@ def injection_count(doc, annotated_lines, source_length):
     return len(spans)
 
 
-def inventory(corpus):
+def inventory(corpus, *, read_bytes=None):
+    """Inventory files using an optional snapshot reader shared with consumers."""
+    if read_bytes is None:
+        read_bytes = Path.read_bytes
     records = []
     if not corpus.is_dir():
         raise ValueError(f"Corpus directory missing: {corpus}")
     for source in sorted(corpus.rglob("*.sol")):
         relative = source.relative_to(corpus).as_posix()
-        raw = source.read_bytes()
+        raw = read_bytes(source)
         # Windows checkouts can have CRLF. Preserve a raw hash for local audit
         # and use normalized newlines only for the duplicate-candidate key.
         row = {"path": relative, "raw_sha256": fingerprint(raw),
@@ -44,7 +47,7 @@ def inventory(corpus):
                "benchmark_category": None, "injection_count": None}
         annotation = source.with_suffix(".labels.json")
         if annotation.is_file():
-            payload = annotation.read_bytes()
+            payload = read_bytes(annotation)
             row["annotation_sha256"] = fingerprint(payload)
             try:
                 doc = json.loads(payload)
