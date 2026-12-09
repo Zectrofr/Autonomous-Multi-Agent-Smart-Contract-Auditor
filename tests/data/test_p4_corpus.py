@@ -100,6 +100,90 @@ class Families(unittest.TestCase):
         self.assertEqual(P.group_families(items), P.group_families(rev))
 
 
+class RepresentativeFamilies(unittest.TestCase):
+    """A source joins only if similar to the family's representative, never through a chain of members."""
+
+    @staticmethod
+    def _mh(values):
+        return tuple(values) + tuple(range(10**6, 10**6 + P.NUM_PERM - len(values)))
+
+    def test_no_chaining_through_members(self):
+        # a ~ b (0.875) and b ~ c (0.875), but a vs c is 0.75 < 0.8: a and c must not share a family
+        base = list(range(P.NUM_PERM))
+        a = tuple(base)
+        b = tuple(base[:112] + [9_000_000 + i for i in range(16)])
+        c = tuple(base[:96] + [8_000_000 + i for i in range(16)] + [9_000_000 + i for i in range(16)])
+        self.assertGreaterEqual(P.jaccard_estimate(a, b), P.JACCARD)
+        self.assertGreaterEqual(P.jaccard_estimate(b, c), P.JACCARD)
+        self.assertLess(P.jaccard_estimate(a, c), P.JACCARD)
+        items = {"0a": a, "0b": b, "0c": c}
+        rep = P.group_families(items)
+        self.assertEqual(rep["0a"], rep["0b"])
+        self.assertNotEqual(rep["0a"], rep["0c"])
+        chained = P.group_families_chained(items)
+        self.assertEqual(len(set(chained.values())), 1)      # the P4.1 rule chains all three
+
+    def test_family_id_is_the_first_member_by_sorted_id(self):
+        d = describe_all({"base": BASE, "near": NEAR})
+        items = {v["normalised_sha256"]: v["minhash"] for v in d.values()}
+        fam = P.group_families(items)
+        self.assertEqual(set(fam.values()), {"fam-" + min(items)[:16]})
+
+
+class ImportStatus(unittest.TestCase):
+    def setUp(self):
+        import tempfile
+        from pathlib import Path
+        from data import p4_libs as L
+        self.L = L
+        self.tmp = tempfile.TemporaryDirectory()
+        self.root = Path(self.tmp.name)
+        for pkg, tag, files in (("contracts", "v4.9.6", ["token/ERC20/ERC20.sol", "security/ReentrancyGuard.sol"]),
+                                ("contracts", "v5.0.2", ["token/ERC20/ERC20.sol", "utils/ReentrancyGuard.sol"]),
+                                ("contracts", "v3.4.2", ["math/SafeMath.sol"])):
+            for f in files:
+                p = L.lib_dir(self.root, pkg, tag) / f
+                p.parent.mkdir(parents=True, exist_ok=True)
+                p.write_text("pragma solidity ^0.8.0;\n")
+        L._files.cache_clear()
+
+    def tearDown(self):
+        self.L._files.cache_clear()
+        self.tmp.cleanup()
+
+    def status(self, text, pragma, siblings=()):
+        return self.L.import_status(text, pragma, lambda rel: rel in siblings, self.root)
+
+    def test_none_resolvable_unresolved(self):
+        self.assertEqual(self.status("contract A {}", "^0.8.0"), "none")
+        oz = 'import "@openzeppelin/contracts/token/ERC20/ERC20.sol";'
+        self.assertEqual(self.status(oz, "^0.8.0"), "resolvable")
+        self.assertEqual(self.status(oz, "^0.4.24"), "unresolved")          # no release for 0.4
+        self.assertEqual(self.status('import "./Lib.sol";', "^0.8.0"), "unresolved")   # not in the corpus
+        self.assertEqual(self.status('import "./Lib.sol";', "^0.8.0", {"./Lib.sol"}), "resolvable")
+        self.assertEqual(self.status('import "hardhat/console.sol";', "^0.8.0"), "unresolved")
+        self.assertEqual(self.status('// import "x.sol";\ncontract A {}', "^0.8.0"), "none")
+
+    def test_era_and_fallback(self):
+        self.assertEqual(self.L.choose_release("^0.8.0", ["@openzeppelin/contracts/security/ReentrancyGuard.sol"],
+                                               self.root), "v4.9.6")
+        self.assertEqual(self.L.choose_release("^0.8.20", ["@openzeppelin/contracts/token/ERC20/ERC20.sol"],
+                                               self.root), "v5.0.2")
+        # 0.8.0 source importing a 5.x-only path falls back to 5.0.2
+        self.assertEqual(self.L.choose_release("^0.8.0", ["@openzeppelin/contracts/utils/ReentrancyGuard.sol"],
+                                               self.root), "v5.0.2")
+        self.assertEqual(self.L.choose_release(">=0.6.0 <0.8.0", ["@openzeppelin/contracts/math/SafeMath.sol"],
+                                               self.root), "v3.4.2")
+
+    def test_scan_set_excludes_unresolved(self):
+        recs = [{"source_id": f"src-{i:04d}", "family_id": f"fam-{i:04d}", "solc_major": "0.8",
+                 "size_bucket": "lt100", "import_status": ("none", "resolvable", "unresolved")[i % 3]}
+                for i in range(300)]
+        chosen = P.scan_set(recs, target=1000)
+        self.assertEqual(len(chosen), 200)
+        self.assertNotIn("unresolved", {r["import_status"] for r in chosen})
+
+
 class Splits(unittest.TestCase):
     FAMS = {f"fam-{i:04d}": ["disl"] for i in range(2000)}
 
@@ -162,20 +246,22 @@ class Sampling(unittest.TestCase):
         self.assertTrue(all(alloc[k] <= v for k, v in {"a": 7, "b": 3, "c": 1}.items()))
 
 
-if __name__ == "__main__":
-    unittest.main()
-
 
 class CommittedSplitFiles(unittest.TestCase):
     """The committed split / scan-set files agree with each other and hold ids and hashes only."""
 
     def setUp(self):
         import json
-        sp, ss = P.SPLITS_DIR / "p4-splits.json", P.SPLITS_DIR / "p4-scan-set.json"
+        sp, ss = P.SPLITS_DIR / "p4-splits.json", P.SCAN_SET_PATH
         if not (sp.is_file() and ss.is_file()):
             self.skipTest("data/splits P4 files not present")
         self.splits = json.loads(sp.read_text(encoding="utf-8"))
-        self.scan = json.loads(ss.read_text(encoding="utf-8"))
+        self.scan = P.load_scan_set()
+
+    def test_scan_set_is_gzip_only(self):
+        self.assertFalse((P.SPLITS_DIR / "p4-scan-set.json").exists())
+        self.assertEqual(P.SCAN_SET_PATH.read_bytes()[:2], b"\x1f\x8b")
+        self.assertEqual(set(self.scan["eligible_import_status"]), {"none", "resolvable"})
 
     def test_no_family_in_two_splits(self):
         seen = Counter(f for fams in self.splits["families"].values() for f in fams)
@@ -194,3 +280,7 @@ class CommittedSplitFiles(unittest.TestCase):
             self.assertEqual(split_of[fam], split)
             self.assertEqual(sid, "src-" + norm[:16])
             self.assertRegex(norm + raw, r"^[0-9a-f]{128}$")
+
+
+if __name__ == "__main__":
+    unittest.main()

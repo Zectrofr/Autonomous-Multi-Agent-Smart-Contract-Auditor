@@ -92,6 +92,39 @@ class BuildPreflightTests(unittest.TestCase):
         self.assertEqual(report["outcome_counts"], {"blocked_incompatible_compiler": 2})
         self.assertEqual(len(report["records"][0]["build_sources"]), 2)
 
+    def test_library_imports_resolve_from_one_pinned_release(self):
+        lib = {"Lib/A.sol": b'pragma solidity ^0.5.0; import "./B.sol"; contract LA {}',
+               "Lib/B.sol": b'pragma solidity ^0.5.0; contract LB {}'}
+        libraries = {"choose": lambda pragma, imports: "v1" if pragma == "^0.5.0" else None,
+                     "read": lambda tag, unit: lib.get(unit[len("@pkg/"):]) if unit.startswith("@pkg/") else None,
+                     "remappings": lambda tag: [f"@pkg/=libs/{tag}/"]}
+        (self.corpus / "a.sol").write_bytes(self.raw + b'import "@pkg/Lib/A.sol";')
+        (self.corpus / "c.sol").write_bytes(self.raw + b'import "@pkg/Lib/Missing.sol";')
+        captured = {}
+
+        def fake_compile(compiler, names, snapshots, directory, settings, timeout):
+            captured[tuple(sorted(names))] = True
+            return {"status": "compiled", "compiler": compiler}
+        with patch("auditor.build_preflight.discover_tools", return_value={"tools": [], "compilers": [self.compiler]}), \
+                patch("auditor.build_preflight.compile_attempt", side_effect=fake_compile):
+            _, report = run_preflight(self.root, "libs", libraries=libraries)
+        rows = {r["path"]: r for r in report["records"]}
+        self.assertEqual(rows["a.sol"]["outcome"], "compiled")
+        self.assertEqual(rows["a.sol"]["library_release"], "v1")
+        self.assertEqual(rows["a.sol"]["remappings"], ["@pkg/=libs/v1/"])
+        self.assertEqual([b["path"] for b in rows["a.sol"]["build_sources"]],
+                         ["a.sol", "v1::@pkg/Lib/A.sol", "v1::@pkg/Lib/B.sol"])
+        self.assertEqual(rows["c.sol"]["outcome"], "blocked_dependencies_or_constraints")
+        self.assertEqual(report["source_count"], 2)        # library files are not corpus sources
+
+    def test_library_unit_names_are_the_import_paths(self):
+        out = compile_attempt(self.compiler, ["a.sol", "v1::@pkg/X.sol"],
+                              {"a.sol": self.raw, "v1::@pkg/X.sol": b"contract X {}"},
+                              self.root / "attempt-lib", SETTINGS, 1)
+        sources = json.loads((self.root / "attempt-lib" / "input.json").read_text())["sources"]
+        self.assertEqual(sorted(sources), ["@pkg/X.sol", "a.sol"])
+        self.assertIn("status", out)
+
     def attempt(self, runner):
         with patch("auditor.build_preflight.subprocess.run", side_effect=runner):
             return compile_attempt(self.compiler, ["a.sol"], {"a.sol": self.raw},

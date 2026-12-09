@@ -38,12 +38,24 @@ SOURCES = [
      "license": "not declared (GitHub reports NOASSERTION)",
      "url": "https://github.com/DependableSystemsLab/SolidiFI-benchmark", "kind": "github"},
 ]
-# Optional fourth corpus source, fetched only with --only sanctuary-ethereum (inventory top-up).
+# Optional inventory top-up: tintinweb smart-contract-sanctuary chains, mainnet subdirectory only, each pinned
+# to a commit and fetched only when named with --only (largest first). GitHub reports no license for any of
+# them: local research use only, never committed or redistributed.
+_SANCTUARY_LICENSE = "none declared (GitHub reports no license); local research use only, not redistributed"
+SANCTUARY_PINS = [   # (chain, commit) in order of repository size
+    ("ethereum", "015d0105102504dc8733a18c3543f87f1829a5e8"),
+    ("bsc", "74cf9ca766e80dc7fc2af7aee4ff6d896002b636"),
+    ("polygon", "5e5bbae191cb03ae7ea58c80219e44edfb938a1d"),
+    ("avalanche", "ede8e9c020fe9e883a6969a45540a74a13bca307"),
+    ("arbitrum", "465b14914e025d2892dd0b484ef8bf8b1efbefe3"),
+    ("fantom", "0d6afffbe34c4443d482d9710bf39347ec4c0b00"),
+    ("optimism", "0fdedeb6844dabb8b311c70636e375edebaf2023"),
+]
 OPTIONAL = [
-    {"dataset": "sanctuary-ethereum", "repo": "tintinweb/smart-contract-sanctuary-ethereum",
-     "revision": "015d0105102504dc8733a18c3543f87f1829a5e8", "license": "none declared (GitHub reports no license); local research use only, not redistributed",
-     "url": "https://github.com/tintinweb/smart-contract-sanctuary-ethereum", "kind": "git-sparse",
-     "subdir": "contracts/mainnet"},
+    {"dataset": f"sanctuary-{chain}", "repo": f"tintinweb/smart-contract-sanctuary-{chain}", "revision": rev,
+     "license": _SANCTUARY_LICENSE, "url": f"https://github.com/tintinweb/smart-contract-sanctuary-{chain}",
+     "kind": "git-sparse", "subdir": "contracts/mainnet"}
+    for chain, rev in SANCTUARY_PINS
 ]
 
 

@@ -14,14 +14,19 @@ Definitions (stated in docs/member2/p4-corpus-handoff.md):
   normalised text    comments removed (string literals kept), every whitespace run collapsed to one space
   normalised sha256  sha256 of the normalised text; one inventory record per unique normalised sha256
   tokens             identifiers / keywords kept, string literals -> STR, numbers -> NUM, operators kept
-  family             connected components of: same normalised sha256, or MinHash-estimated Jaccard >= 0.8
-                     over 5-token shingles (128 permutations, LSH 16 bands x 8 rows, candidates verified)
+  family             representative-based: sources in sorted id order; a source joins the family whose
+                     representative (its first member by sorted id) has MinHash-estimated Jaccard >= 0.8 over
+                     5-token shingles (128 permutations, LSH 16 bands x 8 rows over representatives only);
+                     no chaining through other members. Otherwise it starts a new family as its representative.
+  import_status      none / resolvable / unresolved (data/p4_libs.py: pinned OpenZeppelin releases, or a
+                     relative import of a file next to the source in its dataset)
   split              family-level, seeded hash of the family id: < 0.70 train, < 0.85 validation, else test;
                      families containing a SmartBugs Curated, SolidiFI or verification/cases source are TEST
 """
 from __future__ import annotations
 
 import argparse
+import gzip
 import hashlib
 import io
 import json
@@ -34,6 +39,7 @@ from typing import Dict, Iterable, Iterator, List, Optional, Tuple
 
 REPO = Path(__file__).resolve().parents[1]
 SPLITS_DIR = REPO / "data" / "splits"
+SCAN_SET_PATH = SPLITS_DIR / "p4-scan-set.json.gz"
 SEED = 20261209
 JACCARD = 0.8
 SHINGLE = 5
@@ -146,9 +152,10 @@ def jaccard_estimate(m1, m2) -> float:
 
 def describe(text: str, compiler_version: Optional[str] = None) -> Dict:
     """Everything the inventory needs from one source text."""
+    from data.p4_libs import imports_of
     norm = normalise(text)
     constraint, major = pragma_info(text)
-    return {"raw_sha256": sha256_text(text), "normalised_sha256": sha256_text(norm),
+    return {"imports": imports_of(text), "raw_sha256": sha256_text(text), "normalised_sha256": sha256_text(norm),
             "pragma": constraint, "solc_major": major or major_from_compiler(compiler_version),
             "solc_major_from": "pragma" if major else ("compiler_version" if compiler_version else None),
             "compiler_version": compiler_version, "line_count": text.count("\n") + (0 if text.endswith("\n") else 1),
@@ -176,17 +183,49 @@ class UnionFind:
             self.parent[max(a, b)] = min(a, b)
 
 
-def group_families(items: Dict[str, Tuple[int, ...]], bucket_check: int = 20) -> Dict[str, str]:
-    """items: normalised_sha256 -> minhash. Returns normalised_sha256 -> family_id. Deterministic: keys are
-    processed in sorted order; a candidate from a shared LSH band is joined only if its estimated Jaccard
-    is >= JACCARD (checked against up to bucket_check earlier members of that band bucket)."""
+def _band_sigs(mh) -> List[bytes]:
+    return [hashlib.blake2b(repr(mh[b * ROWS:(b + 1) * ROWS]).encode(), digest_size=8).digest() for b in range(BANDS)]
+
+
+def group_families(items: Dict[str, Tuple[int, ...]], bucket_check: int = 50) -> Dict[str, str]:
+    """items: normalised_sha256 -> minhash. Returns normalised_sha256 -> family_id.
+
+    Representative-based (no single-linkage chaining): keys are processed in sorted order; only family
+    representatives are indexed in the LSH bands. A key joins the candidate family whose representative has
+    the highest estimated Jaccard >= JACCARD (ties: smaller representative id); up to bucket_check most recent
+    representatives per band bucket are compared. Otherwise the key is a new representative. The result
+    depends only on the set of keys, not on input order."""
+    buckets: Dict[Tuple[int, bytes], List[str]] = defaultdict(list)
+    rep_of: Dict[str, str] = {}
+    for key in sorted(items):
+        mh = items[key]
+        sigs = _band_sigs(mh)
+        cands = set()
+        for band, sig in enumerate(sigs):
+            cands.update(buckets.get((band, sig), ())[-bucket_check:])
+        best, best_j = None, -1.0
+        for rep in sorted(cands):
+            j = jaccard_estimate(items[rep], mh)
+            if j >= JACCARD and j > best_j:
+                best, best_j = rep, j
+        if best is None:
+            rep_of[key] = key
+            for band, sig in enumerate(sigs):
+                buckets[(band, sig)].append(key)
+        else:
+            rep_of[key] = best
+    return {k: "fam-" + rep_of[k][:16] for k in items}
+
+
+def group_families_chained(items: Dict[str, Tuple[int, ...]], bucket_check: int = 20) -> Dict[str, str]:
+    """The P4.1 rule (single linkage: a key joins if similar to any earlier member of a shared band bucket).
+    Kept only to measure the before / after family sizes; not used for splits."""
     uf = UnionFind()
     buckets: Dict[Tuple[int, bytes], List[str]] = defaultdict(list)
     for key in sorted(items):
         uf.add(key)
         mh = items[key]
-        for band in range(BANDS):
-            sig = hashlib.blake2b(repr(mh[band * ROWS:(band + 1) * ROWS]).encode(), digest_size=8).digest()
+        for band, sig in enumerate(_band_sigs(mh)):
             members = buckets[(band, sig)]
             for other in members[-bucket_check:]:
                 if uf.find(other) != uf.find(key) and jaccard_estimate(items[other], mh) >= JACCARD:
@@ -228,12 +267,16 @@ def allocate(sizes: Dict[str, int], total: int) -> Dict[str, int]:
     return alloc
 
 
+SCAN_IMPORT_STATUS = ("none", "resolvable")
+
+
 def scan_set(records: List[Dict], target: int = SCAN_TARGET, cap: int = FAMILY_CAP, seed: int = SEED) -> List[Dict]:
-    """At most `cap` sources per family (seeded order), then proportional allocation over
-    (solc major, size bucket) strata, seeded order inside each stratum."""
+    """Only sources whose import_status is none or resolvable; at most `cap` sources per family (seeded
+    order), then proportional allocation over (solc major, size bucket) strata, seeded order inside each."""
     by_fam: Dict[str, List[Dict]] = defaultdict(list)
     for r in records:
-        by_fam[r["family_id"]].append(r)
+        if r.get("import_status", "none") in SCAN_IMPORT_STATUS:
+            by_fam[r["family_id"]].append(r)
     pool = []
     for fam in sorted(by_fam):
         pool += sorted(by_fam[fam], key=lambda r: _u(seed, "cap:" + r["source_id"]))[:cap]
@@ -317,10 +360,11 @@ def iter_sources(corpus: Path, excluded: Counter, datasets: Optional[List[str]] 
         if want(ds):
             for z in sorted((raw / ds).glob("*.zip")):
                 yield from _zip_sources(z, ds, raw)
-    if want("sanctuary-ethereum"):
-        base = raw / "sanctuary-ethereum" / "repo" / "contracts" / "mainnet"
-        for f in sorted(base.rglob("*.sol")) if base.is_dir() else []:
-            yield "sanctuary-ethereum", f.relative_to(raw).as_posix(), f.read_bytes().decode("utf-8", "replace"), None
+    for sdir in sorted(raw.glob("sanctuary-*")):
+        if want(sdir.name):
+            base = sdir / "repo" / "contracts" / "mainnet"
+            for f in sorted(base.rglob("*.sol")) if base.is_dir() else []:
+                yield sdir.name, f.relative_to(raw).as_posix(), f.read_bytes().decode("utf-8", "replace"), None
     if want("disl"):
         for p in sorted((raw / "disl" / "data" / "decomposed").glob("*.parquet"),
                         key=lambda p: int(p.stem.split(".")[1])):
@@ -332,6 +376,32 @@ def iter_sources(corpus: Path, excluded: Counter, datasets: Optional[List[str]] 
     if want("amasca-cases"):
         for p in sorted((REPO / "verification" / "cases").rglob("*.sol")):
             yield "amasca-cases", p.relative_to(REPO).as_posix(), p.read_text(encoding="utf-8"), None
+
+
+class _Siblings:
+    """Does a relative import resolve to a file next to the source in its dataset?"""
+
+    def __init__(self, corpus: Path):
+        self.raw = corpus / "raw"
+        self.zips: Dict[str, frozenset] = {}
+
+    def checker(self, raw_path: str):
+        if "#" in raw_path:                                   # parquet row: no directory
+            return lambda rel: False
+        if "!" in raw_path:
+            z, member = raw_path.split("!", 1)
+            if z not in self.zips:
+                with zipfile.ZipFile(self.raw / z) as zf:
+                    self.zips[z] = frozenset(zf.namelist())
+            names = self.zips[z]
+            return lambda rel: _rel(member, rel) in names
+        base = (REPO / raw_path) if raw_path.startswith("verification/") else (self.raw / raw_path)
+        return lambda rel: Path(_rel(base.as_posix(), rel)).is_file()
+
+
+def _rel(member: str, rel: str) -> str:
+    import posixpath
+    return posixpath.normpath(posixpath.join(posixpath.dirname(member), rel))
 
 
 def _describe_job(args):
@@ -349,6 +419,8 @@ def build_index(corpus: Path, workers: int = 16, datasets: Optional[List[str]] =
     all_raw: set = set()
     by_norm: Dict[str, Dict] = {}
     mh_path = corpus / "minhash.jsonl"
+    from data.p4_libs import import_status_from, DEFAULT_LIBS
+    siblings = _Siblings(corpus)
     with Pool(workers) as pool, open(mh_path, "w", encoding="utf-8") as mh_out:
         for d in pool.imap(_describe_job, iter_sources(corpus, excluded, datasets), chunksize=64):
             ds = d["dataset"]
@@ -362,7 +434,9 @@ def build_index(corpus: Path, workers: int = 16, datasets: Optional[List[str]] =
                     "raw_sha256": [], "datasets": [], "raw_paths": [], "occurrences": 0,
                     "pragma": d["pragma"], "solc_constraint": d["pragma"], "solc_major": d["solc_major"],
                     "solc_major_from": d["solc_major_from"], "compiler_version": d["compiler_version"],
-                    "line_count": d["line_count"], "size_bucket": size_bucket(d["line_count"])}
+                    "line_count": d["line_count"], "size_bucket": size_bucket(d["line_count"]),
+                    "import_status": import_status_from(d["imports"], d["pragma"], siblings.checker(d["raw_path"]),
+                                                        corpus / "libs")}
                 mh_out.write(json.dumps([d["normalised_sha256"], d["minhash"]]) + "\n")
             rec["occurrences"] += 1
             if ds not in rec["datasets"]:
@@ -380,9 +454,18 @@ def build_index(corpus: Path, workers: int = 16, datasets: Optional[List[str]] =
     stats = {"raw_files_read": dict(raw_count), "raw_files_read_total": sum(raw_count.values()),
              "unique_raw_sha256_per_dataset": {k: len(v) for k, v in raw_unique.items()},
              "unique_raw_sha256_total": len(all_raw), "unique_normalised_total": len(by_norm),
-             "unique_normalised_per_dataset": dict(norm_by_ds), "excluded": dict(excluded)}
+             "unique_normalised_per_dataset": dict(norm_by_ds), "excluded": dict(excluded),
+             "import_status": dict(Counter(r["import_status"] for r in by_norm.values())),
+             "import_status_per_solc_major": {m: dict(c) for m, c in sorted(_by_major(by_norm.values()).items())}}
     (corpus / "index_stats.json").write_text(json.dumps(stats, indent=1), encoding="utf-8")
     return stats
+
+
+def _by_major(records) -> Dict[str, Counter]:
+    out: Dict[str, Counter] = defaultdict(Counter)
+    for r in records:
+        out[r.get("solc_major") or "unknown"][r["import_status"]] += 1
+    return out
 
 
 def load_index(corpus: Path) -> List[Dict]:
@@ -398,7 +481,7 @@ def write_index(corpus: Path, records: List[Dict]) -> None:
     tmp.replace(corpus / "index.jsonl")
 
 
-def families_step(corpus: Path) -> Dict:
+def families_step(corpus: Path, compare: bool = True) -> Dict:
     items = {}
     with open(corpus / "minhash.jsonl", encoding="utf-8") as fh:
         for line in fh:
@@ -412,8 +495,13 @@ def families_step(corpus: Path) -> Dict:
     sizes = Counter(r["family_id"] for r in records)
     stats = {"families": len(sizes), "singleton_families": sum(1 for v in sizes.values() if v == 1),
              "largest_families": sizes.most_common(10),
-             "method": {"jaccard": JACCARD, "shingle_tokens": SHINGLE, "num_perm": NUM_PERM,
-                        "bands": BANDS, "rows": ROWS}}
+             "method": {"rule": "representative (first member by sorted id), no chaining", "jaccard": JACCARD,
+                        "shingle_tokens": SHINGLE, "num_perm": NUM_PERM, "bands": BANDS, "rows": ROWS}}
+    if compare:   # the P4.1 single-linkage rule on the same inventory, for the before / after report
+        chained = Counter(group_families_chained(items).values())
+        stats["single_linkage_same_inventory"] = {
+            "families": len(chained), "singleton_families": sum(1 for v in chained.values() if v == 1),
+            "largest_families": chained.most_common(10)}
     (corpus / "family_stats.json").write_text(json.dumps(stats, indent=1), encoding="utf-8")
     return stats
 
@@ -434,6 +522,8 @@ def splits_step(corpus: Path, seed: int = SEED) -> Dict:
                    "sources are test",
            "counts": {"families": dict(Counter(split.values())),
                       "sources": dict(Counter(r["split"] for r in records)),
+                      "sources_pct": {k: round(100 * v / len(records), 2)
+                                      for k, v in Counter(r["split"] for r in records).items()},
                       "forced_test_families": len(forced)},
            "forced_test_families": forced,
            "families": {s: sorted(f for f, v in split.items() if v == s) for s in ("train", "validation", "test")}}
@@ -447,19 +537,33 @@ def scanset_step(corpus: Path) -> Dict:
     chosen = scan_set(records)
     doc = {"schema": "amasca.p4-scan-set/v1", "seed": SEED, "target": SCAN_TARGET, "family_cap": FAMILY_CAP,
            "strata": "solc major (pragma, else compiler_version) x size bucket (line count); at most "
-                     f"{FAMILY_CAP} sources per family",
+                     f"{FAMILY_CAP} sources per family; import_status none or resolvable only",
+           "eligible_import_status": list(SCAN_IMPORT_STATUS),
            "count": len(chosen),
            "counts": {"split": dict(Counter(r["split"] for r in chosen)),
                       "solc_major": dict(Counter(r.get("solc_major") or "unknown" for r in chosen)),
                       "size_bucket": dict(Counter(r["size_bucket"] for r in chosen)),
+                      "import_status": dict(Counter(r["import_status"] for r in chosen)),
                       "families": len({r["family_id"] for r in chosen})},
            "fields": ["source_id", "normalised_sha256", "raw_sha256", "family_id", "split"],
            "rows": [[r["source_id"], r["normalised_sha256"], r["raw_sha256"][0], r["family_id"], r["split"]]
                     for r in chosen]}
     text = json.dumps({k: v for k, v in doc.items() if k != "rows"}, indent=1, sort_keys=True)
     rows = ",\n".join(json.dumps(row, separators=(",", ":")) for row in doc["rows"])
-    (SPLITS_DIR / "p4-scan-set.json").write_text(text[:-2] + ',\n "rows": [\n' + rows + "\n]\n}\n", encoding="utf-8")
+    body = (text[:-2] + ',\n "rows": [\n' + rows + "\n]\n}\n").encode("utf-8")
+    with open(SCAN_SET_PATH, "wb") as raw_fh:      # fixed mtime / no name: same input, same bytes
+        with gzip.GzipFile(filename="", mode="wb", fileobj=raw_fh, mtime=0, compresslevel=9) as gz:
+            gz.write(body)
+    old = SPLITS_DIR / "p4-scan-set.json"
+    if old.exists():
+        old.unlink()
     return {k: doc[k] for k in ("count", "counts")}
+
+
+def load_scan_set(path: Optional[Path] = None) -> Dict:
+    """The committed scan set (data/splits/p4-scan-set.json.gz)."""
+    with gzip.open(path or SCAN_SET_PATH, "rt", encoding="utf-8") as fh:
+        return json.load(fh)
 
 
 def read_text(corpus: Path, raw_path: str) -> str:
@@ -473,14 +577,14 @@ def read_text(corpus: Path, raw_path: str) -> str:
         f, row = raw_path.split("#")
         tbl = pq.read_table(raw / f, columns=["source_code"])
         return tbl.column("source_code")[int(row)].as_py()
-    if raw_path.startswith("sanctuary-ethereum/"):
+    if raw_path.startswith("sanctuary-"):
         return (raw / raw_path).read_bytes().decode("utf-8", "replace")
     return (REPO / raw_path).read_text(encoding="utf-8")
 
 
 def pilot_step(corpus: Path, run_id: str) -> Dict:
     """Select the pilot from the scan set (TRAIN only) and export its sources into artifacts/<run_id>/."""
-    scan = json.loads((SPLITS_DIR / "p4-scan-set.json").read_text(encoding="utf-8"))
+    scan = load_scan_set()
     ids = {row[0] for row in scan["rows"]}
     records = [r for r in load_index(corpus) if r["source_id"] in ids]
     chosen = pilot(records)
