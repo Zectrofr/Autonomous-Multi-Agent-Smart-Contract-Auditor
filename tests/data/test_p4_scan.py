@@ -1,0 +1,100 @@
+"""P4.2 scan driver: resume skips recorded sources, a stop mid-run plus restart gives no duplicates,
+a torn last line is cut, and extra scan-set files extend the work list."""
+import gzip
+import json
+import tempfile
+import time
+import unittest
+from collections import Counter
+from pathlib import Path
+
+from data import p4_scan as S
+
+FIELDS = ["source_id", "normalised_sha256", "raw_sha256", "family_id", "split"]
+
+
+def fake_scan(item):
+    """Stand-in worker (module level so worker processes can import it)."""
+    time.sleep(0.01)
+    sid = item["source_id"]
+    st = "scanned" if int(sid[-2:]) % 3 else "compile_failed"
+    return {"source_id": sid, "normalised_sha256": item["normalised_sha256"], "status": st,
+            "findings_count": 2 if st == "scanned" else None, "findings": []}
+
+
+def write_scan_set(path: Path, ids):
+    rows = [[i, "n" + i, "r" + i, "fam-" + i, "train"] for i in ids]
+    path.write_bytes(gzip.compress(json.dumps({"fields": FIELDS, "rows": rows}).encode()))
+
+
+class Resume(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        d = Path(self.tmp.name)
+        self.out, self.corpus = d / "scan", d / "corpus"
+        self.corpus.mkdir()
+        self.ids = [f"src-{i:016d}" for i in range(50)]
+        with open(self.corpus / "index.jsonl", "w", encoding="utf-8") as fh:
+            for i in self.ids + [f"src-{i:016d}" for i in range(50, 60)]:
+                fh.write(json.dumps({"source_id": i, "normalised_sha256": "n" + i, "raw_paths": ["x"],
+                                     "pragma": None, "solc_major": "0.8", "import_status": "none",
+                                     "preprocessing": None}) + "\n")
+        self.ss = d / "set.json.gz"
+        write_scan_set(self.ss, self.ids)
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def lines(self):
+        return [json.loads(x) for x in (self.out / "results.jsonl").read_text(encoding="utf-8").splitlines()]
+
+    def test_stop_midway_then_restart_no_duplicates(self):
+        first = S.run(self.out, self.corpus, [self.ss], workers=4, chunk=10, scan_fn=fake_scan, stop_after=20)
+        self.assertTrue(first["stopped"])
+        n1 = len(self.lines())
+        self.assertGreaterEqual(n1, 20)
+        self.assertLess(n1, 50)
+        second = S.run(self.out, self.corpus, [self.ss], workers=4, chunk=10, scan_fn=fake_scan)
+        self.assertFalse(second["stopped"])
+        self.assertEqual(second["session_done"], 50 - n1)
+        ids = [r["source_id"] for r in self.lines()]
+        self.assertEqual(len(ids), 50)
+        self.assertEqual(set(ids), set(self.ids))
+        self.assertEqual(max(Counter(ids).values()), 1)
+        third = S.run(self.out, self.corpus, [self.ss], workers=4, chunk=10, scan_fn=fake_scan)
+        self.assertEqual(third["session_done"], 0)
+        prog = (self.out / "progress.log").read_text(encoding="utf-8")
+        self.assertIn("done 50/50", prog)
+        self.assertIn("ETA", prog)
+
+    def test_torn_last_line_is_cut_and_redone(self):
+        S.run(self.out, self.corpus, [self.ss], workers=2, chunk=10, scan_fn=fake_scan, stop_after=5)
+        res = self.out / "results.jsonl"
+        res.write_bytes(res.read_bytes() + b'{"source_id": "src-00000000000000')
+        done, _, _ = S.load_done(res)
+        self.assertTrue(res.read_bytes().endswith(b"\n"))
+        S.run(self.out, self.corpus, [self.ss], workers=2, chunk=10, scan_fn=fake_scan)
+        ids = [r["source_id"] for r in self.lines()]
+        self.assertEqual(sorted(ids), sorted(self.ids))
+
+    def test_extra_scan_set_extends_work(self):
+        S.run(self.out, self.corpus, [self.ss], workers=2, chunk=25, scan_fn=fake_scan)
+        more = Path(self.tmp.name) / "more.json.gz"
+        write_scan_set(more, self.ids[:5] + [f"src-{i:016d}" for i in range(50, 60)])
+        res = S.run(self.out, self.corpus, [self.ss, more], workers=2, chunk=25, scan_fn=fake_scan)
+        self.assertEqual((res["total"], res["session_done"]), (60, 10))
+        ids = [r["source_id"] for r in self.lines()]
+        self.assertEqual(len(ids), len(set(ids)))
+        self.assertEqual(len(ids), 60)
+
+    def test_stop_file(self):
+        self.out.mkdir(parents=True)
+        S.main(["stop", "--out", str(self.out)])
+        self.assertTrue((self.out / "STOP").exists())
+        # a new run clears an old STOP request at start
+        res = S.run(self.out, self.corpus, [self.ss], workers=2, chunk=25, scan_fn=fake_scan)
+        self.assertEqual(res["done"], 50)
+
+
+if __name__ == "__main__":
+    unittest.main()
