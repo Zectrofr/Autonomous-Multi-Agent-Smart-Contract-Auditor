@@ -1,6 +1,6 @@
 # Member 2 local handoff
 
-Current coordination instructions are in [the two-assistant workflow](bot-workflow.md).
+Current coordination instructions are in [the team workflow](team-workflow.md).
 They supersede the historical manual sign-off steps below.
 
 Date: 2026-12-03. Task IDs: P0.3 schema proposal; P2.2 ground-truth correction;

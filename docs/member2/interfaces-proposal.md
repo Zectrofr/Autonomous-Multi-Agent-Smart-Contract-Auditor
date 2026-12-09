@@ -1,8 +1,8 @@
 # P0.3 shared interface proposal
 
-Current workflow: use [automated compatibility checks](bot-workflow.md).
+Current workflow: use [automated compatibility checks](team-workflow.md).
 The manual approval language below records the original proposal. Either
-assistant can use these pinned fixtures immediately. Production compatibility
+contributor can use these pinned fixtures immediately. Production compatibility
 remains to be demonstrated with actual producer and consumer tests.
 Version: `0.1.0-proposal`. This is not a supported production wire version.
 The four schemas and fixture checker under `schemas/proposals/0.1.0/` are
