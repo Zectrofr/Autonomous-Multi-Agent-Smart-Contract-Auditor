@@ -35,4 +35,5 @@ class LocalBoundaryTests(unittest.TestCase):
         self.assertNotEqual(result.returncode, 0)
         self.assertIn("Legacy dashboard disabled", result.stderr)
         self.assertEqual(before, path.read_bytes())
-        self.assertIn(b"Archived prototype", before)
+        # the committed page is the earlier standalone dashboard; the disabled build leaves it as is
+        self.assertIn(b"<title>Autonomous Smart Contract Auditor</title>", before)

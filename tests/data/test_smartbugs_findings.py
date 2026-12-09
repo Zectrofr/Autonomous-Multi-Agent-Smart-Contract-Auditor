@@ -8,9 +8,19 @@ from auditor.finding_records import canonical, identity
 from triage.baselines import load_package
 
 
+def _missing_pilot_data():
+    """Local, uncommitted pilot outputs these tests read (artifacts/ is gitignored)."""
+    need = [Path(PILOT) / "manifest.json", Path(AUDIT), Path(SOLIDIFI)]
+    return [p.as_posix() for p in need if not p.exists()]
+
+
 class SmartBugsIdentityTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
+        missing = _missing_pilot_data()
+        if missing:
+            raise unittest.SkipTest("local SmartBugs pilot data not present (gitignored artifacts/); missing: "
+                                    + ", ".join(missing) + ". Run the scanner pilot first to enable these tests.")
         cls.result = adapt(PILOT, AUDIT)
 
     def test_all_observations_and_profiles(self):
