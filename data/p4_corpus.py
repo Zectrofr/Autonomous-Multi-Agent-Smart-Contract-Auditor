@@ -20,9 +20,10 @@ Definitions (stated in docs/member1/p4-corpus-handoff.md):
                      no chaining through other members. Otherwise it starts a new family as its representative.
   import_status      none / resolvable / unresolved (data/p4_libs.py: pinned OpenZeppelin releases, or a
                      relative import of a file next to the source in its dataset)
-  split              family-level, seeded size-aware: families containing a SmartBugs Curated, SolidiFI or
-                     verification/cases source are TEST; the rest largest first (seeded ties), each into the
-                     split furthest below its 70/15/15 target by source count
+  split              family-level, seeded, within family-size strata (1, 2-5, 6-50, 51-1000, >1000 sources):
+                     families containing a SmartBugs Curated, SolidiFI or verification/cases source are TEST;
+                     inside each stratum the rest in seeded order (>1000: largest first), each into the split
+                     furthest below its 70/15/15 target by the stratum's source count
 """
 from __future__ import annotations
 
@@ -243,29 +244,48 @@ def _u(seed: int, key: str) -> float:
 SPLIT_TARGETS = (("train", 0.70), ("validation", 0.15), ("test", 0.15))
 
 
+FAMILY_STRATA = ((1, "1"), (5, "2-5"), (50, "6-50"), (1000, "51-1000"))   # family size (sources); else ">1000"
+LARGEST_FIRST = ">1000"
+
+
+def family_stratum(n: int) -> str:
+    for hi, name in FAMILY_STRATA:
+        if n <= hi:
+            return name
+    return ">1000"
+
+
 def assign_splits(family_datasets: Dict[str, Iterable[str]], seed: int = SEED,
                   sizes: Optional[Dict[str, int]] = None) -> Dict[str, str]:
-    """Seeded size-aware family assignment. Families holding a SmartBugs Curated, SolidiFI or
-    verification/cases source go to test first. The rest are taken largest first (ties in seeded order
-    u = sha256(f'{seed}:{family_id}')), each into the split furthest below its 70/15/15 target by source
-    count (target share x total sources - sources already there; ties train, validation, test). A family is
-    one unit: no family is in two splits. sizes: family -> source count (default 1 each)."""
+    """Seeded family assignment within family-size strata (1, 2-5, 6-50, 51-1000, >1000 sources), so that both
+    family counts and source counts are close to 70/15/15. Families holding a SmartBugs Curated, SolidiFI or
+    verification/cases source go to test first (and count towards test in their stratum). Inside a stratum the
+    rest are taken in seeded order u = sha256(f'{seed}:{family_id}') (in the >1000 stratum largest first, seeded
+    ties, because a few very large families dominate its source count), each into the split furthest below its
+    70/15/15 target by the stratum's source count (ties train, validation, test). Within a narrow size band
+    seeded order keeps the family shares close to the source shares. A family is one unit: no family is in two
+    splits. sizes: family -> source count (default 1 each)."""
     sizes = sizes or {}
     size = lambda f: sizes.get(f, 1)
-    total = sum(size(f) for f in family_datasets)
-    count = {s: 0 for s, _ in SPLIT_TARGETS}
-    out = {}
-    rest = []
+    strata: Dict[str, List[str]] = defaultdict(list)
     for fam in family_datasets:
-        if set(family_datasets[fam]) & set(FORCED_TEST):
-            out[fam] = "test"
-            count["test"] += size(fam)
-        else:
-            rest.append(fam)
-    for fam in sorted(rest, key=lambda f: (-size(f), _u(seed, f), f)):
-        split = max(SPLIT_TARGETS, key=lambda st: st[1] * total - count[st[0]])[0]
-        out[fam] = split
-        count[split] += size(fam)
+        strata[family_stratum(size(fam))].append(fam)
+    out = {}
+    for name in sorted(strata):
+        fams = strata[name]
+        n_src = sum(size(f) for f in fams)
+        cs = {s: 0 for s, _ in SPLIT_TARGETS}
+        rest = []
+        for fam in fams:
+            if set(family_datasets[fam]) & set(FORCED_TEST):
+                out[fam] = "test"
+                cs["test"] += size(fam)
+            else:
+                rest.append(fam)
+        for fam in sorted(rest, key=lambda f: (-size(f) if name == LARGEST_FIRST else 0, _u(seed, f), f)):
+            split = max(SPLIT_TARGETS, key=lambda st: st[1] * n_src - cs[st[0]])[0]
+            out[fam] = split
+            cs[split] += size(fam)
     return dict(sorted(out.items()))
 
 
@@ -574,11 +594,16 @@ def splits_step(corpus: Path, seed: int = SEED) -> Dict:
         r["preprocessing"] = PREPROCESSING.get(r.get("import_status", "none"))
     write_index(corpus, records)
     forced = sorted(f for f, ds in fam_ds.items() if set(ds) & set(FORCED_TEST))
+    fam_pct = Counter(split.values())
     doc = {"schema": "amasca.p4-splits/v1", "seed": seed,
-           "rule": "family-level, size-aware: families containing smartbugs-curated, solidifi or amasca-cases "
-                   "sources are test; the rest largest first (ties by u = sha256(f'{seed}:{family_id}')), each "
-                   "into the split furthest below its 70/15/15 target by source count",
-           "counts": {"families": dict(Counter(split.values())),
+           "rule": "family-level, within family-size strata (1, 2-5, 6-50, 51-1000, >1000 sources): families "
+                   "containing smartbugs-curated, solidifi or amasca-cases sources are test; inside each stratum "
+                   "the rest in seeded order u = sha256(f'{seed}:{family_id}') (>1000 stratum: largest first, "
+                   "seeded ties), each into the split furthest below its 70/15/15 target by the stratum's "
+                   "source count",
+           "family_strata": dict(Counter(family_stratum(sizes[f]) for f in split)),
+           "counts": {"families": dict(fam_pct),
+                      "families_pct": {k: round(100 * v / len(split), 2) for k, v in fam_pct.items()},
                       "sources": dict(Counter(r["split"] for r in records)),
                       "sources_pct": {k: round(100 * v / len(records), 2)
                                       for k, v in Counter(r["split"] for r in records).items()},
