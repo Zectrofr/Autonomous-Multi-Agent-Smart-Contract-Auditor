@@ -1,0 +1,5 @@
+# P4.3 rankers (C1 XGBoost, C2 slice GNN). CPU only. Python 3.11.
+# torch CPU wheel: --index-url https://download.pytorch.org/whl/cpu
+xgboost==3.2.0
+torch==2.15.0
+torch_geometric==2.8.1

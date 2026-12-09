@@ -37,3 +37,19 @@ of being a true, exploitable finding).
 This is a baseline, not the contribution. A handful of documented features and a
 linear model. Scores are in-sample; C1 only needs to rank findings by static
 plausibility, and it is not reported as a generalization result.
+
+## P4.3 rankers (C1 XGBoost, C2 slice GNN)
+
+- `ml_data.py` - shared inputs, label policy (only APPROVED POSITIVE / NEGATIVE_SCOPE
+  labels; unknowns stay unknown), family-split join, label-sufficiency guard and
+  metrics (PR-AUC on the labeled subset, precision@k with unknowns disclosed, recall@k).
+- `features.py` - `FindingEncoder` / `base_features`: per-finding features from the
+  shared Finding record plus whitelisted pre-execution metadata.
+- `train_xgb.py` - `python -m triage.train_xgb ...`, seeded, single-threaded, with
+  random and scanner-severity orderings on the same pools.
+- `gnn/slice_graph.py` - finding-centred slice graphs from a Slither analysis
+  (typed control / data / call edges, unresolved-call, delegatecall, storage-alias
+  and truncation flags). `gnn/model.py`, `gnn/train_gnn.py` - small RGCN ranker,
+  same splits and metrics, metadata fallback for missing slices.
+
+Dependencies: `triage/requirements-ml.txt`. Scores are ranking scores, not probabilities.
