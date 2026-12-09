@@ -49,6 +49,7 @@ FORCED_TEST = ("smartbugs-curated", "solidifi", "amasca-cases")
 SPLIT_FRACTIONS = (0.70, 0.85)                       # train < 0.70 <= validation < 0.85 <= test
 SIZE_BUCKETS = ((100, "lt100"), (300, "100-299"), (1000, "300-999"), (3000, "1000-2999"))
 FAMILY_CAP = 3
+SANCTUARY_ORDER = ("ethereum", "bsc", "polygon", "avalanche", "arbitrum", "fantom", "optimism")
 SCAN_TARGET = 100_000
 PILOT_SIZE = 2_000
 
@@ -152,10 +153,10 @@ def jaccard_estimate(m1, m2) -> float:
 
 def describe(text: str, compiler_version: Optional[str] = None) -> Dict:
     """Everything the inventory needs from one source text."""
-    from data.p4_libs import imports_of
+    from data.p4_libs import imports_of, declared_units
     norm = normalise(text)
     constraint, major = pragma_info(text)
-    return {"imports": imports_of(text), "raw_sha256": sha256_text(text), "normalised_sha256": sha256_text(norm),
+    return {"imports": imports_of(text), "declared": sorted(declared_units(text)), "raw_sha256": sha256_text(text), "normalised_sha256": sha256_text(norm),
             "pragma": constraint, "solc_major": major or major_from_compiler(compiler_version),
             "solc_major_from": "pragma" if major else ("compiler_version" if compiler_version else None),
             "compiler_version": compiler_version, "line_count": text.count("\n") + (0 if text.endswith("\n") else 1),
@@ -267,7 +268,8 @@ def allocate(sizes: Dict[str, int], total: int) -> Dict[str, int]:
     return alloc
 
 
-SCAN_IMPORT_STATUS = ("none", "resolvable")
+SCAN_IMPORT_STATUS = ("none", "resolvable", "flattened")
+PREPROCESSING = {"flattened": "strip_imports+dedupe_spdx"}      # build-time only; hashes are of the original text
 
 
 def scan_set(records: List[Dict], target: int = SCAN_TARGET, cap: int = FAMILY_CAP, seed: int = SEED) -> List[Dict]:
@@ -426,7 +428,6 @@ def build_index(corpus: Path, workers: int = 16, datasets: Optional[List[str]] =
             ds = d["dataset"]
             raw_count[ds] += 1
             raw_unique[ds].add(d["raw_sha256"])
-            all_raw.add(d["raw_sha256"])
             rec = by_norm.get(d["normalised_sha256"])
             if rec is None:
                 rec = by_norm[d["normalised_sha256"]] = {
@@ -436,7 +437,8 @@ def build_index(corpus: Path, workers: int = 16, datasets: Optional[List[str]] =
                     "solc_major_from": d["solc_major_from"], "compiler_version": d["compiler_version"],
                     "line_count": d["line_count"], "size_bucket": size_bucket(d["line_count"]),
                     "import_status": import_status_from(d["imports"], d["pragma"], siblings.checker(d["raw_path"]),
-                                                        corpus / "libs")}
+                                                        corpus / "libs", d["declared"])}
+                rec["preprocessing"] = PREPROCESSING.get(rec["import_status"])
                 mh_out.write(json.dumps([d["normalised_sha256"], d["minhash"]]) + "\n")
             rec["occurrences"] += 1
             if ds not in rec["datasets"]:
@@ -451,14 +453,50 @@ def build_index(corpus: Path, workers: int = 16, datasets: Optional[List[str]] =
         for k in sorted(by_norm):
             fh.write(json.dumps(by_norm[k]) + "\n")
     norm_by_ds = Counter(ds for r in by_norm.values() for ds in r["datasets"])
+    # cumulative raw-unique count, adding datasets in CUMULATIVE_ORDER (non-sanctuary first, then chains by size)
+    order = [d for d in raw_unique if not d.startswith("sanctuary-")] + \
+        [f"sanctuary-{c}" for c in SANCTUARY_ORDER if f"sanctuary-{c}" in raw_unique]
+    cumulative = []
+    for ds in order:
+        all_raw |= raw_unique[ds]
+        cumulative.append([ds, len(all_raw)])
     stats = {"raw_files_read": dict(raw_count), "raw_files_read_total": sum(raw_count.values()),
              "unique_raw_sha256_per_dataset": {k: len(v) for k, v in raw_unique.items()},
-             "unique_raw_sha256_total": len(all_raw), "unique_normalised_total": len(by_norm),
+             "unique_raw_sha256_total": len(all_raw), "unique_raw_sha256_cumulative": cumulative, "unique_normalised_total": len(by_norm),
              "unique_normalised_per_dataset": dict(norm_by_ds), "excluded": dict(excluded),
              "import_status": dict(Counter(r["import_status"] for r in by_norm.values())),
              "import_status_per_solc_major": {m: dict(c) for m, c in sorted(_by_major(by_norm.values()).items())}}
     (corpus / "index_stats.json").write_text(json.dumps(stats, indent=1), encoding="utf-8")
     return stats
+
+
+def _status_job(args):
+    corpus, r = args
+    from data.p4_libs import import_status
+    text = read_text(corpus, r["raw_paths"][0])
+    return r["source_id"], import_status(text, r["pragma"], _Siblings(corpus).checker(r["raw_paths"][0]),
+                                         corpus / "libs")
+
+
+def imports_step(corpus: Path, workers: int = 16) -> Dict:
+    """Recompute import_status / preprocessing for an existing index (same rule as the index step)."""
+    from multiprocessing import Pool
+    records = load_index(corpus)
+    todo = [(corpus, r) for r in records if r.get("import_status") != "none"]
+    new = {}
+    with Pool(workers) as pool:
+        for sid, st in pool.imap_unordered(_status_job, todo, chunksize=200):
+            new[sid] = st
+    for r in records:
+        r["import_status"] = new.get(r["source_id"], r.get("import_status", "none"))
+        r["preprocessing"] = PREPROCESSING.get(r["import_status"])
+    write_index(corpus, records)
+    stats = json.loads((corpus / "index_stats.json").read_text(encoding="utf-8"))
+    stats["import_status"] = dict(Counter(r["import_status"] for r in records))
+    stats["import_status_per_solc_major"] = {m: dict(c) for m, c in sorted(_by_major(records).items())}
+    stats["preprocessing"] = dict(Counter(r["preprocessing"] or "none" for r in records))
+    (corpus / "index_stats.json").write_text(json.dumps(stats, indent=1), encoding="utf-8")
+    return {k: stats[k] for k in ("import_status", "preprocessing")}
 
 
 def _by_major(records) -> Dict[str, Counter]:
@@ -582,6 +620,18 @@ def read_text(corpus: Path, raw_path: str) -> str:
     return (REPO / raw_path).read_text(encoding="utf-8")
 
 
+def write_build_copies(out: Path, chosen: List[Dict]) -> None:
+    """Build copies under <out>/build/ for sources with preprocessing; sources/ keeps the indexed text."""
+    from data.p4_libs import preprocess
+    for r in chosen:
+        if r.get("preprocessing"):
+            text = (out / "sources" / f"{r['source_id']}.sol").read_bytes().decode("utf-8")
+            built = preprocess(text, r["preprocessing"])
+            (out / "build").mkdir(exist_ok=True)
+            (out / "build" / f"{r['source_id']}.sol").write_bytes(built.encode("utf-8", "surrogatepass"))
+            r["build_sha256"] = sha256_text(built)
+
+
 def pilot_step(corpus: Path, run_id: str) -> Dict:
     """Select the pilot from the scan set (TRAIN only) and export its sources into artifacts/<run_id>/."""
     scan = load_scan_set()
@@ -610,17 +660,21 @@ def pilot_step(corpus: Path, run_id: str) -> Dict:
         text = (out / "sources" / f"{r['source_id']}.sol").read_bytes().decode("utf-8")
         if sha256_text(normalise(text)) != r["normalised_sha256"]:
             raise ValueError(f"exported {r['source_id']} does not match its normalised sha256")
+    write_build_copies(out, chosen)
     sel = {"run_id": run_id, "count": len(chosen), "seed": SEED,
            "strata": dict(Counter(f"{'+'.join(r['datasets'])}|{r.get('solc_major') or 'unknown'}" for r in chosen)),
-           "sources": [{k: r[k] for k in ("source_id", "normalised_sha256", "family_id", "split", "datasets",
-                                          "solc_major", "pragma", "line_count", "size_bucket")} for r in chosen]}
+           "import_status": dict(Counter(r.get("import_status", "none") for r in chosen)),
+           "sources": [{**{k: r[k] for k in ("source_id", "normalised_sha256", "family_id", "split", "datasets",
+                                             "solc_major", "pragma", "line_count", "size_bucket")},
+                        "import_status": r.get("import_status"), "preprocessing": r.get("preprocessing"),
+                        "build_sha256": r.get("build_sha256")} for r in chosen]}
     (out / "selection.json").write_text(json.dumps(sel, indent=1), encoding="utf-8")
     return {"count": len(chosen), "strata": sel["strata"]}
 
 
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser(prog="python -m data.p4_corpus")
-    ap.add_argument("step", choices=("index", "families", "splits", "scanset", "pilot"))
+    ap.add_argument("step", choices=("index", "imports", "families", "splits", "scanset", "pilot"))
     ap.add_argument("--corpus", type=Path, default=Path("C:/MajorProject/corpus"))
     ap.add_argument("--workers", type=int, default=16)
     ap.add_argument("--datasets", nargs="*")
@@ -628,6 +682,8 @@ def main(argv=None) -> int:
     a = ap.parse_args(argv)
     if a.step == "index":
         res = build_index(a.corpus, a.workers, a.datasets)
+    elif a.step == "imports":
+        res = imports_step(a.corpus, a.workers)
     elif a.step == "families":
         res = families_step(a.corpus)
     elif a.step == "splits":

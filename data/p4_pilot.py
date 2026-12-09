@@ -73,7 +73,15 @@ def p95(xs):
     return xs[min(len(xs) - 1, int(round(0.95 * (len(xs) - 1))))] if xs else None
 
 
-def run(run_id: str, workers: int, libs: str = None, compile_only: bool = False, tag: str = "") -> dict:
+def _build_path(base: Path, sid: str, sel: dict, preprocess: bool) -> Path:
+    """The build copy (import lines blanked) for a flattened source when preprocessing is on, else the source."""
+    if preprocess and sel.get("preprocessing"):
+        return base / "build" / f"{sid}.sol"
+    return base / "sources" / f"{sid}.sol"
+
+
+def run(run_id: str, workers: int, libs: str = None, compile_only: bool = False, tag: str = "",
+        preprocess: bool = False) -> dict:
     base = REPO / "artifacts" / run_id / "pilot"
     sel = json.loads((base / "selection.json").read_text(encoding="utf-8"))
     by_id = {s["source_id"]: s for s in sel["sources"]}
@@ -88,7 +96,7 @@ def run(run_id: str, workers: int, libs: str = None, compile_only: bool = False,
             d = base / f"shards{tag}" / f"{g}-{i}"
             d.mkdir(parents=True, exist_ok=True)
             for sid in ids[i::k]:
-                shutil.copyfile(base / "sources" / f"{sid}.sol", d / f"{sid}.sol")
+                shutil.copyfile(_build_path(base, sid, by_id[sid], preprocess), d / f"{sid}.sol")
             jobs.append((f"{run_id}-pf{tag}-{g}-{i}", d, libs))
     t0 = time.monotonic()
     pre = {}
@@ -107,7 +115,7 @@ def run(run_id: str, workers: int, libs: str = None, compile_only: bool = False,
                             "library_release": r.get("library_release"),
                             "compile_reasons": r.get("reasons", [])[:3]}
     t_compile = time.monotonic() - t0
-    scan_jobs = [(sid, str(base / "sources" / f"{sid}.sol"), p["compiler"], str(base / "scan"))
+    scan_jobs = [(sid, str(_build_path(base, sid, by_id[sid], preprocess)), p["compiler"], str(base / f"scan{tag}"))
                  for sid, p in sorted(pre.items()) if p["compile_outcome"] == "compiled" and not compile_only]
     t1 = time.monotonic()
     scans = {}
@@ -117,16 +125,21 @@ def run(run_id: str, workers: int, libs: str = None, compile_only: bool = False,
     t_scan = time.monotonic() - t1
     rows = []
     for sid, s in sorted(by_id.items()):
-        row = {**{k: s[k] for k in ("source_id", "datasets", "solc_major", "line_count")},
+        row = {**{k: s.get(k) for k in ("source_id", "datasets", "solc_major", "line_count", "import_status")},
+               "preprocessing_applied": s.get("preprocessing") if preprocess else None,
                **pre.get(sid, {"compile_outcome": "not_run"}), **scans.get(sid, {"scan_status": "not_scanned"})}
         rows.append(row)
     with open(base / f"results{tag}.jsonl", "w", encoding="utf-8") as fh:
         for r in rows:
             fh.write(json.dumps(r) + "\n")
-    return report(rows, run_id, workers, t_compile, t_scan, errors, base, tag, libs, compile_only)
+    return report(rows, run_id, workers, t_compile, t_scan, errors, base, tag, libs, compile_only, preprocess)
 
 
-def report(rows, run_id, workers, t_compile, t_scan, errors, base, tag="", libs=None, compile_only=False) -> dict:
+def report(rows, run_id, workers, t_compile, t_scan, errors, base, tag="", libs=None, compile_only=False,
+           preprocess=False) -> dict:
+    per_status = defaultdict(Counter)
+    for r in rows:
+        per_status[r.get("import_status") or "none"][r["compile_outcome"]] += 1
     per_major = defaultdict(Counter)
     for r in rows:
         per_major[r["solc_major"] or "unknown"][r["compile_outcome"]] += 1
@@ -139,6 +152,10 @@ def report(rows, run_id, workers, t_compile, t_scan, errors, base, tag="", libs=
     mean_task = statistics.mean(per_contract)
     out = {
         "run_id": run_id, "workers": workers, "selected": len(rows), "libraries": libs, "compile_only": compile_only,
+        "preprocess": preprocess,
+        "compile_per_import_status": {k: {"selected": sum(c.values()), "compiled": c["compiled"],
+                                          "rate": round(c["compiled"] / sum(c.values()), 4)}
+                                      for k, c in sorted(per_status.items())},
         "library_release": dict(Counter(r.get("library_release") or "none" for r in rows)),
         "compile": {"compiled": len(compiled), "rate": round(len(compiled) / len(rows), 4),
                     "outcomes": dict(Counter(r["compile_outcome"] for r in rows)), "per_solc_major": compile_rate},
@@ -171,9 +188,10 @@ def main(argv=None) -> int:
     ap.add_argument("--workers", type=int, default=8)
     ap.add_argument("--libs", help="library root (data.p4_libs), e.g. C:/MajorProject/corpus/libs; omit for none")
     ap.add_argument("--compile-only", action="store_true")
+    ap.add_argument("--preprocess", action="store_true", help="compile the build copy of flattened sources")
     ap.add_argument("--tag", default="", help="suffix for shards / results / report (side-by-side runs)")
     a = ap.parse_args(argv)
-    print(json.dumps(run(a.run_id, a.workers, a.libs, a.compile_only, a.tag), indent=1))
+    print(json.dumps(run(a.run_id, a.workers, a.libs, a.compile_only, a.tag, a.preprocess), indent=1))
     return 0
 
 

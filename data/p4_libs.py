@@ -13,7 +13,9 @@ Era rule (from the lowest version the source's first pragma admits):
 first one. 0.4.x and unknown pragmas get no release. `openzeppelin-solidity/contracts/` (the pre-2.x
 package name) maps to the same tree as `@openzeppelin/contracts/` for 0.5 sources only.
 
-import_status of a source: none (no import), resolvable (every import is a library file of the chosen
+import_status of a source: none (no import), flattened (every imported unit is already declared in the
+same text, as in sanctuary's concatenated multi-file sources; the import lines are blanked before compiling,
+recorded as preprocessing "strip_imports"), resolvable (every import is a library file of the chosen
 release, or a relative import whose file exists next to the source in its dataset), unresolved (anything
 else, including relative imports of files that are not in the corpus).
 """
@@ -144,18 +146,72 @@ def make_resolver(root: Path = DEFAULT_LIBS):
     return {"choose": choose, "read": read, "remappings": lambda tag: remappings(tag, root)}
 
 
+_DECL = re.compile(r'\b(?:contract|interface|library)\s+([A-Za-z_$][A-Za-z0-9_$]*)')
+_IMPORT_STMT = re.compile(r'\bimport\b[^;]*;')
+
+
+def declared_units(text: str) -> set:
+    """Names declared as contract / interface / library (comments and string contents ignored)."""
+    clean = _TOKEN.sub(lambda m: " " * len(m[0]), text)
+    return set(_DECL.findall(clean))
+
+
+def flattened(imps: List[Optional[str]], declared: Iterable[str]) -> bool:
+    """A flattened bundle: every import names a file whose unit (file name without .sol) is declared in the
+    same text, so the imported code is already present."""
+    declared = set(declared)
+    return bool(imps) and all(i and i.rsplit("/", 1)[-1].rsplit(".", 1)[0] in declared for i in imps)
+
+
+def strip_imports(text: str) -> str:
+    """Blank every import statement (same length, newlines kept, so line numbers do not move). Applied only
+    to `flattened` sources, at build time; the index keeps the hashes of the original text."""
+    clean = _TOKEN.sub(lambda m: " " * len(m[0]) if m[0].startswith(("//", "/*")) else m[0], text)
+    masked = _TOKEN.sub(lambda m: " " * len(m[0]), clean)
+    out = list(text)
+    for m in _IMPORT_STMT.finditer(masked):
+        for k in range(m.start(), m.end()):
+            if out[k] not in "\r\n":
+                out[k] = " "
+    return "".join(out)
+
+
+_SPDX = re.compile(r'SPDX-License-Identifier:')
+
+
+def dedupe_spdx(text: str) -> str:
+    """Blank every SPDX-License-Identifier marker after the first (a concatenated bundle keeps one per file,
+    which solc >= 0.6.8 rejects). Same length; only comment text changes."""
+    marks = list(_SPDX.finditer(text))
+    out = list(text)
+    for m in marks[1:]:
+        out[m.start():m.end()] = " " * (m.end() - m.start())
+    return "".join(out)
+
+
+def preprocess(text: str, steps: Optional[str]) -> str:
+    """Apply a recorded preprocessing value (see p4_corpus.PREPROCESSING) to the original text."""
+    if not steps:
+        return text
+    for step in steps.split("+"):
+        text = {"strip_imports": strip_imports, "dedupe_spdx": dedupe_spdx}[step](text)
+    return text
+
+
 def import_status(text: str, pragma: Optional[str], sibling_exists, root: Path = DEFAULT_LIBS) -> str:
-    """none / resolvable / unresolved (see module docstring). sibling_exists(rel_path) says whether a
-    relative import resolves to a file next to the source in its dataset."""
-    return import_status_from(imports_of(text), pragma, sibling_exists, root)
+    """none / flattened / resolvable / unresolved (see module docstring). sibling_exists(rel_path) says
+    whether a relative import resolves to a file next to the source in its dataset."""
+    return import_status_from(imports_of(text), pragma, sibling_exists, root, declared_units(text))
 
 
 def import_status_from(imps: List[Optional[str]], pragma: Optional[str], sibling_exists,
-                       root: Path = DEFAULT_LIBS) -> str:
+                       root: Path = DEFAULT_LIBS, declared: Iterable[str] = ()) -> str:
     if not imps:
         return "none"
     if any(i is None for i in imps):
         return "unresolved"
+    if flattened(imps, declared):      # checked first: adding a library copy would declare units twice
+        return "flattened"
     rel = [i for i in imps if i.startswith(("./", "../"))]
     if any(not sibling_exists(i) for i in rel):
         return "unresolved"

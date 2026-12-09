@@ -175,12 +175,32 @@ class ImportStatus(unittest.TestCase):
         self.assertEqual(self.L.choose_release(">=0.6.0 <0.8.0", ["@openzeppelin/contracts/math/SafeMath.sol"],
                                                self.root), "v3.4.2")
 
+    def test_flattened_bundle(self):
+        bundle = ('pragma solidity ^0.8.0;\nimport "./IERC20.sol";\nimport "@openzeppelin/contracts/token/ERC20/ERC20.sol";\n'
+                  'interface IERC20 {}\ncontract ERC20 is IERC20 {}\ncontract T is ERC20 {}\n')
+        self.assertEqual(self.status(bundle, "^0.8.0"), "flattened")       # before library resolution
+        partial = bundle.replace("interface IERC20 {}\n", "")
+        self.assertEqual(self.status(partial, "^0.8.0"), "unresolved")
+        stripped = self.L.strip_imports(bundle)
+        self.assertEqual(len(stripped), len(bundle))
+        self.assertEqual(stripped.count("\n"), bundle.count("\n"))
+        self.assertEqual(self.L.imports_of(stripped), [])
+        self.assertIn("contract T is ERC20 {}", stripped)
+        two = "// SPDX-License-Identifier: MIT\ncontract A {}\n// SPDX-License-Identifier: MIT\ncontract B {}\n"
+        once = self.L.preprocess(two, "strip_imports+dedupe_spdx")
+        self.assertEqual((once.count("SPDX-License-Identifier"), len(once)), (1, len(two)))
+        self.assertEqual(P.PREPROCESSING["flattened"], "strip_imports+dedupe_spdx")
+        # names in comments or strings do not count as declarations
+        self.assertEqual(self.status('import "./X.sol";\n// contract X {}\nstring s = "contract X";', "^0.8.0"),
+                         "unresolved")
+
     def test_scan_set_excludes_unresolved(self):
         recs = [{"source_id": f"src-{i:04d}", "family_id": f"fam-{i:04d}", "solc_major": "0.8",
-                 "size_bucket": "lt100", "import_status": ("none", "resolvable", "unresolved")[i % 3]}
-                for i in range(300)]
+                 "size_bucket": "lt100",
+                 "import_status": ("none", "resolvable", "unresolved", "flattened")[i % 4]}
+                for i in range(400)]
         chosen = P.scan_set(recs, target=1000)
-        self.assertEqual(len(chosen), 200)
+        self.assertEqual(len(chosen), 300)
         self.assertNotIn("unresolved", {r["import_status"] for r in chosen})
 
 
@@ -261,7 +281,7 @@ class CommittedSplitFiles(unittest.TestCase):
     def test_scan_set_is_gzip_only(self):
         self.assertFalse((P.SPLITS_DIR / "p4-scan-set.json").exists())
         self.assertEqual(P.SCAN_SET_PATH.read_bytes()[:2], b"\x1f\x8b")
-        self.assertEqual(set(self.scan["eligible_import_status"]), {"none", "resolvable"})
+        self.assertEqual(set(self.scan["eligible_import_status"]), {"none", "resolvable", "flattened"})
 
     def test_no_family_in_two_splits(self):
         seen = Counter(f for fams in self.splits["families"].values() for f in fams)

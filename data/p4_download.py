@@ -215,7 +215,7 @@ def main(argv=None) -> int:
     ap.add_argument("--only", nargs="*")
     a = ap.parse_args(argv)
     prov = download(a.out, a.only)
-    return 1 if any(d["failed"] for d in prov["datasets"]) else 0
+    return 1 if any(d.get("failed") for d in prov["datasets"]) else 0
 
 
 if __name__ == "__main__":
