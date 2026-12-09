@@ -1,7 +1,8 @@
 """P4.2 corpus scan: compile + Slither over the scan set, resumable, one result line per source.
 
     python -m data.p4_scan run    [--workers 16] [--limit N] [--scan-set FILE ...]   # foreground
-    python -m data.p4_scan start  [same options]     # detached background process (survives the terminal)
+    python -m data.p4_scan start  [same options]     # detached supervisor (survives the terminal), see below
+    python -m data.p4_scan supervise [same options]  # run `run` and restart it after a non-zero exit (<= 20)
     python -m data.p4_scan status                    # last progress lines, running or not
     python -m data.p4_scan stop                      # clean stop: no new sources, in-flight ones finish
 
@@ -23,12 +24,20 @@ Per source (one worker process, per-source budget 180 s for compile + scan toget
 Output (outside the repository, default C:/MajorProject/corpus/scan/):
   results.jsonl   one line per source, appended and flushed after every source. Statuses: scanned,
                   compile_failed, compile_blocked, compile_timeout, scan_failed, scan_timeout,
-                  source_mismatch, error. Only "scanned" sources have findings; every other status is
+                  source_mismatch, error, worker_crash (the source killed its worker process twice when
+                  run alone in a single-worker pool; skipped). Only "scanned" sources have findings; every other status is
                   an unknown, never a negative. Slither results are unverified scanner observations, not labels.
   progress.log    one line per chunk (1,000 sources): done / total, compiled %, findings so far, ETA.
   raw/            gzipped Slither JSON per scanned source (raw_record_ref of each Finding points here).
   runner.log      stdout / stderr of a detached run (started through cmd /c with redirected handles);
-                  runner.pid while it runs; STOP asks it to stop.
+                  runner.pid while it runs (supervisor.pid for the supervisor); STOP asks it to stop.
+
+Robustness: workers run at below-normal priority and ignore console Ctrl+C (both inherited by solc / Slither).
+If a worker process dies anyway (BrokenProcessPool), the pool is rebuilt and the run continues; the sources
+that were in flight are retried one at a time in a single-worker pool so a culprit is identifiable, and a
+source that kills that worker twice is recorded as worker_crash. Each rebuild is logged in progress.log.
+The detached start runs a supervisor that restarts `run` after a non-zero exit (ABORT, Ctrl+C, crash), at
+most 20 times, each restart logged in progress.log; a clean END or STOPPED (exit 0) is not restarted.
 
 Resume: on start, every source_id already in results.jsonl is skipped (a torn last line is cut first), so a
 restart continues where it stopped. Extending the scan set: pass more scan-set files (same fields) with
@@ -44,6 +53,7 @@ import hashlib
 import json
 import os
 import shutil
+import signal
 import subprocess
 import sys
 import time
@@ -63,6 +73,10 @@ CHUNK = 1000
 RAM_HIGH, RAM_OK = 85.0, 70.0
 EVM = {"0.4": "byzantium", "0.5": "petersburg"}
 SCANNED_STATUS = "scanned"
+CRASH_LIMIT = 2            # isolated worker deaths before a source is recorded as worker_crash
+MAX_REBUILDS = 200         # pool rebuilds per run before the run gives up (non-zero exit, supervisor restarts)
+MAX_RESTARTS = 20          # supervisor restarts after a non-zero exit of `run`
+RESTART_DELAY_S = 15
 
 
 # ------------------------------------------------------------------ results file (resume)
@@ -126,7 +140,32 @@ def load_work(scan_sets: List[Path], corpus: Path) -> List[Dict]:
 _W: Dict = {}
 
 
+def _detach_from_console_ctrl(below_normal: bool = True) -> None:
+    """Below-normal priority and no console Ctrl+C for this process; both are inherited by its children
+    (solc, Slither). Ctrl+Break and console close still end it; the STOP file is the way to stop a run."""
+    try:
+        signal.signal(signal.SIGINT, signal.SIG_IGN)
+    except (ValueError, OSError):                              # not the main thread
+        pass
+    if os.name == "nt":
+        k32 = ctypes.windll.kernel32
+        k32.SetConsoleCtrlHandler(None, True)
+        if below_normal:
+            k32.SetPriorityClass(k32.GetCurrentProcess(), 0x00004000)   # BELOW_NORMAL_PRIORITY_CLASS
+    elif below_normal:
+        try:
+            os.nice(5)
+        except OSError:
+            pass
+
+
+def _worker_guard():
+    """Initializer for every pool worker (also with a stand-in scan function in tests)."""
+    _detach_from_console_ctrl(below_normal=True)
+
+
 def _worker_init(corpus: str, out: str):
+    _worker_guard()
     try:
         _worker_setup(corpus, out)
     except BaseException:
@@ -455,14 +494,65 @@ def run(out: Path, corpus: Path, scan_sets: List[Path], workers: int, limit: Opt
     stopped = False
     fn = scan_fn or scan_one
     pool = None
+    rebuilds = 0
+    finished = False
+    crashes: Counter = Counter()
 
-    def new_pool():
+    def log(msg: str) -> None:
+        with open(progress, "a", encoding="utf-8") as pl:
+            pl.write(f"{_stamp()} {msg}\n")
+
+    def new_pool(n: int) -> ProcessPoolExecutor:
         if scan_fn:
-            return ProcessPoolExecutor(workers)
-        return ProcessPoolExecutor(workers, initializer=_worker_init, initargs=(str(corpus), str(out)))
+            return ProcessPoolExecutor(n, initializer=_worker_guard)
+        return ProcessPoolExecutor(n, initializer=_worker_init, initargs=(str(corpus), str(out)))
+
+    def record(rf, res: Dict) -> None:
+        nonlocal n_findings, compiled, session_done, done_in_set
+        if res["source_id"] in done:
+            return
+        rf.write(json.dumps(res, separators=(",", ":")) + "\n")
+        rf.flush()
+        done.add(res["source_id"])
+        status[res["status"]] += 1
+        n_findings += res.get("findings_count") or 0
+        if res["status"] in ("scanned", "scan_failed", "scan_timeout"):
+            compiled += 1
+        session_done += 1
+        done_in_set += 1
+
+    def failed(item: Dict, st: str, err: str, **extra) -> Dict:
+        return {"source_id": item["source_id"], "normalised_sha256": item["normalised_sha256"],
+                "family_id": item.get("family_id"), "split": item.get("split"), "status": st,
+                "error": err[:400], "findings_count": None, "findings": [], **extra}
+
+    def isolate(rf, suspects: List[Dict]) -> None:
+        """Re-run the sources that were in flight when a worker died, one at a time in a single-worker pool:
+        a source whose worker dies CRASH_LIMIT times is recorded as worker_crash (an unknown)."""
+        for item in suspects:
+            sid = item["source_id"]
+            while sid not in done:
+                if stop_file.exists():
+                    return                                     # unrecorded: the next start retries it
+                iso = new_pool(1)
+                try:
+                    res = iso.submit(fn, item).result()
+                except BrokenProcessPool:
+                    crashes[sid] += 1
+                    log(f"ISOLATED worker died on {sid} (crash {crashes[sid]}/{CRASH_LIMIT})")
+                    if crashes[sid] >= CRASH_LIMIT:
+                        res = failed(item, "worker_crash", f"worker process died {crashes[sid]} times on this "
+                                     "source alone (single-worker pool); not scanned", crashes=crashes[sid])
+                    else:
+                        continue
+                except Exception as exc:                       # worker-side failure: recorded
+                    res = failed(item, "error", f"{type(exc).__name__}: {exc}")
+                finally:
+                    iso.shutdown(wait=True, cancel_futures=True)
+                record(rf, res)
 
     try:
-        pool = new_pool()
+        pool = new_pool(workers)
         with open(results, "a", encoding="utf-8", newline="\n") as rf:
             for c0 in range(0, len(todo), chunk):
                 if stopped:
@@ -478,66 +568,118 @@ def run(out: Path, corpus: Path, scan_sets: List[Path], workers: int, limit: Opt
                         if ram > RAM_HIGH and limit_now > 4:
                             limit_now = max(4, limit_now - 2)
                             last_ram_change = time.monotonic()
-                            with open(progress, "a", encoding="utf-8") as pl:
-                                pl.write(f"{_stamp()} RAM {ram:.0f}% > {RAM_HIGH:.0f}%: workers in use -> {limit_now}\n")
+                            log(f"RAM {ram:.0f}% > {RAM_HIGH:.0f}%: workers in use -> {limit_now}")
                         elif ram < RAM_OK and limit_now < workers:
                             limit_now += 1
                             last_ram_change = time.monotonic()
-                    while pending and len(inflight) < limit_now:
-                        item = pending.pop(0)
-                        inflight[pool.submit(fn, item)] = item
-                    if not inflight:
-                        break
-                    fin, _ = wait(list(inflight), timeout=30, return_when=FIRST_COMPLETED)
-                    for f in fin:
-                        item = inflight.pop(f)
-                        try:
-                            res = f.result()
-                        except BrokenProcessPool:
+                    broken: List[Dict] = []
+                    try:
+                        while pending and len(inflight) < limit_now:
+                            item = pending.pop(0)
+                            try:
+                                inflight[pool.submit(fn, item)] = item
+                            except BrokenProcessPool:
+                                pending.insert(0, item)
+                                raise
+                        if not inflight:
+                            break
+                        fin, _ = wait(list(inflight), timeout=30, return_when=FIRST_COMPLETED)
+                        for f in fin:
+                            item = inflight.pop(f)
+                            try:
+                                res = f.result()
+                            except BrokenProcessPool:
+                                broken.append(item)
+                                continue
+                            except Exception as exc:             # worker-side failure: recorded
+                                res = failed(item, "error", f"{type(exc).__name__}: {exc}")
+                            record(rf, res)
+                        if broken:
+                            raise BrokenProcessPool("a worker process died")
+                    except BrokenProcessPool:
+                        # a worker died: results already returned are recorded; every source still in flight
+                        # is retried alone, then the pool is rebuilt and the chunk continues
+                        suspects = broken + list(inflight.values())
+                        inflight = {}
+                        pool.shutdown(wait=False, cancel_futures=True)
+                        rebuilds += 1
+                        log(f"POOL REBUILD {rebuilds}: a worker process died; {len(suspects)} in-flight sources "
+                            f"retried one at a time")
+                        if rebuilds > MAX_REBUILDS:
+                            pool = None
                             raise
-                        except Exception as exc:                     # worker-side failure: recorded
-                            res = {"source_id": item["source_id"], "normalised_sha256": item["normalised_sha256"],
-                                   "status": "error", "error": f"{type(exc).__name__}: {exc}"[:400],
-                                   "findings_count": None, "findings": []}
-                        if res["source_id"] in done:
-                            continue
-                        rf.write(json.dumps(res, separators=(",", ":")) + "\n")
-                        rf.flush()
-                        done.add(res["source_id"])
-                        status[res["status"]] += 1
-                        n_findings += res.get("findings_count") or 0
-                        if res["status"] in ("scanned", "scan_failed", "scan_timeout"):
-                            compiled += 1
-                        session_done += 1
-                        done_in_set += 1
+                        isolate(rf, suspects)
+                        pool = new_pool(workers)
                 ok = done_in_set
                 rate = session_done / (time.monotonic() - session_t0) if session_done else None
                 eta = (total - ok) / rate if rate else None
-                with open(progress, "a", encoding="utf-8") as pl:
-                    pl.write(f"{_stamp()} done {ok}/{total} ({100 * ok / max(1, total):.1f}%) | compiled "
-                             f"{100 * compiled / max(1, ok):.1f}% | scanned {status['scanned']} | findings {n_findings} | "
-                             f"workers {limit_now} | RAM {ram_percent():.0f}% | rate {3600 * (rate or 0):.0f}/h | "
-                             f"ETA {_fmt_eta(eta)} | statuses {dict(sorted(status.items()))}\n")
+                log(f"done {ok}/{total} ({100 * ok / max(1, total):.1f}%) | compiled "
+                    f"{100 * compiled / max(1, ok):.1f}% | scanned {status['scanned']} | findings {n_findings} | "
+                    f"workers {limit_now} | RAM {ram_percent():.0f}% | rate {3600 * (rate or 0):.0f}/h | "
+                    f"ETA {_fmt_eta(eta)} | statuses {dict(sorted(status.items()))}")
+        finished = True
     except BrokenProcessPool:
         import traceback
         traceback.print_exc()
-        # a worker died (for example out of memory): every in-flight source is still unrecorded; the next
-        # start retries them. Exit non-zero so the cause is visible in runner.log / progress.log.
-        with open(progress, "a", encoding="utf-8") as pl:
-            pl.write(f"{_stamp()} ABORT worker process died; in-flight sources stay unrecorded, restart resumes\n")
+        # more than MAX_REBUILDS worker deaths in this run: in-flight sources stay unrecorded; exit non-zero
+        # so the supervisor restarts the run (resume skips what is recorded)
+        log(f"ABORT {rebuilds} pool rebuilds in this run (limit {MAX_REBUILDS}); in-flight sources stay "
+            "unrecorded, restart resumes")
         raise
     finally:
         if pool:
             pool.shutdown(wait=True, cancel_futures=True)
         with open(progress, "a", encoding="utf-8") as pl:
-            pl.write(f"{_stamp()} {'STOPPED' if stopped else 'END'} done {done_in_set}/{total} this_session "
-                     f"{session_done}\n")
+            end = "STOPPED" if stopped else "END" if finished else "EXIT after an error (see runner.log)"
+            pl.write(f"{_stamp()} {end} done {done_in_set}/{total} this_session {session_done} "
+                     f"pool_rebuilds {rebuilds}\n")
         try:
             (out / "runner.pid").unlink()
         except OSError:
             pass
     return {"total": total, "done": done_in_set, "session_done": session_done, "stopped": stopped,
-            "statuses": dict(status), "findings": n_findings}
+            "statuses": dict(status), "findings": n_findings, "pool_rebuilds": rebuilds}
+
+
+def supervise(cmd: List[str], out: Path, max_restarts: int = MAX_RESTARTS, delay: float = RESTART_DELAY_S,
+              guard: bool = True) -> int:
+    """Run `cmd` (the `run` command) and start it again after a non-zero exit (ABORT, Ctrl+C, crash), at
+    most max_restarts times, each logged in progress.log. Exit 0 (END or STOPPED) or a STOP request ends
+    the loop. The supervisor ignores console Ctrl+C itself, and the run inherits that."""
+    out.mkdir(parents=True, exist_ok=True)
+    progress, stop_file, pidf = out / "progress.log", out / "STOP", out / "supervisor.pid"
+    if guard:
+        _detach_from_console_ctrl(below_normal=False)
+
+    def log(msg: str) -> None:
+        with open(progress, "a", encoding="utf-8") as pl:
+            pl.write(f"{_stamp()} {msg}\n")
+
+    pidf.write_text(str(os.getpid()), encoding="utf-8")
+    restarts, code = 0, 0
+    try:
+        while True:
+            code = subprocess.call(cmd, stdin=subprocess.DEVNULL, cwd=str(REPO))
+            if code == 0:
+                return 0
+            if stop_file.exists():
+                log(f"SUPERVISOR run exited with code {code} after a stop request; not restarted")
+                return code
+            if restarts >= max_restarts:
+                log(f"SUPERVISOR GIVE UP run exited with code {code}; {restarts} restarts used (limit "
+                    f"{max_restarts})")
+                return code
+            restarts += 1
+            log(f"SUPERVISOR RESTART {restarts}/{max_restarts} after exit code {code} (in {delay:.0f} s)")
+            time.sleep(delay)
+            if stop_file.exists():
+                log("SUPERVISOR stop requested during the restart delay; not restarted")
+                return code
+    finally:
+        try:
+            pidf.unlink()
+        except OSError:
+            pass
 
 
 def start_detached(argv: List[str], out: Path) -> int:
@@ -550,7 +692,7 @@ def start_detached(argv: List[str], out: Path) -> int:
     if os.name == "nt":
         # cmd /c gives the process real stdin / stdout / stderr handles (NUL and runner.log): a process
         # created by WMI has none, and its worker processes and subprocesses then fail
-        inner = f'cmd /c ""{py}" -m data.p4_scan run {args} >> "{log}" 2>&1 < NUL"'
+        inner = f'cmd /c ""{py}" -m data.p4_scan supervise {args} >> "{log}" 2>&1 < NUL"'
         ps = ("$r = Invoke-CimMethod -ClassName Win32_Process -MethodName Create -Arguments @{CommandLine="
               + "'" + inner.replace("'", "''") + "'; CurrentDirectory='" + str(REPO) + "'}; "
               "Write-Output ('pid=' + $r.ProcessId + ' rc=' + $r.ReturnValue)")
@@ -559,7 +701,7 @@ def start_detached(argv: List[str], out: Path) -> int:
         p = subprocess.run(["powershell", "-NoProfile", "-EncodedCommand", enc], capture_output=True, text=True)
         print((p.stdout + p.stderr).strip())
         return p.returncode
-    cmd = f'cd "{REPO}" && nohup setsid "{py}" -m data.p4_scan run {args} --log "{log}" >/dev/null 2>&1 &'
+    cmd = f'cd "{REPO}" && nohup setsid "{py}" -m data.p4_scan supervise {args} >> "{log}" 2>&1 &'
     return subprocess.call(cmd, shell=True)
 
 
@@ -575,6 +717,15 @@ def status_report(out: Path) -> str:
         except ImportError:
             alive = True
     lines.append(f"runner: {'running, pid ' + pid if alive else 'not running'}")
+    spf = out / "supervisor.pid"
+    spid = spf.read_text().strip() if spf.is_file() else None
+    if spid:
+        try:
+            import psutil
+            s_alive = psutil.pid_exists(int(spid))
+        except ImportError:
+            s_alive = True
+        lines.append(f"supervisor: {'running, pid ' + spid if s_alive else 'not running'}")
     prog = out / "progress.log"
     if prog.is_file():
         lines += prog.read_text(encoding="utf-8").splitlines()[-5:]
@@ -584,7 +735,7 @@ def status_report(out: Path) -> str:
 def main(argv=None) -> int:
     from data.p4_corpus import SCAN_SET_PATH
     ap = argparse.ArgumentParser(prog="python -m data.p4_scan")
-    ap.add_argument("cmd", choices=("run", "start", "status", "stop"))
+    ap.add_argument("cmd", choices=("run", "start", "supervise", "status", "stop"))
     ap.add_argument("--workers", type=int, default=16)
     ap.add_argument("--out", type=Path, default=OUT)
     ap.add_argument("--corpus", type=Path, default=CORPUS)
@@ -604,6 +755,10 @@ def main(argv=None) -> int:
     if a.cmd == "start":
         fwd = [x for x in (argv if argv is not None else sys.argv[1:]) if x != "start"]
         return start_detached(fwd, a.out)
+    if a.cmd == "supervise":
+        fwd = [x for x in (argv if argv is not None else sys.argv[1:]) if x != "supervise"]
+        print(f"{_stamp()} supervisor start pid={os.getpid()} {fwd}", flush=True)
+        return supervise([sys.executable, "-m", "data.p4_scan", "run", *fwd], a.out)
     if a.log:
         fh = open(a.log, "a", encoding="utf-8", buffering=1)
         sys.stdout = sys.stderr = fh

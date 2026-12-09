@@ -1,7 +1,10 @@
 """P4.2 scan driver: resume skips recorded sources, a stop mid-run plus restart gives no duplicates,
-a torn last line is cut, and extra scan-set files extend the work list."""
+a torn last line is cut, extra scan-set files extend the work list, a dying worker process is isolated and
+recorded as worker_crash while the pool is rebuilt, and the supervisor restart policy."""
 import gzip
 import json
+import os
+import sys
 import tempfile
 import time
 import unittest
@@ -22,12 +25,22 @@ def fake_scan(item):
             "findings_count": 2 if st == "scanned" else None, "findings": []}
 
 
+CRASH_ID = "src-0000000000000007"
+
+
+def crashing_scan(item):
+    """Stand-in worker that kills its own process (no exception, no result) on CRASH_ID."""
+    if item["source_id"] == CRASH_ID:
+        os._exit(3)
+    return fake_scan(item)
+
+
 def write_scan_set(path: Path, ids):
     rows = [[i, "n" + i, "r" + i, "fam-" + i, "train"] for i in ids]
     path.write_bytes(gzip.compress(json.dumps({"fields": FIELDS, "rows": rows}).encode()))
 
 
-class Resume(unittest.TestCase):
+class CorpusCase(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
         d = Path(self.tmp.name)
@@ -48,6 +61,8 @@ class Resume(unittest.TestCase):
     def lines(self):
         return [json.loads(x) for x in (self.out / "results.jsonl").read_text(encoding="utf-8").splitlines()]
 
+
+class Resume(CorpusCase):
     def test_stop_midway_then_restart_no_duplicates(self):
         first = S.run(self.out, self.corpus, [self.ss], workers=4, chunk=10, scan_fn=fake_scan, stop_after=20)
         self.assertTrue(first["stopped"])
@@ -94,6 +109,65 @@ class Resume(unittest.TestCase):
         # a new run clears an old STOP request at start
         res = S.run(self.out, self.corpus, [self.ss], workers=2, chunk=25, scan_fn=fake_scan)
         self.assertEqual(res["done"], 50)
+
+
+class SelfHealing(CorpusCase):
+    def test_worker_death_rebuilds_pool_and_isolates_culprit(self):
+        res = S.run(self.out, self.corpus, [self.ss], workers=4, chunk=20, scan_fn=crashing_scan)
+        rows = self.lines()
+        ids = [r["source_id"] for r in rows]
+        self.assertEqual(len(ids), 50)
+        self.assertEqual(set(ids), set(self.ids))
+        self.assertEqual(max(Counter(ids).values()), 1)
+        by_id = {r["source_id"]: r for r in rows}
+        self.assertEqual(by_id[CRASH_ID]["status"], "worker_crash")
+        self.assertEqual(by_id[CRASH_ID]["crashes"], 2)
+        self.assertIsNone(by_id[CRASH_ID]["findings_count"])
+        others = [r for r in rows if r["source_id"] != CRASH_ID]
+        self.assertTrue(all(r["status"] in ("scanned", "compile_failed") for r in others))
+        self.assertGreaterEqual(res["pool_rebuilds"], 1)
+        self.assertEqual(res["statuses"]["worker_crash"], 1)
+        prog = (self.out / "progress.log").read_text(encoding="utf-8")
+        self.assertIn("POOL REBUILD 1", prog)
+        self.assertEqual(prog.count(f"ISOLATED worker died on {CRASH_ID}"), 2)
+        self.assertIn("END done 50/50", prog)
+        # resume: nothing left, the worker_crash line is not redone
+        again = S.run(self.out, self.corpus, [self.ss], workers=4, chunk=20, scan_fn=crashing_scan)
+        self.assertEqual((again["session_done"], again["pool_rebuilds"]), (0, 0))
+
+
+class Supervisor(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.out = Path(self.tmp.name)
+        self.count = self.out / "launches.txt"
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def cmd(self, code):
+        return [sys.executable, "-c",
+                f"open({str(self.count)!r}, 'a').write('x'); raise SystemExit({code})"]
+
+    def test_non_zero_exit_restarts_up_to_limit(self):
+        rc = S.supervise(self.cmd(3), self.out, max_restarts=3, delay=0, guard=False)
+        self.assertEqual(rc, 3)
+        self.assertEqual(self.count.read_text(), "xxxx")
+        prog = (self.out / "progress.log").read_text(encoding="utf-8")
+        for k in (1, 2, 3):
+            self.assertIn(f"SUPERVISOR RESTART {k}/3 after exit code 3", prog)
+        self.assertIn("SUPERVISOR GIVE UP", prog)
+        self.assertFalse((self.out / "supervisor.pid").exists())
+
+    def test_clean_exit_is_not_restarted(self):
+        self.assertEqual(S.supervise(self.cmd(0), self.out, max_restarts=3, delay=0, guard=False), 0)
+        self.assertEqual(self.count.read_text(), "x")
+        self.assertFalse((self.out / "progress.log").exists())
+
+    def test_stop_request_is_not_restarted(self):
+        (self.out / "STOP").write_text("x")
+        self.assertEqual(S.supervise(self.cmd(5), self.out, max_restarts=3, delay=0, guard=False), 5)
+        self.assertEqual(self.count.read_text(), "x")
 
 
 if __name__ == "__main__":
