@@ -40,6 +40,8 @@ From `main` at `800899e` (P4.1c merged). Code only; results stay outside the rep
 - Windows logs (checked by the coordinator): Application has only Security-SPP 16394 "Offline downlevel migration succeeded" at 02:57:52 (1 s before the ABORT) and SPP 16384 at 02:58:23. System has nothing outside ESENT in 02:55-03:00 and 04:34-04:37. Defender Operational has no events since 01:50. There are no Resource-Exhaustion-Detector events and no WER / Application Error entries for python, solc or slither.
 - **Cause: not determined.** The evidence points to a console Ctrl+C event from outside the pipeline. Its source is unknown. The SPP timing is a coincidence in time only and is not shown to be related. The changes above make the run survive both such an event and a genuine worker crash.
 
+- **Priority fix (after the restart at 04:52):** the first version called `SetPriorityClass(GetCurrentProcess())` through untyped ctypes. The pseudo-handle was cut to 32 bits, the call failed with error 6 (invalid handle), and the workers stayed at Normal. The call is now typed, and the new test checks the priority.
+
 ## Commands (PowerShell, from `C:\MajorProject\AMASCA`)
 ```powershell
 .venv\Scripts\python.exe -m data.p4_scan start --workers 16     # detached supervisor (Win32_Process.Create via cmd /c), survives the terminal
@@ -55,8 +57,9 @@ After a reboot, run the same `start` command; it resumes. Do not `git pull` in t
   - a half-written last line is cut and redone;
   - an extra scan-set file extends the work list;
   - the STOP request works, and a new run clears an old STOP file.
-- Added tests (8 in the file now; `python -m unittest tests.data.test_p4_scan -v`: Ran 8 tests, OK):
+- Added tests (9 in the file now, after the priority fix below):
   - a stand-in worker that kills its own process (`os._exit`) on one id: the pool is rebuilt, the other 49 sources get results, the id ends as `worker_crash` after 2 isolated deaths, there are no duplicates, and a resume redoes nothing;
+  - a pool worker started with the worker initializer runs at BelowNormal priority (Windows);
   - supervisor: exit code 3 with limit 3 gives 4 launches, `RESTART 1/3..3/3` and `GIVE UP`; exit 0 is not restarted; a STOP request is not restarted.
 - tests/data: Ran 141, OK (skipped=1).
 - Real 50-source resume test (`--limit 50`, 8 workers):
