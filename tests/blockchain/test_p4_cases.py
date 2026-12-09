@@ -350,7 +350,7 @@ class ManifestShape(unittest.TestCase):
             for key in ("dataset", "path", "revision", "sha256", "license"):
                 self.assertIn(key, c["provenance"])
             if c.get("status") == "accepted":
-                self.assertEqual(c["recipe_status"], "REVIEWED")
+                self.assertIn(c["recipe_status"], ("REVIEWED", "AUTO_VALIDATED"))
                 self.assertEqual(c["reference_outcome"]["faulty"]["verdict"], "CONFIRMED")
                 self.assertEqual(c["reference_outcome"]["patched"]["reason_code"], "NO_VIOLATION_ESTABLISHED")
             if c.get("recipe_status") == "UNREVIEWED" and c["reference_outcome"]:

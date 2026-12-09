@@ -1,0 +1,1896 @@
+{
+  "applied": {
+    "sb-multiowned": {
+      "case_id": "sb-multiowned",
+      "pinned": [
+        "v1",
+        "v2"
+      ],
+      "unpinned": {}
+    },
+    "sb-unprotected0": {
+      "case_id": "sb-unprotected0",
+      "pinned": [
+        "v1",
+        "v2"
+      ],
+      "unpinned": {}
+    }
+  },
+  "case_manifest_run": "p6-cases-20261208",
+  "cases": [
+    {
+      "case_id": "eth-fallback",
+      "class": "access-control",
+      "criteria": {
+        "all_seeds": {
+          "detail": {
+            "demo-p5-fix-14b": {
+              "faulty": {
+                "detail": "no job",
+                "replays_violated": false
+              },
+              "pass": false,
+              "patched": {
+                "detail": "no job",
+                "replays_violated": false
+              }
+            },
+            "demo-p5-seed2-14b": {
+              "faulty": {
+                "detail": "no job",
+                "replays_violated": false
+              },
+              "pass": false,
+              "patched": {
+                "detail": "no job",
+                "replays_violated": false
+              }
+            },
+            "demo-p5-seed3-14b": {
+              "faulty": {
+                "detail": "no job",
+                "replays_violated": false
+              },
+              "pass": false,
+              "patched": {
+                "detail": "no job",
+                "replays_violated": false
+              }
+            }
+          },
+          "pass": false
+        },
+        "faulty_replays_violated": {
+          "detail": {
+            "attempt_id": "eth-fallback.faulty.eth-fallback.20261208T122131Z.2bf13d",
+            "manifest_valid": true,
+            "reason_code": "EVIDENCE_INCOMPLETE",
+            "replays_violated": [
+              true,
+              true
+            ],
+            "verdict": "UNCONFIRMED"
+          },
+          "pass": true
+        },
+        "legitimate_both": {
+          "detail": {
+            "faulty": true,
+            "patched": true
+          },
+          "pass": true
+        },
+        "patched_no_violation": {
+          "detail": {
+            "attempt_id": "eth-fallback.patched.eth-fallback.20261208T122145Z.513f23",
+            "reason_code": "NO_VIOLATION_ESTABLISHED",
+            "verdict": "UNCONFIRMED"
+          },
+          "pass": true
+        },
+        "small_patch": {
+          "detail": "1 changed lines (limit 10)",
+          "pass": true
+        }
+      },
+      "current_status": "UNREVIEWED",
+      "failed": [
+        "all_seeds"
+      ],
+      "qualifies": false
+    },
+    {
+      "case_id": "eth-telephone",
+      "class": "access-control",
+      "criteria": {
+        "all_seeds": {
+          "detail": {
+            "demo-p5-fix-14b": {
+              "faulty": {
+                "detail": "no job",
+                "replays_violated": false
+              },
+              "pass": false,
+              "patched": {
+                "detail": "no job",
+                "replays_violated": false
+              }
+            },
+            "demo-p5-seed2-14b": {
+              "faulty": {
+                "detail": "no job",
+                "replays_violated": false
+              },
+              "pass": false,
+              "patched": {
+                "detail": "no job",
+                "replays_violated": false
+              }
+            },
+            "demo-p5-seed3-14b": {
+              "faulty": {
+                "detail": "no job",
+                "replays_violated": false
+              },
+              "pass": false,
+              "patched": {
+                "detail": "no job",
+                "replays_violated": false
+              }
+            }
+          },
+          "pass": false
+        },
+        "faulty_replays_violated": {
+          "detail": {
+            "attempt_id": "eth-telephone.faulty.eth-telephone.20261208T122207Z.f486cf",
+            "manifest_valid": true,
+            "reason_code": "EVIDENCE_INCOMPLETE",
+            "replays_violated": [
+              true,
+              true
+            ],
+            "verdict": "UNCONFIRMED"
+          },
+          "pass": true
+        },
+        "legitimate_both": {
+          "detail": {
+            "faulty": true,
+            "patched": true
+          },
+          "pass": true
+        },
+        "patched_no_violation": {
+          "detail": {
+            "attempt_id": "eth-telephone.patched.eth-telephone.20261208T122222Z.e599eb",
+            "reason_code": "NO_VIOLATION_ESTABLISHED",
+            "verdict": "UNCONFIRMED"
+          },
+          "pass": true
+        },
+        "small_patch": {
+          "detail": "2 changed lines (limit 10)",
+          "pass": true
+        }
+      },
+      "current_status": "UNREVIEWED",
+      "failed": [
+        "all_seeds"
+      ],
+      "qualifies": false
+    },
+    {
+      "case_id": "sb-arbitrary-location-write",
+      "class": "access-control",
+      "criteria": {
+        "all_seeds": {
+          "detail": {
+            "demo-p5-fix-14b": {
+              "faulty": {
+                "detail": "job-285-sb-arbitrary-location-write.faulty.t3: UNCONFIRMED / NO_VIOLATION_ESTABLISHED",
+                "replays_violated": false
+              },
+              "pass": false,
+              "patched": {
+                "detail": "job-286-sb-arbitrary-location-write.patched.t3: UNCONFIRMED / NO_VIOLATION_ESTABLISHED",
+                "replays_violated": false
+              }
+            },
+            "demo-p5-seed2-14b": {
+              "faulty": {
+                "detail": "job-285-sb-arbitrary-location-write.faulty.t3: UNCONFIRMED / NO_VIOLATION_ESTABLISHED",
+                "replays_violated": false
+              },
+              "pass": false,
+              "patched": {
+                "detail": "job-286-sb-arbitrary-location-write.patched.t3: UNCONFIRMED / NO_VIOLATION_ESTABLISHED",
+                "replays_violated": false
+              }
+            },
+            "demo-p5-seed3-14b": {
+              "faulty": {
+                "detail": "job-285-sb-arbitrary-location-write.faulty.t3: UNCONFIRMED / NO_VIOLATION_ESTABLISHED",
+                "replays_violated": false
+              },
+              "pass": false,
+              "patched": {
+                "detail": "job-286-sb-arbitrary-location-write.patched.t3: UNCONFIRMED / NO_VIOLATION_ESTABLISHED",
+                "replays_violated": false
+              }
+            }
+          },
+          "pass": false
+        },
+        "faulty_replays_violated": {
+          "detail": {
+            "attempt_id": "sb-arbitrary-location-write.faulty.sb-arbitrary-location-write.20261208T121615Z.99f122",
+            "manifest_valid": true,
+            "reason_code": "EVIDENCE_INCOMPLETE",
+            "replays_violated": [
+              true,
+              true
+            ],
+            "verdict": "UNCONFIRMED"
+          },
+          "pass": true
+        },
+        "legitimate_both": {
+          "detail": {
+            "faulty": true,
+            "patched": true
+          },
+          "pass": true
+        },
+        "patched_no_violation": {
+          "detail": {
+            "attempt_id": "sb-arbitrary-location-write.patched.sb-arbitrary-location-write.20261208T121629Z.6345f3",
+            "reason_code": "NO_VIOLATION_ESTABLISHED",
+            "verdict": "UNCONFIRMED"
+          },
+          "pass": true
+        },
+        "small_patch": {
+          "detail": "2 changed lines (limit 10)",
+          "pass": true
+        }
+      },
+      "current_status": "UNREVIEWED",
+      "failed": [
+        "all_seeds"
+      ],
+      "qualifies": false
+    },
+    {
+      "case_id": "sb-etherstore",
+      "class": "reentrancy",
+      "criteria": {
+        "all_seeds": {
+          "detail": {
+            "demo-p5-fix-14b": {
+              "faulty": {
+                "detail": "no job",
+                "replays_violated": false
+              },
+              "pass": false,
+              "patched": {
+                "detail": "job-304-sb-etherstore.patched.t3: UNCONFIRMED / NO_VIOLATION_ESTABLISHED",
+                "replays_violated": false
+              }
+            },
+            "demo-p5-seed2-14b": {
+              "faulty": {
+                "detail": "no job",
+                "replays_violated": false
+              },
+              "pass": false,
+              "patched": {
+                "detail": "job-304-sb-etherstore.patched.t3: UNCONFIRMED / NO_VIOLATION_ESTABLISHED",
+                "replays_violated": false
+              }
+            },
+            "demo-p5-seed3-14b": {
+              "faulty": {
+                "detail": "no job",
+                "replays_violated": false
+              },
+              "pass": false,
+              "patched": {
+                "detail": "job-304-sb-etherstore.patched.t2: UNCONFIRMED / NO_VIOLATION_ESTABLISHED",
+                "replays_violated": false
+              }
+            }
+          },
+          "pass": false
+        },
+        "faulty_replays_violated": {
+          "detail": {
+            "attempt_id": "sb-etherstore.faulty.sb-etherstore.20261208T121025Z.e901b2",
+            "manifest_valid": true,
+            "reason_code": "EVIDENCE_INCOMPLETE",
+            "replays_violated": [
+              true,
+              true
+            ],
+            "verdict": "UNCONFIRMED"
+          },
+          "pass": true
+        },
+        "legitimate_both": {
+          "detail": {
+            "faulty": true,
+            "patched": true
+          },
+          "pass": true
+        },
+        "patched_no_violation": {
+          "detail": {
+            "attempt_id": "sb-etherstore.patched.sb-etherstore.20261208T121038Z.cf1769",
+            "reason_code": "NO_VIOLATION_ESTABLISHED",
+            "verdict": "UNCONFIRMED"
+          },
+          "pass": true
+        },
+        "small_patch": {
+          "detail": "2 changed lines (limit 10)",
+          "pass": true
+        }
+      },
+      "current_status": "UNREVIEWED",
+      "failed": [
+        "all_seeds"
+      ],
+      "qualifies": false
+    },
+    {
+      "case_id": "sb-incorrect-constructor-name1",
+      "class": "access-control",
+      "criteria": {
+        "all_seeds": {
+          "detail": {
+            "demo-p5-fix-14b": {
+              "faulty": {
+                "detail": "job-287-sb-incorrect-constructor-name1.faulty.t3: UNCONFIRMED / NO_VIOLATION_ESTABLISHED",
+                "replays_violated": false
+              },
+              "pass": false,
+              "patched": {
+                "detail": "job-288-sb-incorrect-constructor-name1.patched.t3: UNCONFIRMED / NO_VIOLATION_ESTABLISHED",
+                "replays_violated": false
+              }
+            },
+            "demo-p5-seed2-14b": {
+              "faulty": {
+                "detail": "job-287-sb-incorrect-constructor-name1.faulty.t3: UNCONFIRMED / NO_VIOLATION_ESTABLISHED",
+                "replays_violated": false
+              },
+              "pass": false,
+              "patched": {
+                "detail": "job-288-sb-incorrect-constructor-name1.patched.t3: UNCONFIRMED / NO_VIOLATION_ESTABLISHED",
+                "replays_violated": false
+              }
+            },
+            "demo-p5-seed3-14b": {
+              "faulty": {
+                "detail": "job-287-sb-incorrect-constructor-name1.faulty.t3: UNCONFIRMED / NO_VIOLATION_ESTABLISHED",
+                "replays_violated": false
+              },
+              "pass": false,
+              "patched": {
+                "detail": "job-288-sb-incorrect-constructor-name1.patched.t3: UNCONFIRMED / NO_VIOLATION_ESTABLISHED",
+                "replays_violated": false
+              }
+            }
+          },
+          "pass": false
+        },
+        "faulty_replays_violated": {
+          "detail": {
+            "attempt_id": "sb-incorrect-constructor-name1.faulty.sb-incorrect-constructor-name1.20261208T121228Z.8c5988",
+            "manifest_valid": true,
+            "reason_code": "EVIDENCE_INCOMPLETE",
+            "replays_violated": [
+              true,
+              true
+            ],
+            "verdict": "UNCONFIRMED"
+          },
+          "pass": true
+        },
+        "legitimate_both": {
+          "detail": {
+            "faulty": true,
+            "patched": true
+          },
+          "pass": true
+        },
+        "patched_no_violation": {
+          "detail": {
+            "attempt_id": "sb-incorrect-constructor-name1.patched.sb-incorrect-constructor-name1.20261208T121240Z.68f78d",
+            "reason_code": "NO_VIOLATION_ESTABLISHED",
+            "verdict": "UNCONFIRMED"
+          },
+          "pass": true
+        },
+        "small_patch": {
+          "detail": "1 changed lines (limit 10)",
+          "pass": true
+        }
+      },
+      "current_status": "UNREVIEWED",
+      "failed": [
+        "all_seeds"
+      ],
+      "qualifies": false
+    },
+    {
+      "case_id": "sb-multiowned",
+      "class": "access-control",
+      "criteria": {
+        "all_seeds": {
+          "detail": {
+            "demo-p5-fix-14b": {
+              "faulty": {
+                "detail": "job-289-sb-multiowned.faulty.t1: replays violated, pending review",
+                "replays_violated": true
+              },
+              "pass": true,
+              "patched": {
+                "detail": "job-290-sb-multiowned.patched.t3: UNCONFIRMED / NO_VIOLATION_ESTABLISHED",
+                "replays_violated": false
+              }
+            },
+            "demo-p5-seed2-14b": {
+              "faulty": {
+                "detail": "job-289-sb-multiowned.faulty.t2: replays violated, pending review",
+                "replays_violated": true
+              },
+              "pass": true,
+              "patched": {
+                "detail": "job-290-sb-multiowned.patched.t3: UNCONFIRMED / NO_VIOLATION_ESTABLISHED",
+                "replays_violated": false
+              }
+            },
+            "demo-p5-seed3-14b": {
+              "faulty": {
+                "detail": "job-289-sb-multiowned.faulty.t1: replays violated, pending review",
+                "replays_violated": true
+              },
+              "pass": true,
+              "patched": {
+                "detail": "job-290-sb-multiowned.patched.t2: UNCONFIRMED / NO_VIOLATION_ESTABLISHED",
+                "replays_violated": false
+              }
+            }
+          },
+          "pass": true
+        },
+        "faulty_replays_violated": {
+          "detail": {
+            "attempt_id": "sb-multiowned.faulty.sb-multiowned.20261208T121342Z.e6e237",
+            "manifest_valid": true,
+            "reason_code": "EVIDENCE_INCOMPLETE",
+            "replays_violated": [
+              true,
+              true
+            ],
+            "verdict": "UNCONFIRMED"
+          },
+          "pass": true
+        },
+        "legitimate_both": {
+          "detail": {
+            "faulty": true,
+            "patched": true
+          },
+          "pass": true
+        },
+        "patched_no_violation": {
+          "detail": {
+            "attempt_id": "sb-multiowned.patched.sb-multiowned.20261208T121357Z.1479fc",
+            "reason_code": "NO_VIOLATION_ESTABLISHED",
+            "verdict": "UNCONFIRMED"
+          },
+          "pass": true
+        },
+        "small_patch": {
+          "detail": "2 changed lines (limit 10)",
+          "pass": true
+        }
+      },
+      "current_status": "UNREVIEWED",
+      "failed": [],
+      "qualifies": true
+    },
+    {
+      "case_id": "sb-personal-bank",
+      "class": "reentrancy",
+      "criteria": {
+        "all_seeds": {
+          "detail": {
+            "demo-p5-fix-14b": {
+              "faulty": {
+                "detail": "no job",
+                "replays_violated": false
+              },
+              "pass": false,
+              "patched": {
+                "detail": "job-306-sb-personal-bank.patched.t3: UNCONFIRMED / NO_VIOLATION_ESTABLISHED",
+                "replays_violated": false
+              }
+            },
+            "demo-p5-seed2-14b": {
+              "faulty": {
+                "detail": "no job",
+                "replays_violated": false
+              },
+              "pass": false,
+              "patched": {
+                "detail": "job-306-sb-personal-bank.patched.t3: UNCONFIRMED / NO_VIOLATION_ESTABLISHED",
+                "replays_violated": false
+              }
+            },
+            "demo-p5-seed3-14b": {
+              "faulty": {
+                "detail": "no job",
+                "replays_violated": false
+              },
+              "pass": false,
+              "patched": {
+                "detail": "job-306-sb-personal-bank.patched.t3: UNCONFIRMED / NO_VIOLATION_ESTABLISHED",
+                "replays_violated": false
+              }
+            }
+          },
+          "pass": false
+        },
+        "faulty_replays_violated": {
+          "detail": {
+            "attempt_id": "sb-personal-bank.faulty.sb-personal-bank.20261208T121147Z.fc28b5",
+            "manifest_valid": true,
+            "reason_code": "EVIDENCE_INCOMPLETE",
+            "replays_violated": [
+              true,
+              true
+            ],
+            "verdict": "UNCONFIRMED"
+          },
+          "pass": true
+        },
+        "legitimate_both": {
+          "detail": {
+            "faulty": true,
+            "patched": true
+          },
+          "pass": true
+        },
+        "patched_no_violation": {
+          "detail": {
+            "attempt_id": "sb-personal-bank.patched.sb-personal-bank.20261208T121201Z.b4c7c6",
+            "reason_code": "NO_VIOLATION_ESTABLISHED",
+            "verdict": "UNCONFIRMED"
+          },
+          "pass": true
+        },
+        "small_patch": {
+          "detail": "6 changed lines (limit 10)",
+          "pass": true
+        }
+      },
+      "current_status": "UNREVIEWED",
+      "failed": [
+        "all_seeds"
+      ],
+      "qualifies": false
+    },
+    {
+      "case_id": "sb-privatebank",
+      "class": "reentrancy",
+      "criteria": {
+        "all_seeds": {
+          "detail": {
+            "demo-p5-fix-14b": {
+              "faulty": {
+                "detail": "no job",
+                "replays_violated": false
+              },
+              "pass": false,
+              "patched": {
+                "detail": "job-308-sb-privatebank.patched.t1: UNCONFIRMED / NO_VIOLATION_ESTABLISHED",
+                "replays_violated": false
+              }
+            },
+            "demo-p5-seed2-14b": {
+              "faulty": {
+                "detail": "no job",
+                "replays_violated": false
+              },
+              "pass": false,
+              "patched": {
+                "detail": "job-308-sb-privatebank.patched.t3: UNCONFIRMED / NO_VIOLATION_ESTABLISHED",
+                "replays_violated": false
+              }
+            },
+            "demo-p5-seed3-14b": {
+              "faulty": {
+                "detail": "no job",
+                "replays_violated": false
+              },
+              "pass": false,
+              "patched": {
+                "detail": "job-308-sb-privatebank.patched.t3: no verdict (BUILD_ERROR / COMPILATION_FAILED)",
+                "replays_violated": false
+              }
+            }
+          },
+          "pass": false
+        },
+        "faulty_replays_violated": {
+          "detail": {
+            "attempt_id": "sb-privatebank.faulty.sb-privatebank.20261208T121106Z.aed517",
+            "manifest_valid": true,
+            "reason_code": "EVIDENCE_INCOMPLETE",
+            "replays_violated": [
+              true,
+              true
+            ],
+            "verdict": "UNCONFIRMED"
+          },
+          "pass": true
+        },
+        "legitimate_both": {
+          "detail": {
+            "faulty": true,
+            "patched": true
+          },
+          "pass": true
+        },
+        "patched_no_violation": {
+          "detail": {
+            "attempt_id": "sb-privatebank.patched.sb-privatebank.20261208T121120Z.4f6024",
+            "reason_code": "NO_VIOLATION_ESTABLISHED",
+            "verdict": "UNCONFIRMED"
+          },
+          "pass": true
+        },
+        "small_patch": {
+          "detail": "6 changed lines (limit 10)",
+          "pass": true
+        }
+      },
+      "current_status": "UNREVIEWED",
+      "failed": [
+        "all_seeds"
+      ],
+      "qualifies": false
+    },
+    {
+      "case_id": "sb-proxy",
+      "class": "access-control",
+      "criteria": {
+        "all_seeds": {
+          "detail": {
+            "demo-p5-fix-14b": {
+              "faulty": {
+                "detail": "job-291-sb-proxy.faulty.t3: UNCONFIRMED / NO_VIOLATION_ESTABLISHED",
+                "replays_violated": false
+              },
+              "pass": false,
+              "patched": {
+                "detail": "job-292-sb-proxy.patched.t1: UNCONFIRMED / NO_VIOLATION_ESTABLISHED",
+                "replays_violated": false
+              }
+            },
+            "demo-p5-seed2-14b": {
+              "faulty": {
+                "detail": "job-291-sb-proxy.faulty.t1: replays violated, pending review",
+                "replays_violated": true
+              },
+              "pass": true,
+              "patched": {
+                "detail": "job-292-sb-proxy.patched.t2: UNCONFIRMED / NO_VIOLATION_ESTABLISHED",
+                "replays_violated": false
+              }
+            },
+            "demo-p5-seed3-14b": {
+              "faulty": {
+                "detail": "job-291-sb-proxy.faulty.t3: UNCONFIRMED / NO_VIOLATION_ESTABLISHED",
+                "replays_violated": false
+              },
+              "pass": false,
+              "patched": {
+                "detail": "job-292-sb-proxy.patched.t3: UNCONFIRMED / NO_VIOLATION_ESTABLISHED",
+                "replays_violated": false
+              }
+            }
+          },
+          "pass": false
+        },
+        "faulty_replays_violated": {
+          "detail": {
+            "attempt_id": "sb-proxy.faulty.sb-proxy.20261208T121655Z.92e763",
+            "manifest_valid": true,
+            "reason_code": "EVIDENCE_INCOMPLETE",
+            "replays_violated": [
+              true,
+              true
+            ],
+            "verdict": "UNCONFIRMED"
+          },
+          "pass": true
+        },
+        "legitimate_both": {
+          "detail": {
+            "faulty": true,
+            "patched": true
+          },
+          "pass": true
+        },
+        "patched_no_violation": {
+          "detail": {
+            "attempt_id": "sb-proxy.patched.sb-proxy.20261208T121710Z.7e6ec5",
+            "reason_code": "NO_VIOLATION_ESTABLISHED",
+            "verdict": "UNCONFIRMED"
+          },
+          "pass": true
+        },
+        "small_patch": {
+          "detail": "1 changed lines (limit 10)",
+          "pass": true
+        }
+      },
+      "current_status": "UNREVIEWED",
+      "failed": [
+        "all_seeds"
+      ],
+      "qualifies": false
+    },
+    {
+      "case_id": "sb-reentrance",
+      "class": "reentrancy",
+      "criteria": {
+        "all_seeds": {
+          "detail": {
+            "demo-p5-fix-14b": {
+              "faulty": {
+                "detail": "no job",
+                "replays_violated": false
+              },
+              "pass": false,
+              "patched": {
+                "detail": "job-310-sb-reentrance.patched.t3: UNCONFIRMED / NO_VIOLATION_ESTABLISHED",
+                "replays_violated": false
+              }
+            },
+            "demo-p5-seed2-14b": {
+              "faulty": {
+                "detail": "no job",
+                "replays_violated": false
+              },
+              "pass": false,
+              "patched": {
+                "detail": "job-310-sb-reentrance.patched.t3: UNCONFIRMED / NO_VIOLATION_ESTABLISHED",
+                "replays_violated": false
+              }
+            },
+            "demo-p5-seed3-14b": {
+              "faulty": {
+                "detail": "no job",
+                "replays_violated": false
+              },
+              "pass": false,
+              "patched": {
+                "detail": "job-310-sb-reentrance.patched.t3: UNCONFIRMED / NO_VIOLATION_ESTABLISHED",
+                "replays_violated": false
+              }
+            }
+          },
+          "pass": false
+        },
+        "faulty_replays_violated": {
+          "detail": {
+            "attempt_id": "sb-reentrance.faulty.sb-reentrance.20261208T120739Z.617d46",
+            "manifest_valid": true,
+            "reason_code": "EVIDENCE_INCOMPLETE",
+            "replays_violated": [
+              true,
+              true
+            ],
+            "verdict": "UNCONFIRMED"
+          },
+          "pass": true
+        },
+        "legitimate_both": {
+          "detail": {
+            "faulty": true,
+            "patched": true
+          },
+          "pass": true
+        },
+        "patched_no_violation": {
+          "detail": {
+            "attempt_id": "sb-reentrance.patched.sb-reentrance.20261208T120753Z.9e7cd7",
+            "reason_code": "NO_VIOLATION_ESTABLISHED",
+            "verdict": "UNCONFIRMED"
+          },
+          "pass": true
+        },
+        "small_patch": {
+          "detail": "2 changed lines (limit 10)",
+          "pass": true
+        }
+      },
+      "current_status": "UNREVIEWED",
+      "failed": [
+        "all_seeds"
+      ],
+      "qualifies": false
+    },
+    {
+      "case_id": "sb-reentrancy-dao",
+      "class": "reentrancy",
+      "criteria": {
+        "all_seeds": {
+          "detail": {
+            "demo-p5-fix-14b": {
+              "faulty": {
+                "detail": "no job",
+                "replays_violated": false
+              },
+              "pass": false,
+              "patched": {
+                "detail": "job-312-sb-reentrancy-dao.patched.t2: UNCONFIRMED / NO_VIOLATION_ESTABLISHED",
+                "replays_violated": false
+              }
+            },
+            "demo-p5-seed2-14b": {
+              "faulty": {
+                "detail": "no job",
+                "replays_violated": false
+              },
+              "pass": false,
+              "patched": {
+                "detail": "job-312-sb-reentrancy-dao.patched.t3: UNCONFIRMED / NO_VIOLATION_ESTABLISHED",
+                "replays_violated": false
+              }
+            },
+            "demo-p5-seed3-14b": {
+              "faulty": {
+                "detail": "no job",
+                "replays_violated": false
+              },
+              "pass": false,
+              "patched": {
+                "detail": "job-312-sb-reentrancy-dao.patched.t3: UNCONFIRMED / NO_VIOLATION_ESTABLISHED",
+                "replays_violated": false
+              }
+            }
+          },
+          "pass": false
+        },
+        "faulty_replays_violated": {
+          "detail": {
+            "attempt_id": "sb-reentrancy-dao.faulty.sb-reentrancy-dao.20261208T120903Z.0d74ba",
+            "manifest_valid": true,
+            "reason_code": "EVIDENCE_INCOMPLETE",
+            "replays_violated": [
+              true,
+              true
+            ],
+            "verdict": "UNCONFIRMED"
+          },
+          "pass": true
+        },
+        "legitimate_both": {
+          "detail": {
+            "faulty": true,
+            "patched": true
+          },
+          "pass": true
+        },
+        "patched_no_violation": {
+          "detail": {
+            "attempt_id": "sb-reentrancy-dao.patched.sb-reentrancy-dao.20261208T120919Z.7cd4c7",
+            "reason_code": "NO_VIOLATION_ESTABLISHED",
+            "verdict": "UNCONFIRMED"
+          },
+          "pass": true
+        },
+        "small_patch": {
+          "detail": "2 changed lines (limit 10)",
+          "pass": true
+        }
+      },
+      "current_status": "UNREVIEWED",
+      "failed": [
+        "all_seeds"
+      ],
+      "qualifies": false
+    },
+    {
+      "case_id": "sb-reentrancy-simple",
+      "class": "reentrancy",
+      "criteria": {
+        "all_seeds": {
+          "detail": {
+            "demo-p5-fix-14b": {
+              "faulty": {
+                "detail": "no job",
+                "replays_violated": false
+              },
+              "pass": false,
+              "patched": {
+                "detail": "job-314-sb-reentrancy-simple.patched.t3: UNCONFIRMED / NO_VIOLATION_ESTABLISHED",
+                "replays_violated": false
+              }
+            },
+            "demo-p5-seed2-14b": {
+              "faulty": {
+                "detail": "no job",
+                "replays_violated": false
+              },
+              "pass": false,
+              "patched": {
+                "detail": "job-314-sb-reentrancy-simple.patched.t3: UNCONFIRMED / NO_VIOLATION_ESTABLISHED",
+                "replays_violated": false
+              }
+            },
+            "demo-p5-seed3-14b": {
+              "faulty": {
+                "detail": "no job",
+                "replays_violated": false
+              },
+              "pass": false,
+              "patched": {
+                "detail": "job-314-sb-reentrancy-simple.patched.t3: UNCONFIRMED / NO_VIOLATION_ESTABLISHED",
+                "replays_violated": false
+              }
+            }
+          },
+          "pass": false
+        },
+        "faulty_replays_violated": {
+          "detail": {
+            "attempt_id": "sb-reentrancy-simple.faulty.sb-reentrancy-simple.20261208T120943Z.5db394",
+            "manifest_valid": true,
+            "reason_code": "EVIDENCE_INCOMPLETE",
+            "replays_violated": [
+              true,
+              true
+            ],
+            "verdict": "UNCONFIRMED"
+          },
+          "pass": true
+        },
+        "legitimate_both": {
+          "detail": {
+            "faulty": true,
+            "patched": true
+          },
+          "pass": true
+        },
+        "patched_no_violation": {
+          "detail": {
+            "attempt_id": "sb-reentrancy-simple.patched.sb-reentrancy-simple.20261208T120959Z.bb1395",
+            "reason_code": "NO_VIOLATION_ESTABLISHED",
+            "verdict": "UNCONFIRMED"
+          },
+          "pass": true
+        },
+        "small_patch": {
+          "detail": "5 changed lines (limit 10)",
+          "pass": true
+        }
+      },
+      "current_status": "UNREVIEWED",
+      "failed": [
+        "all_seeds"
+      ],
+      "qualifies": false
+    },
+    {
+      "case_id": "sb-rubixi",
+      "class": "access-control",
+      "criteria": {
+        "all_seeds": {
+          "detail": {
+            "demo-p5-fix-14b": {
+              "faulty": {
+                "detail": "job-293-sb-rubixi.faulty.t3: UNCONFIRMED / NO_VIOLATION_ESTABLISHED",
+                "replays_violated": false
+              },
+              "pass": false,
+              "patched": {
+                "detail": "job-294-sb-rubixi.patched.t3: UNCONFIRMED / NO_VIOLATION_ESTABLISHED",
+                "replays_violated": false
+              }
+            },
+            "demo-p5-seed2-14b": {
+              "faulty": {
+                "detail": "job-293-sb-rubixi.faulty.t3: UNCONFIRMED / NO_VIOLATION_ESTABLISHED",
+                "replays_violated": false
+              },
+              "pass": false,
+              "patched": {
+                "detail": "job-294-sb-rubixi.patched.t3: UNCONFIRMED / NO_VIOLATION_ESTABLISHED",
+                "replays_violated": false
+              }
+            },
+            "demo-p5-seed3-14b": {
+              "faulty": {
+                "detail": "job-293-sb-rubixi.faulty.t3: UNCONFIRMED / NO_VIOLATION_ESTABLISHED",
+                "replays_violated": false
+              },
+              "pass": false,
+              "patched": {
+                "detail": "job-294-sb-rubixi.patched.t3: UNCONFIRMED / NO_VIOLATION_ESTABLISHED",
+                "replays_violated": false
+              }
+            }
+          },
+          "pass": false
+        },
+        "faulty_replays_violated": {
+          "detail": {
+            "attempt_id": "sb-rubixi.faulty.sb-rubixi.20261208T121733Z.3a34df",
+            "manifest_valid": true,
+            "reason_code": "EVIDENCE_INCOMPLETE",
+            "replays_violated": [
+              true,
+              true
+            ],
+            "verdict": "UNCONFIRMED"
+          },
+          "pass": true
+        },
+        "legitimate_both": {
+          "detail": {
+            "faulty": true,
+            "patched": true
+          },
+          "pass": true
+        },
+        "patched_no_violation": {
+          "detail": {
+            "attempt_id": "sb-rubixi.patched.sb-rubixi.20261208T121749Z.63f398",
+            "reason_code": "NO_VIOLATION_ESTABLISHED",
+            "verdict": "UNCONFIRMED"
+          },
+          "pass": true
+        },
+        "small_patch": {
+          "detail": "1 changed lines (limit 10)",
+          "pass": true
+        }
+      },
+      "current_status": "UNREVIEWED",
+      "failed": [
+        "all_seeds"
+      ],
+      "qualifies": false
+    },
+    {
+      "case_id": "sb-simple-dao",
+      "class": "reentrancy",
+      "criteria": {
+        "all_seeds": {
+          "detail": {
+            "demo-p5-fix-14b": {
+              "faulty": {
+                "detail": "no job",
+                "replays_violated": false
+              },
+              "pass": false,
+              "patched": {
+                "detail": "job-316-sb-simple-dao.patched.t3: no verdict (BUILD_ERROR / COMPILATION_FAILED)",
+                "replays_violated": false
+              }
+            },
+            "demo-p5-seed2-14b": {
+              "faulty": {
+                "detail": "no job",
+                "replays_violated": false
+              },
+              "pass": false,
+              "patched": {
+                "detail": "job-316-sb-simple-dao.patched.t3: UNCONFIRMED / NO_VIOLATION_ESTABLISHED",
+                "replays_violated": false
+              }
+            },
+            "demo-p5-seed3-14b": {
+              "faulty": {
+                "detail": "no job",
+                "replays_violated": false
+              },
+              "pass": false,
+              "patched": {
+                "detail": "job-316-sb-simple-dao.patched.t3: UNCONFIRMED / NO_VIOLATION_ESTABLISHED",
+                "replays_violated": false
+              }
+            }
+          },
+          "pass": false
+        },
+        "faulty_replays_violated": {
+          "detail": {
+            "attempt_id": "sb-simple-dao.faulty.sb-simple-dao.20261208T120821Z.076fe0",
+            "manifest_valid": true,
+            "reason_code": "EVIDENCE_INCOMPLETE",
+            "replays_violated": [
+              true,
+              true
+            ],
+            "verdict": "UNCONFIRMED"
+          },
+          "pass": true
+        },
+        "legitimate_both": {
+          "detail": {
+            "faulty": true,
+            "patched": true
+          },
+          "pass": true
+        },
+        "patched_no_violation": {
+          "detail": {
+            "attempt_id": "sb-simple-dao.patched.sb-simple-dao.20261208T120836Z.39fd6d",
+            "reason_code": "NO_VIOLATION_ESTABLISHED",
+            "verdict": "UNCONFIRMED"
+          },
+          "pass": true
+        },
+        "small_patch": {
+          "detail": "2 changed lines (limit 10)",
+          "pass": true
+        }
+      },
+      "current_status": "UNREVIEWED",
+      "failed": [
+        "all_seeds"
+      ],
+      "qualifies": false
+    },
+    {
+      "case_id": "sb-unprotected0",
+      "class": "access-control",
+      "criteria": {
+        "all_seeds": {
+          "detail": {
+            "demo-p5-fix-14b": {
+              "faulty": {
+                "detail": "job-295-sb-unprotected0.faulty.t1: replays violated, pending review",
+                "replays_violated": true
+              },
+              "pass": true,
+              "patched": {
+                "detail": "job-296-sb-unprotected0.patched.t3: UNCONFIRMED / NO_VIOLATION_ESTABLISHED",
+                "replays_violated": false
+              }
+            },
+            "demo-p5-seed2-14b": {
+              "faulty": {
+                "detail": "job-295-sb-unprotected0.faulty.t1: replays violated, pending review",
+                "replays_violated": true
+              },
+              "pass": true,
+              "patched": {
+                "detail": "job-296-sb-unprotected0.patched.t3: UNCONFIRMED / NO_VIOLATION_ESTABLISHED",
+                "replays_violated": false
+              }
+            },
+            "demo-p5-seed3-14b": {
+              "faulty": {
+                "detail": "job-295-sb-unprotected0.faulty.t1: replays violated, pending review",
+                "replays_violated": true
+              },
+              "pass": true,
+              "patched": {
+                "detail": "job-296-sb-unprotected0.patched.t3: UNCONFIRMED / NO_VIOLATION_ESTABLISHED",
+                "replays_violated": false
+              }
+            }
+          },
+          "pass": true
+        },
+        "faulty_replays_violated": {
+          "detail": {
+            "attempt_id": "sb-unprotected0.faulty.sb-unprotected0.20261208T121305Z.aef0d0",
+            "manifest_valid": true,
+            "reason_code": "EVIDENCE_INCOMPLETE",
+            "replays_violated": [
+              true,
+              true
+            ],
+            "verdict": "UNCONFIRMED"
+          },
+          "pass": true
+        },
+        "legitimate_both": {
+          "detail": {
+            "faulty": true,
+            "patched": true
+          },
+          "pass": true
+        },
+        "patched_no_violation": {
+          "detail": {
+            "attempt_id": "sb-unprotected0.patched.sb-unprotected0.20261208T121319Z.53c8cd",
+            "reason_code": "NO_VIOLATION_ESTABLISHED",
+            "verdict": "UNCONFIRMED"
+          },
+          "pass": true
+        },
+        "small_patch": {
+          "detail": "1 changed lines (limit 10)",
+          "pass": true
+        }
+      },
+      "current_status": "UNREVIEWED",
+      "failed": [],
+      "qualifies": true
+    },
+    {
+      "case_id": "sb-wallet-02-refund-nosub",
+      "class": "access-control",
+      "criteria": {
+        "all_seeds": {
+          "detail": {
+            "demo-p5-fix-14b": {
+              "faulty": {
+                "detail": "job-297-sb-wallet-02-refund-nosub.faulty.t3: UNCONFIRMED / NO_VIOLATION_ESTABLISHED",
+                "replays_violated": false
+              },
+              "pass": false,
+              "patched": {
+                "detail": "job-298-sb-wallet-02-refund-nosub.patched.t3: UNCONFIRMED / NO_VIOLATION_ESTABLISHED",
+                "replays_violated": false
+              }
+            },
+            "demo-p5-seed2-14b": {
+              "faulty": {
+                "detail": "job-297-sb-wallet-02-refund-nosub.faulty.t3: UNCONFIRMED / NO_VIOLATION_ESTABLISHED",
+                "replays_violated": false
+              },
+              "pass": false,
+              "patched": {
+                "detail": "job-298-sb-wallet-02-refund-nosub.patched.t3: UNCONFIRMED / NO_VIOLATION_ESTABLISHED",
+                "replays_violated": false
+              }
+            },
+            "demo-p5-seed3-14b": {
+              "faulty": {
+                "detail": "job-297-sb-wallet-02-refund-nosub.faulty.t3: UNCONFIRMED / NO_VIOLATION_ESTABLISHED",
+                "replays_violated": false
+              },
+              "pass": false,
+              "patched": {
+                "detail": "job-298-sb-wallet-02-refund-nosub.patched.t3: UNCONFIRMED / NO_VIOLATION_ESTABLISHED",
+                "replays_violated": false
+              }
+            }
+          },
+          "pass": false
+        },
+        "faulty_replays_violated": {
+          "detail": {
+            "attempt_id": "sb-wallet-02-refund-nosub.faulty.sb-wallet-02-refund-nosub.20261208T121535Z.dfa132",
+            "manifest_valid": true,
+            "reason_code": "EVIDENCE_INCOMPLETE",
+            "replays_violated": [
+              true,
+              true
+            ],
+            "verdict": "UNCONFIRMED"
+          },
+          "pass": true
+        },
+        "legitimate_both": {
+          "detail": {
+            "faulty": true,
+            "patched": true
+          },
+          "pass": true
+        },
+        "patched_no_violation": {
+          "detail": {
+            "attempt_id": "sb-wallet-02-refund-nosub.patched.sb-wallet-02-refund-nosub.20261208T121548Z.1a46a0",
+            "reason_code": "NO_VIOLATION_ESTABLISHED",
+            "verdict": "UNCONFIRMED"
+          },
+          "pass": true
+        },
+        "small_patch": {
+          "detail": "4 changed lines (limit 10)",
+          "pass": true
+        }
+      },
+      "current_status": "UNREVIEWED",
+      "failed": [
+        "all_seeds"
+      ],
+      "qualifies": false
+    },
+    {
+      "case_id": "sb-wallet-03-wrong-constructor",
+      "class": "access-control",
+      "criteria": {
+        "all_seeds": {
+          "detail": {
+            "demo-p5-fix-14b": {
+              "faulty": {
+                "detail": "job-299-sb-wallet-03-wrong-constructor.faulty.t3: UNCONFIRMED / NO_VIOLATION_ESTABLISHED",
+                "replays_violated": false
+              },
+              "pass": false,
+              "patched": {
+                "detail": "job-300-sb-wallet-03-wrong-constructor.patched.t3: UNCONFIRMED / NO_VIOLATION_ESTABLISHED",
+                "replays_violated": false
+              }
+            },
+            "demo-p5-seed2-14b": {
+              "faulty": {
+                "detail": "job-299-sb-wallet-03-wrong-constructor.faulty.t3: UNCONFIRMED / NO_VIOLATION_ESTABLISHED",
+                "replays_violated": false
+              },
+              "pass": false,
+              "patched": {
+                "detail": "job-300-sb-wallet-03-wrong-constructor.patched.t3: UNCONFIRMED / NO_VIOLATION_ESTABLISHED",
+                "replays_violated": false
+              }
+            },
+            "demo-p5-seed3-14b": {
+              "faulty": {
+                "detail": "job-299-sb-wallet-03-wrong-constructor.faulty.t3: UNCONFIRMED / NO_VIOLATION_ESTABLISHED",
+                "replays_violated": false
+              },
+              "pass": false,
+              "patched": {
+                "detail": "job-300-sb-wallet-03-wrong-constructor.patched.t3: UNCONFIRMED / NO_VIOLATION_ESTABLISHED",
+                "replays_violated": false
+              }
+            }
+          },
+          "pass": false
+        },
+        "faulty_replays_violated": {
+          "detail": {
+            "attempt_id": "sb-wallet-03-wrong-constructor.faulty.sb-wallet-03-wrong-constructor.20261208T121419Z.2ebd6b",
+            "manifest_valid": true,
+            "reason_code": "EVIDENCE_INCOMPLETE",
+            "replays_violated": [
+              true,
+              true
+            ],
+            "verdict": "UNCONFIRMED"
+          },
+          "pass": true
+        },
+        "legitimate_both": {
+          "detail": {
+            "faulty": true,
+            "patched": true
+          },
+          "pass": true
+        },
+        "patched_no_violation": {
+          "detail": {
+            "attempt_id": "sb-wallet-03-wrong-constructor.patched.sb-wallet-03-wrong-constructor.20261208T121434Z.2aa9d5",
+            "reason_code": "NO_VIOLATION_ESTABLISHED",
+            "verdict": "UNCONFIRMED"
+          },
+          "pass": true
+        },
+        "small_patch": {
+          "detail": "1 changed lines (limit 10)",
+          "pass": true
+        }
+      },
+      "current_status": "UNREVIEWED",
+      "failed": [
+        "all_seeds"
+      ],
+      "qualifies": false
+    },
+    {
+      "case_id": "sb-wallet-04-confused-sign",
+      "class": "access-control",
+      "criteria": {
+        "all_seeds": {
+          "detail": {
+            "demo-p5-fix-14b": {
+              "faulty": {
+                "detail": "job-301-sb-wallet-04-confused-sign.faulty.t2: replays violated, pending review",
+                "replays_violated": true
+              },
+              "pass": true,
+              "patched": {
+                "detail": "job-302-sb-wallet-04-confused-sign.patched.t3: UNCONFIRMED / NO_VIOLATION_ESTABLISHED",
+                "replays_violated": false
+              }
+            },
+            "demo-p5-seed2-14b": {
+              "faulty": {
+                "detail": "job-301-sb-wallet-04-confused-sign.faulty.t3: replays violated, pending review",
+                "replays_violated": true
+              },
+              "pass": true,
+              "patched": {
+                "detail": "job-302-sb-wallet-04-confused-sign.patched.t3: UNCONFIRMED / NO_VIOLATION_ESTABLISHED",
+                "replays_violated": false
+              }
+            },
+            "demo-p5-seed3-14b": {
+              "faulty": {
+                "detail": "job-301-sb-wallet-04-confused-sign.faulty.t3: UNCONFIRMED / NO_VIOLATION_ESTABLISHED",
+                "replays_violated": false
+              },
+              "pass": false,
+              "patched": {
+                "detail": "job-302-sb-wallet-04-confused-sign.patched.t3: UNCONFIRMED / NO_VIOLATION_ESTABLISHED",
+                "replays_violated": false
+              }
+            }
+          },
+          "pass": false
+        },
+        "faulty_replays_violated": {
+          "detail": {
+            "attempt_id": "sb-wallet-04-confused-sign.faulty.sb-wallet-04-confused-sign.20261208T121457Z.799285",
+            "manifest_valid": true,
+            "reason_code": "EVIDENCE_INCOMPLETE",
+            "replays_violated": [
+              true,
+              true
+            ],
+            "verdict": "UNCONFIRMED"
+          },
+          "pass": true
+        },
+        "legitimate_both": {
+          "detail": {
+            "faulty": true,
+            "patched": true
+          },
+          "pass": true
+        },
+        "patched_no_violation": {
+          "detail": {
+            "attempt_id": "sb-wallet-04-confused-sign.patched.sb-wallet-04-confused-sign.20261208T121511Z.aab55d",
+            "reason_code": "NO_VIOLATION_ESTABLISHED",
+            "verdict": "UNCONFIRMED"
+          },
+          "pass": true
+        },
+        "small_patch": {
+          "detail": "2 changed lines (limit 10)",
+          "pass": true
+        }
+      },
+      "current_status": "UNREVIEWED",
+      "failed": [
+        "all_seeds"
+      ],
+      "qualifies": false
+    },
+    {
+      "case_id": "sb-x-wallet",
+      "class": "reentrancy",
+      "criteria": {
+        "all_seeds": {
+          "detail": {
+            "demo-p5-fix-14b": {
+              "faulty": {
+                "detail": "no job",
+                "replays_violated": false
+              },
+              "pass": false,
+              "patched": {
+                "detail": "no job",
+                "replays_violated": false
+              }
+            },
+            "demo-p5-seed2-14b": {
+              "faulty": {
+                "detail": "no job",
+                "replays_violated": false
+              },
+              "pass": false,
+              "patched": {
+                "detail": "no job",
+                "replays_violated": false
+              }
+            },
+            "demo-p5-seed3-14b": {
+              "faulty": {
+                "detail": "no job",
+                "replays_violated": false
+              },
+              "pass": false,
+              "patched": {
+                "detail": "no job",
+                "replays_violated": false
+              }
+            }
+          },
+          "pass": false
+        },
+        "faulty_replays_violated": {
+          "detail": {
+            "attempt_id": "sb-x-wallet.faulty.sb-x-wallet.20261208T121817Z.0a686b",
+            "manifest_valid": true,
+            "reason_code": "EVIDENCE_INCOMPLETE",
+            "replays_violated": [
+              true,
+              true
+            ],
+            "verdict": "UNCONFIRMED"
+          },
+          "pass": true
+        },
+        "legitimate_both": {
+          "detail": {
+            "faulty": true,
+            "patched": true
+          },
+          "pass": true
+        },
+        "patched_no_violation": {
+          "detail": {
+            "attempt_id": "sb-x-wallet.patched.sb-x-wallet.20261208T121834Z.6c0f21",
+            "reason_code": "NO_VIOLATION_ESTABLISHED",
+            "verdict": "UNCONFIRMED"
+          },
+          "pass": true
+        },
+        "small_patch": {
+          "detail": "6 changed lines (limit 10)",
+          "pass": true
+        }
+      },
+      "current_status": "UNREVIEWED",
+      "failed": [
+        "all_seeds"
+      ],
+      "qualifies": false
+    },
+    {
+      "case_id": "sbe-delegatecall-1",
+      "class": "access-control",
+      "criteria": {
+        "all_seeds": {
+          "detail": {
+            "demo-p5-fix-14b": {
+              "faulty": {
+                "detail": "no job",
+                "replays_violated": false
+              },
+              "pass": false,
+              "patched": {
+                "detail": "no job",
+                "replays_violated": false
+              }
+            },
+            "demo-p5-seed2-14b": {
+              "faulty": {
+                "detail": "no job",
+                "replays_violated": false
+              },
+              "pass": false,
+              "patched": {
+                "detail": "no job",
+                "replays_violated": false
+              }
+            },
+            "demo-p5-seed3-14b": {
+              "faulty": {
+                "detail": "no job",
+                "replays_violated": false
+              },
+              "pass": false,
+              "patched": {
+                "detail": "no job",
+                "replays_violated": false
+              }
+            }
+          },
+          "pass": false
+        },
+        "faulty_replays_violated": {
+          "detail": {
+            "attempt_id": "sbe-delegatecall-1.faulty.sbe-delegatecall-1.20261208T122015Z.ef0127",
+            "manifest_valid": true,
+            "reason_code": "EVIDENCE_INCOMPLETE",
+            "replays_violated": [
+              true,
+              true
+            ],
+            "verdict": "UNCONFIRMED"
+          },
+          "pass": true
+        },
+        "legitimate_both": {
+          "detail": {
+            "faulty": true,
+            "patched": true
+          },
+          "pass": true
+        },
+        "patched_no_violation": {
+          "detail": {
+            "attempt_id": "sbe-delegatecall-1.patched.sbe-delegatecall-1.20261208T122030Z.6f5821",
+            "reason_code": "NO_VIOLATION_ESTABLISHED",
+            "verdict": "UNCONFIRMED"
+          },
+          "pass": true
+        },
+        "small_patch": {
+          "detail": "1 changed lines (limit 10)",
+          "pass": true
+        }
+      },
+      "current_status": "UNREVIEWED",
+      "failed": [
+        "all_seeds"
+      ],
+      "qualifies": false
+    },
+    {
+      "case_id": "sbe-delegatecall-2",
+      "class": "access-control",
+      "criteria": {
+        "all_seeds": {
+          "detail": {
+            "demo-p5-fix-14b": {
+              "faulty": {
+                "detail": "no job",
+                "replays_violated": false
+              },
+              "pass": false,
+              "patched": {
+                "detail": "no job",
+                "replays_violated": false
+              }
+            },
+            "demo-p5-seed2-14b": {
+              "faulty": {
+                "detail": "no job",
+                "replays_violated": false
+              },
+              "pass": false,
+              "patched": {
+                "detail": "no job",
+                "replays_violated": false
+              }
+            },
+            "demo-p5-seed3-14b": {
+              "faulty": {
+                "detail": "no job",
+                "replays_violated": false
+              },
+              "pass": false,
+              "patched": {
+                "detail": "no job",
+                "replays_violated": false
+              }
+            }
+          },
+          "pass": false
+        },
+        "faulty_replays_violated": {
+          "detail": {
+            "attempt_id": "sbe-delegatecall-2.faulty.sbe-delegatecall-2.20261208T122054Z.58b8d3",
+            "manifest_valid": true,
+            "reason_code": "EVIDENCE_INCOMPLETE",
+            "replays_violated": [
+              true,
+              true
+            ],
+            "verdict": "UNCONFIRMED"
+          },
+          "pass": true
+        },
+        "legitimate_both": {
+          "detail": {
+            "faulty": true,
+            "patched": true
+          },
+          "pass": true
+        },
+        "patched_no_violation": {
+          "detail": {
+            "attempt_id": "sbe-delegatecall-2.patched.sbe-delegatecall-2.20261208T122107Z.b80da1",
+            "reason_code": "NO_VIOLATION_ESTABLISHED",
+            "verdict": "UNCONFIRMED"
+          },
+          "pass": true
+        },
+        "small_patch": {
+          "detail": "2 changed lines (limit 10)",
+          "pass": true
+        }
+      },
+      "current_status": "UNREVIEWED",
+      "failed": [
+        "all_seeds"
+      ],
+      "qualifies": false
+    },
+    {
+      "case_id": "sbe-etherstore",
+      "class": "reentrancy",
+      "criteria": {
+        "all_seeds": {
+          "detail": {
+            "demo-p5-fix-14b": {
+              "faulty": {
+                "detail": "no job",
+                "replays_violated": false
+              },
+              "pass": false,
+              "patched": {
+                "detail": "no job",
+                "replays_violated": false
+              }
+            },
+            "demo-p5-seed2-14b": {
+              "faulty": {
+                "detail": "no job",
+                "replays_violated": false
+              },
+              "pass": false,
+              "patched": {
+                "detail": "no job",
+                "replays_violated": false
+              }
+            },
+            "demo-p5-seed3-14b": {
+              "faulty": {
+                "detail": "no job",
+                "replays_violated": false
+              },
+              "pass": false,
+              "patched": {
+                "detail": "no job",
+                "replays_violated": false
+              }
+            }
+          },
+          "pass": false
+        },
+        "faulty_replays_violated": {
+          "detail": {
+            "attempt_id": "sbe-etherstore.faulty.sbe-etherstore.20261208T121900Z.d78bee",
+            "manifest_valid": true,
+            "reason_code": "EVIDENCE_INCOMPLETE",
+            "replays_violated": [
+              true,
+              true
+            ],
+            "verdict": "UNCONFIRMED"
+          },
+          "pass": true
+        },
+        "legitimate_both": {
+          "detail": {
+            "faulty": true,
+            "patched": true
+          },
+          "pass": true
+        },
+        "patched_no_violation": {
+          "detail": {
+            "attempt_id": "sbe-etherstore.patched.sbe-etherstore.20261208T121913Z.e3dff3",
+            "reason_code": "NO_VIOLATION_ESTABLISHED",
+            "verdict": "UNCONFIRMED"
+          },
+          "pass": true
+        },
+        "small_patch": {
+          "detail": "4 changed lines (limit 10)",
+          "pass": true
+        }
+      },
+      "current_status": "UNREVIEWED",
+      "failed": [
+        "all_seeds"
+      ],
+      "qualifies": false
+    },
+    {
+      "case_id": "swc-simple-ether-drain",
+      "class": "access-control",
+      "criteria": {
+        "all_seeds": {
+          "detail": {
+            "demo-p5-fix-14b": {
+              "faulty": {
+                "detail": "no job",
+                "replays_violated": false
+              },
+              "pass": false,
+              "patched": {
+                "detail": "no job",
+                "replays_violated": false
+              }
+            },
+            "demo-p5-seed2-14b": {
+              "faulty": {
+                "detail": "no job",
+                "replays_violated": false
+              },
+              "pass": false,
+              "patched": {
+                "detail": "no job",
+                "replays_violated": false
+              }
+            },
+            "demo-p5-seed3-14b": {
+              "faulty": {
+                "detail": "no job",
+                "replays_violated": false
+              },
+              "pass": false,
+              "patched": {
+                "detail": "no job",
+                "replays_violated": false
+              }
+            }
+          },
+          "pass": false
+        },
+        "faulty_replays_violated": {
+          "detail": {
+            "attempt_id": "swc-simple-ether-drain.faulty.swc-simple-ether-drain.20261208T121939Z.368074",
+            "manifest_valid": true,
+            "reason_code": "EVIDENCE_INCOMPLETE",
+            "replays_violated": [
+              true,
+              true
+            ],
+            "verdict": "UNCONFIRMED"
+          },
+          "pass": true
+        },
+        "legitimate_both": {
+          "detail": {
+            "faulty": true,
+            "patched": true
+          },
+          "pass": true
+        },
+        "patched_no_violation": {
+          "detail": {
+            "attempt_id": "swc-simple-ether-drain.patched.swc-simple-ether-drain.20261208T121951Z.793f6d",
+            "reason_code": "NO_VIOLATION_ESTABLISHED",
+            "verdict": "UNCONFIRMED"
+          },
+          "pass": true
+        },
+        "small_patch": {
+          "detail": "2 changed lines (limit 10)",
+          "pass": true
+        }
+      },
+      "current_status": "UNREVIEWED",
+      "failed": [
+        "all_seeds"
+      ],
+      "qualifies": false
+    }
+  ],
+  "checked_at": "2026-12-09T07:00:25+00:00",
+  "max_patch_changed_lines": 10,
+  "note": "automated validation, not a manual review",
+  "policy": "automated-validation-v1",
+  "qualifying": [
+    "sb-multiowned",
+    "sb-unprotected0"
+  ],
+  "schema": "amasca.auto-validation/v1",
+  "seed_runs": [
+    "demo-p5-fix-14b",
+    "demo-p5-seed2-14b",
+    "demo-p5-seed3-14b"
+  ]
+}

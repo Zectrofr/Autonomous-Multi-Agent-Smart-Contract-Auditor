@@ -100,11 +100,22 @@ class VariantPinning(unittest.TestCase):
         self.assertEqual({p: p.read_bytes() for p in (self.cases / CASE).rglob("*") if p.is_file()}, snap)
         self.assertEqual(reviewed_case_files(root=self.tmp), [])
 
-    def test_committed_variants_unpinned(self):
-        # no real case is reviewed, so no committed variant carries pinned_via or a REVIEWED recipe
+    def test_committed_variants_pinned_only_via_accepted_base(self):
+        # a committed variant carries pinned_via only if its base case review is accepted
+        # (REVIEWED by a person or AUTO_VALIDATED); its lock membership follows the same rule
+        from verification.recipe import review_accepted
+        members = reviewed_case_files()
         for vj in C.CASES.glob("*/variants/*/variant.json"):
-            self.assertNotIn("pinned_via", json.loads(vj.read_text(encoding="utf-8")))
-        self.assertFalse(any("/variants/" in m for m in reviewed_case_files()))
+            rec = json.loads(vj.read_text(encoding="utf-8"))
+            base = C.load_case(vj.parent.parent.parent)
+            rel = vj.parent.relative_to(C.REPO_ROOT).as_posix()
+            if review_accepted(base["review"]):
+                self.assertEqual(rec["pinned_via"]["status"], base["review"]["status"], rel)
+                self.assertEqual(rec["pinned_via"]["reviewer"], base["review"]["reviewer"], rel)
+                self.assertIn(f"{rel}/recipe.faulty.json", members)
+            else:
+                self.assertNotIn("pinned_via", rec, rel)
+                self.assertFalse(any(m.startswith(rel + "/") for m in members), rel)
 
 
 if __name__ == "__main__":

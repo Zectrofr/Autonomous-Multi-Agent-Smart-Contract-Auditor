@@ -1,6 +1,8 @@
 # Case recipe review sheet (P4)
 
-Every case recipe below is **UNREVIEWED**. An UNREVIEWED recipe runs, but can never yield CONFIRMED.
+A case recipe is UNREVIEWED until a person reviews it (REVIEWED) or it passes the automated validation
+(AUTO_VALIDATED, reviewer `automated-validation-v1`: automated, not a manual review; see
+`verification/cases/auto_validation.json`). An UNREVIEWED recipe runs, but can never yield CONFIRMED.
 To accept a case, a reviewer checks the section, fills the Reviewer / Decision line, then runs
 `python -m verification.cases review <case_id> --reviewer NAME` and `python -m verification.lock --write`,
 and re-runs `python -m verification.cases run --run-id <id>`.
@@ -165,7 +167,7 @@ Legitimate-behaviour check (run on both versions): `deployer` calls `withdrawAll
 
 Pre-review verifier outcome (run `p6-cases-20261208`): legitimate checks: faulty passed, patched passed. Faulty + reference: UNCONFIRMED / EVIDENCE_INCOMPLETE (route B replays violated: [True, True]). Patched + reference: UNCONFIRMED / NO_VIOLATION_ESTABLISHED. Status: pending_review.
 
-Reviewer: ____  Decision: ____
+Status: **AUTO_VALIDATED** by `automated-validation-v1` on 2026-12-09 (automated validation, not a manual review).
 
 ## sb-personal-bank
 
@@ -422,7 +424,7 @@ Legitimate-behaviour check (run on both versions): `deployer` calls `changeOwner
 
 Pre-review verifier outcome (run `p6-cases-20261208`): legitimate checks: faulty passed, patched passed. Faulty + reference: UNCONFIRMED / EVIDENCE_INCOMPLETE (route B replays violated: [True, True]). Patched + reference: UNCONFIRMED / NO_VIOLATION_ESTABLISHED. Status: pending_review.
 
-Reviewer: ____  Decision: ____
+Status: **AUTO_VALIDATED** by `automated-validation-v1` on 2026-12-09 (automated validation, not a manual review).
 
 ## sb-wallet-02-refund-nosub
 

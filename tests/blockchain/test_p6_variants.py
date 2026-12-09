@@ -64,7 +64,11 @@ class CommittedVariants(unittest.TestCase):
                 self.assertEqual(_sha(d / f"recipe.{side}.json"), rec["files"][f"recipe.{side}"]["sha256"])
                 self.assertEqual(r["target"]["source"], f["path"])
                 self.assertEqual(r["family_id"], case["family_id"])
-                self.assertEqual(r["review"]["status"], "UNREVIEWED")
+                if rec.get("pinned_via"):     # pinned through an accepted base review (B6-3 / auto-validation)
+                    self.assertEqual(r["review"]["pinned_via"], rec["pinned_via"])
+                    self.assertEqual(r["review"]["status"], case["review"]["status"])
+                else:
+                    self.assertEqual(r["review"]["status"], "UNREVIEWED")
                 # the variant recipe is the base recipe with only the source and the ids changed
                 base = render(case, side)
                 for key in ("setup", "legitimate", "property_params", "actor_model", "accounts", "aux",
