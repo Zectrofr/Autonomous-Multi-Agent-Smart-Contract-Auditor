@@ -1,0 +1,253 @@
+"""Shared data plumbing for the C1 (XGBoost) and C2 (slice GNN) rankers.
+
+Both models read the same inputs, apply the same label policy, use the same frozen
+family splits and report the same metrics, so their numbers are comparable.
+
+Label policy (integrity rules):
+  * only ReviewedLabel records with review_status APPROVED and label_value POSITIVE (1)
+    or NEGATIVE_SCOPE (0) are verified labels;
+  * UNLABELED, PENDING or any other status is unknown, never a negative;
+  * a finding with conflicting verified labels is excluded and counted.
+
+Joins: Finding.source_id -> family_id through an explicit identity map, family_id ->
+split through the frozen split manifest. Nothing is joined by filename or contract name.
+"""
+
+from __future__ import annotations
+
+import hashlib
+import json
+import math
+from collections import Counter
+from pathlib import Path
+from typing import Dict, Iterable, List, Optional, Sequence
+
+from schemas.proposal_validation import validate_proposal
+
+SPLITS = ("train", "validation", "test")
+LABEL_VALUE = {"POSITIVE": 1, "NEGATIVE_SCOPE": 0}
+DEFAULT_MIN_LABELS = 50
+DEFAULT_KS = (10, 20, 50)
+SCORE_SEMANTICS = "RANKING_SCORE"  # uncalibrated; never a probability of triggerability
+
+
+class InsufficientLabels(ValueError):
+    """Raised when there are too few verified labels to train."""
+
+
+def read_jsonl(path) -> List[dict]:
+    with open(path, encoding="utf-8") as handle:
+        return [json.loads(line) for line in handle if line.strip()]
+
+
+def file_sha256(path) -> str:
+    return hashlib.sha256(Path(path).read_bytes()).hexdigest()
+
+
+def load_findings(records: Iterable[dict]) -> Dict[str, dict]:
+    findings = {}
+    for record in records:
+        validate_proposal("Finding", record)
+        if record["finding_id"] in findings:
+            raise ValueError(f"Duplicate Finding {record['finding_id']}")
+        findings[record["finding_id"]] = record
+    return findings
+
+
+def load_family_splits(doc: dict) -> Dict[str, str]:
+    """family_id -> split from the frozen manifest (data/splits/p4-splits.json)."""
+    if doc.get("schema") != "amasca.p4-splits/v1":
+        raise ValueError("Unsupported split manifest; expected amasca.p4-splits/v1")
+    out: Dict[str, str] = {}
+    for split in SPLITS:
+        for family in doc["families"].get(split, []):
+            if family in out:
+                raise ValueError(f"Family {family} appears in two splits")
+            out[family] = split
+    return out
+
+
+def load_source_families(doc: dict) -> Dict[str, str]:
+    """source_id -> family_id. Accepts {"source_families": {...}} or a scan-set doc (fields/rows)."""
+    if "source_families" in doc:
+        mapping = dict(doc["source_families"])
+    elif "fields" in doc and "rows" in doc:
+        fields = doc["fields"]
+        sid, fam = fields.index("source_id"), fields.index("family_id")
+        mapping = {}
+        for row in doc["rows"]:
+            if mapping.get(row[sid], row[fam]) != row[fam]:
+                raise ValueError(f"Source {row[sid]} maps to two families")
+            mapping[row[sid]] = row[fam]
+    else:
+        raise ValueError("Unsupported source-family map")
+    return mapping
+
+
+def load_labels(records: Iterable[dict]):
+    """Return ({finding_id: 0/1}, report). Unknowns are counted, never turned into negatives."""
+    report = Counter()
+    seen: Dict[str, set] = {}
+    for record in records:
+        validate_proposal("ReviewedLabel", record)
+        report["label_records"] += 1
+        if record["review_status"] != "APPROVED" or record["label_value"] not in LABEL_VALUE:
+            report["not_verified"] += 1
+            continue
+        seen.setdefault(record["finding_id"], set()).add(LABEL_VALUE[record["label_value"]])
+    labels = {}
+    for fid, values in seen.items():
+        if len(values) > 1:
+            report["conflicting_findings_excluded"] += 1
+        else:
+            labels[fid] = values.pop()
+    report["verified_findings"] = len(labels)
+    return labels, dict(report)
+
+
+def assemble(findings: Dict[str, dict], labels: Dict[str, int], source_families: Dict[str, str],
+             family_splits: Dict[str, str]):
+    """Place every finding in its family's split. Returns ({split: [row]}, report)."""
+    data = {split: [] for split in SPLITS}
+    report = Counter()
+    for fid in sorted(findings):
+        family = source_families.get(findings[fid]["source_id"])
+        if family is None:
+            report["no_family"] += 1
+            report["no_family_labeled"] += fid in labels
+            continue
+        split = family_splits.get(family)
+        if split is None:
+            report["family_not_in_splits"] += 1
+            report["family_not_in_splits_labeled"] += fid in labels
+            continue
+        data[split].append({"finding_id": fid, "family_id": family, "label": labels.get(fid)})
+    report["labels_without_finding"] = sum(fid not in findings for fid in labels)
+    return data, dict(report)
+
+
+def label_counts(data) -> Dict[str, Dict[str, int]]:
+    out = {}
+    for split, rows in data.items():
+        pos = sum(r["label"] == 1 for r in rows)
+        neg = sum(r["label"] == 0 for r in rows)
+        out[split] = {"findings": len(rows), "positive": pos, "negative": neg,
+                      "unknown": len(rows) - pos - neg,
+                      "labeled_families": len({r["family_id"] for r in rows if r["label"] is not None})}
+    return out
+
+
+def check_label_sufficiency(data, min_labels: int = DEFAULT_MIN_LABELS) -> Dict[str, Dict[str, int]]:
+    counts = label_counts(data)
+    total = sum(c["positive"] + c["negative"] for c in counts.values())
+    problems = []
+    if total < min_labels:
+        problems.append(f"at least {min_labels} verified labels are required")
+    if counts["train"]["positive"] == 0 or counts["train"]["negative"] == 0:
+        problems.append("the train split needs both POSITIVE and NEGATIVE_SCOPE labels")
+    if counts["validation"]["positive"] == 0:
+        problems.append("the validation split needs at least one POSITIVE label")
+    if problems:
+        per = "; ".join(f"{s}: {c['positive']} positive / {c['negative']} negative / {c['unknown']} unknown"
+                        for s, c in counts.items())
+        raise InsufficientLabels(f"Training refused: found {total} verified labels ({per}); "
+                                 + "; ".join(problems) + ".")
+    return counts
+
+
+def average_precision(labels: Sequence[int], scores: Sequence[float]) -> Optional[float]:
+    """PR-AUC as average precision over the labeled subset; None without both classes."""
+    if not labels or len(set(labels)) < 2:
+        return None
+    order = sorted(range(len(labels)), key=lambda i: -scores[i])
+    total_pos, hits, ap = sum(labels), 0, 0.0
+    i = 0
+    while i < len(order):  # ties share one threshold, as in sklearn
+        j = i
+        while j + 1 < len(order) and scores[order[j + 1]] == scores[order[i]]:
+            j += 1
+        group = order[i:j + 1]
+        hits_before = hits
+        hits += sum(labels[g] for g in group)
+        if hits > hits_before:
+            ap += (hits - hits_before) / total_pos * hits / (j + 1)
+        i = j + 1
+    return ap
+
+
+def ranking_metrics(rows: List[dict], scores: Dict[str, float], ks: Sequence[int] = DEFAULT_KS) -> dict:
+    """Metrics over one split's full candidate pool (labeled + unknown).
+
+    precision@k is reported over labeled items in the top k, with the unknown count disclosed,
+    plus a lower bound that treats unknowns as not positive (it does not call them negative).
+    """
+    order = sorted(rows, key=lambda r: (-scores[r["finding_id"]], r["finding_id"]))
+    labeled = [r for r in rows if r["label"] is not None]
+    total_pos = sum(r["label"] == 1 for r in rows)
+    out = {"pool": len(rows), "labeled": len(labeled), "positive": total_pos,
+           "label_coverage": len(labeled) / len(rows) if rows else None,
+           "pr_auc_labeled": average_precision([r["label"] for r in labeled],
+                                               [scores[r["finding_id"]] for r in labeled]),
+           "at_k": {}}
+    for k in ks:
+        top = order[:k]
+        pos = sum(r["label"] == 1 for r in top)
+        neg = sum(r["label"] == 0 for r in top)
+        out["at_k"][str(k)] = {
+            "k_effective": len(top), "positive": pos, "negative": neg, "unknown": len(top) - pos - neg,
+            "precision_labeled": pos / (pos + neg) if pos + neg else None,
+            "precision_lower_bound": pos / len(top) if top else None,
+            "recall": pos / total_pos if total_pos else None}
+    return out
+
+
+def baseline_scores(rows: List[dict], meta: Dict[str, dict], policy: str, seed: int) -> Dict[str, float]:
+    """Random and scanner-severity orderings on the same pool, for the comparison table."""
+    import random
+    from triage.features import IMPACT_RANK, CONFIDENCE_RANK
+    if policy == "random":
+        rng = random.Random(seed)
+        return {r["finding_id"]: rng.random() for r in sorted(rows, key=lambda r: r["finding_id"])}
+    if policy == "scanner-severity":
+        out = {}
+        for r in rows:
+            m = meta.get(r["finding_id"], {})
+            impact = IMPACT_RANK.get(str(m.get("impact", "")).lower(), -1)
+            conf = CONFIDENCE_RANK.get(str(m.get("confidence", "")).lower(), -1)
+            out[r["finding_id"]] = impact * 10 + conf
+        return out
+    raise ValueError(f"Unknown baseline policy {policy}")
+
+
+def mean_std(values: List[Optional[float]]):
+    vals = [v for v in values if v is not None]
+    if not vals:
+        return {"mean": None, "std": None, "n": 0}
+    mean = sum(vals) / len(vals)
+    std = math.sqrt(sum((v - mean) ** 2 for v in vals) / len(vals)) if len(vals) > 1 else 0.0
+    return {"mean": mean, "std": std, "n": len(vals)}
+
+
+def load_inputs(findings_path, labels_path, splits_path, source_families_path, meta_path=None):
+    """Read every input once and return (findings, data, meta, report, input_hashes)."""
+    findings = load_findings(read_jsonl(findings_path))
+    labels, label_report = load_labels(read_jsonl(labels_path))
+    family_splits = load_family_splits(json.loads(Path(splits_path).read_text(encoding="utf-8")))
+    source_families = load_source_families(json.loads(Path(source_families_path).read_text(encoding="utf-8")))
+    from triage.features import load_meta
+    meta = load_meta(read_jsonl(meta_path)) if meta_path else {}
+    data, join_report = assemble(findings, labels, source_families, family_splits)
+    hashes = {name: file_sha256(p) for name, p in (("findings", findings_path), ("labels", labels_path),
+              ("splits", splits_path), ("source_families", source_families_path), ("meta", meta_path)) if p}
+    return findings, data, meta, {"labels": label_report, "join": join_report}, hashes, source_families
+
+
+def fresh_output_dir(root: Path, run_id: str, component: str) -> Path:
+    import re
+    if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_-]{0,79}", run_id):
+        raise ValueError("Invalid run ID")
+    out = Path(root) / "artifacts" / run_id / component
+    if out.exists():
+        raise ValueError(f"{out} already exists; use a fresh run ID")
+    out.mkdir(parents=True)
+    return out
