@@ -100,7 +100,10 @@ class BuildPreflightTests(unittest.TestCase):
     def test_real_timeout_with_controlled_python_process(self):
         run = subprocess.run
         def runner(command, **kwargs):
-            return run([sys.executable, "-B", "-c", "import time; time.sleep(5)"], **kwargs)
+            # the base interpreter, not a venv launcher: on Windows the launcher's child process would
+            # outlive the timeout kill and keep stderr.txt open, so the temp directory could not be removed
+            python = getattr(sys, "_base_executable", None) or sys.executable
+            return run([python, "-B", "-c", "import time; time.sleep(5)"], **kwargs)
         result = self.attempt(runner)
         self.assertEqual(result["status"], "timeout")
         self.assertIsNone(result["exit_code"])
