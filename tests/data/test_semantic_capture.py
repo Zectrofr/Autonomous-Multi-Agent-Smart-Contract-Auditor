@@ -86,3 +86,9 @@ class SemanticCaptureTests(unittest.TestCase):
             for name,h in manifest['files_sha256'].items(): self.assertEqual(digest((path/name).read_bytes()),h)
             with self.assertRaises(FileExistsError): write_sidecar(tmp,'test-only',**self.inputs)
             with self.assertRaises(ValueError): write_sidecar(tmp,'../escape',**self.inputs)
+
+    def test_producer_reasons_are_validated_and_block_capture(self):
+        self.inputs['snapshot']['unavailable_reasons']=['DATA_DEPENDENCY_EXPORT_UNAVAILABLE']
+        self.assertEqual(capture(**self.inputs)['status'],'UNAVAILABLE')
+        self.inputs['snapshot']['unavailable_reasons']=[None]
+        with self.assertRaises(ValueError): capture(**self.inputs)

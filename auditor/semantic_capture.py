@@ -55,6 +55,11 @@ def capture(*, source, build, source_bytes, compiler_bytes, findings,
         require(isinstance(snapshot, dict), "Malformed semantic snapshot")
         require(snapshot.get("source_id") == sid and snapshot.get("build_id") == bid,
                 "Semantic provenance mismatch")
+        producer_reasons = snapshot.get("unavailable_reasons", [])
+        require(isinstance(producer_reasons, list) and all(isinstance(r, str) and
+                re.fullmatch(r"[A-Z][A-Z0-9_]+", r) for r in producer_reasons),
+                "Invalid producer unavailability reasons")
+        reasons.extend(producer_reasons)
         if snapshot.get("format_version") != 1:
             reasons.append("UNSUPPORTED_SEMANTIC_FORMAT")
         elif not all(k in snapshot for k in ("producer", "nodes", "edges", "anchors", "limitations")):
