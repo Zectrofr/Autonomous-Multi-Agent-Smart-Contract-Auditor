@@ -1,5 +1,7 @@
 # P4.3 ML scaffold handoff (C1 XGBoost, C2 slice GNN)
 
+Owner: Member 1 (P4 dataset and ML work moved from Member 2 on 2026-12-09; branch names below are historical).
+
 Branch `member2/p4-ml-scaffold`. Code and synthetic tests only; no model was trained on
 real data and no result is claimed.
 

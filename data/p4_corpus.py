@@ -9,7 +9,7 @@ committed (data/splits/). Steps:
     python -m data.p4_corpus scanset   --corpus DIR
     python -m data.p4_corpus pilot     --corpus DIR --run-id ID   # export + select 2,000 TRAIN sources
 
-Definitions (stated in docs/member2/p4-corpus-handoff.md):
+Definitions (stated in docs/member1/p4-corpus-handoff.md):
   raw sha256         sha256 of the source text as UTF-8 bytes, exactly as stored in the dataset
   normalised text    comments removed (string literals kept), every whitespace run collapsed to one space
   normalised sha256  sha256 of the normalised text; one inventory record per unique normalised sha256

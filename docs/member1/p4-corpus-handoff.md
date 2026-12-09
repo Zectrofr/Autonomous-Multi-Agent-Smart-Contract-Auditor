@@ -1,5 +1,7 @@
 # P4.1 / P4.1b corpus, families, splits and scan set: handoff (branch `member2/p4-corpus`)
 
+Owner: Member 1 (P4 dataset and ML work moved from Member 2 on 2026-12-09; branch names below are historical).
+
 From `main` at `774497d`. Corpus data is outside the repository (`C:/MajorProject/corpus/`); only ids, hashes
 and counts are committed (`data/splits/`). Every number below is read from the run outputs (`index_stats.json`,
 `family_stats.json`, `provenance.json`, `libs.json`, `data/splits/*`, `artifacts/p4b-pilot-20261209/pilot/report-*.json`).
