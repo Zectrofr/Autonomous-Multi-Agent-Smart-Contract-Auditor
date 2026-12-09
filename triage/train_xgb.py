@@ -112,10 +112,12 @@ def main(argv: List[str] = None) -> int:
     parser.add_argument("--ks", type=int, nargs="+", default=list(ml_data.DEFAULT_KS))
     parser.add_argument("--min-labels", type=int, default=ml_data.DEFAULT_MIN_LABELS)
     parser.add_argument("--root", default=str(Path(__file__).resolve().parents[1]))
+    ml_data.add_label_arguments(parser)
     args = parser.parse_args(argv)
 
     findings, data, meta, input_report, hashes, source_families = ml_data.load_inputs(
-        args.findings, args.labels, args.splits, args.source_families, args.meta)
+        args.findings, args.labels, args.splits, args.source_families, args.meta,
+        args.label_sources, args.benchmark_unmatched)
     try:
         report, fitted = train_and_evaluate(findings, data, meta, source_families, args.seeds,
                                             args.ks, args.min_labels)

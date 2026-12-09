@@ -7,7 +7,15 @@ Label policy (integrity rules):
   * only ReviewedLabel records with review_status APPROVED and label_value POSITIVE (1)
     or NEGATIVE_SCOPE (0) are verified labels;
   * UNLABELED, PENDING or any other status is unknown, never a negative;
-  * a finding with conflicting verified labels is excluded and counted.
+  * a finding with conflicting verified labels is excluded and counted;
+  * label sources are explicit (P4.3b): by default only verifier labels (label_source.kind EXECUTION_REVIEW or
+    PATCH_REVIEW) are read; benchmark labels (BENCHMARK_ADJUDICATION: SolidiFI / SmartBugs Curated annotation
+    matches, data/p4_bench_labels.py) only with label_sources including "benchmark". Their BENCHMARK_UNMATCHED
+    records (a finding on an annotated benchmark source that matches no annotation) are excluded unless
+    benchmark_unmatched is "annotated-types" (only findings whose detector maps to a bug type annotated on that
+    source) or "all"; included ones count as 0. NEGATIVE_SCOPE stays verifier-only by construction;
+  * the fit uses the train split only (validation for selection); a row whose family is TEST in the split
+    manifest can never be in train or validation (checked in assemble), so TEST labels never enter training.
 
 Joins: Finding.source_id -> family_id through an explicit identity map, family_id ->
 split through the frozen split manifest. Nothing is joined by filename or contract name.
@@ -27,6 +35,10 @@ from schemas.proposal_validation import validate_proposal
 
 SPLITS = ("train", "validation", "test")
 LABEL_VALUE = {"POSITIVE": 1, "NEGATIVE_SCOPE": 0}
+LABEL_SOURCE_KINDS = {"verifier": ("EXECUTION_REVIEW", "PATCH_REVIEW"), "benchmark": ("BENCHMARK_ADJUDICATION",)}
+DEFAULT_LABEL_SOURCES = ("verifier",)
+UNMATCHED_MODES = ("exclude", "annotated-types", "all")
+UNMATCHED_OUTSIDE = ":unmatched:outside-annotated-types"
 DEFAULT_MIN_LABELS = 50
 DEFAULT_KS = (10, 20, 50)
 SCORE_SEMANTICS = "RANKING_SCORE"  # uncalibrated; never a probability of triggerability
@@ -97,17 +109,52 @@ def load_source_families(doc: dict) -> Dict[str, str]:
     return mapping
 
 
-def load_labels(records: Iterable[dict]):
-    """Return ({finding_id: 0/1}, report). Unknowns are counted, never turned into negatives."""
+def parse_label_sources(value) -> tuple:
+    """"verifier,benchmark" or an iterable -> a checked tuple of source names."""
+    names = [v.strip() for v in (value.split(",") if isinstance(value, str) else value) if v.strip()]
+    unknown = set(names) - set(LABEL_SOURCE_KINDS)
+    if unknown or not names:
+        raise ValueError(f"Unknown label source(s) {sorted(unknown)}; choose from {sorted(LABEL_SOURCE_KINDS)}")
+    return tuple(dict.fromkeys(names))
+
+
+def _label_value(record: dict, benchmark_unmatched: str):
+    """0/1, or None when the record is not used under this policy."""
+    value = record["label_value"]
+    if value == "BENCHMARK_UNMATCHED":
+        if benchmark_unmatched == "all":
+            return 0
+        if benchmark_unmatched == "annotated-types" and not record["scope"]["property_id"].endswith(UNMATCHED_OUTSIDE):
+            return 0
+        return None
+    return LABEL_VALUE.get(value)
+
+
+def load_labels(records: Iterable[dict], label_sources: Sequence[str] = DEFAULT_LABEL_SOURCES,
+                benchmark_unmatched: str = "exclude"):
+    """Return ({finding_id: 0/1}, report). Unknowns are counted, never turned into negatives. Only records from
+    `label_sources` are read (default: verifier labels only); BENCHMARK_UNMATCHED per `benchmark_unmatched`."""
+    from data.p4_bench_labels import validate_label
+    label_sources = parse_label_sources(label_sources)
+    if benchmark_unmatched not in UNMATCHED_MODES:
+        raise ValueError(f"benchmark_unmatched must be one of {UNMATCHED_MODES}")
+    kinds = {k: name for name, ks in LABEL_SOURCE_KINDS.items() for k in ks}
     report = Counter()
     seen: Dict[str, set] = {}
     for record in records:
-        validate_proposal("ReviewedLabel", record)
+        validate_label(record)   # validate_proposal, plus BENCHMARK_UNMATCHED for benchmark records
         report["label_records"] += 1
-        if record["review_status"] != "APPROVED" or record["label_value"] not in LABEL_VALUE:
-            report["not_verified"] += 1
+        source = kinds.get(record["label_source"]["kind"])
+        if source not in label_sources:
+            report[f"source_not_selected:{source}"] += 1
             continue
-        seen.setdefault(record["finding_id"], set()).add(LABEL_VALUE[record["label_value"]])
+        value = _label_value(record, benchmark_unmatched) if record["review_status"] == "APPROVED" else None
+        if value is None:
+            report["not_verified" if record["label_value"] != "BENCHMARK_UNMATCHED" else
+                   "benchmark_unmatched_excluded"] += 1
+            continue
+        report[f"used:{source}:{record['label_value']}"] += 1
+        seen.setdefault(record["finding_id"], set()).add(value)
     labels = {}
     for fid, values in seen.items():
         if len(values) > 1:
@@ -136,7 +183,16 @@ def assemble(findings: Dict[str, dict], labels: Dict[str, int], source_families:
             continue
         data[split].append({"finding_id": fid, "family_id": family, "label": labels.get(fid)})
     report["labels_without_finding"] = sum(fid not in findings for fid in labels)
+    check_no_test_leak(data, family_splits)
     return data, dict(report)
+
+
+def check_no_test_leak(data, family_splits: Dict[str, str]) -> None:
+    """No train / validation row may belong to a family that the manifest puts in TEST (or in another split)."""
+    for split in ("train", "validation"):
+        bad = [r["finding_id"] for r in data.get(split, []) if family_splits.get(r["family_id"]) != split]
+        if bad:
+            raise ValueError(f"{len(bad)} {split} rows belong to families outside {split} (e.g. {bad[0]})")
 
 
 def label_counts(data) -> Dict[str, Dict[str, int]]:
@@ -241,10 +297,13 @@ def mean_std(values: List[Optional[float]]):
     return {"mean": mean, "std": std, "n": len(vals)}
 
 
-def load_inputs(findings_path, labels_path, splits_path, source_families_path, meta_path=None):
+def load_inputs(findings_path, labels_path, splits_path, source_families_path, meta_path=None,
+                label_sources: Sequence[str] = DEFAULT_LABEL_SOURCES, benchmark_unmatched: str = "exclude"):
     """Read every input once and return (findings, data, meta, report, input_hashes)."""
     findings = load_findings(read_jsonl(findings_path))
-    labels, label_report = load_labels(read_jsonl(labels_path))
+    labels, label_report = load_labels(read_jsonl(labels_path), label_sources, benchmark_unmatched)
+    label_report["label_sources"] = list(parse_label_sources(label_sources))
+    label_report["benchmark_unmatched"] = benchmark_unmatched
     family_splits = load_family_splits(read_json(splits_path))
     source_families = load_source_families(read_json(source_families_path))
     from triage.features import load_meta
@@ -253,6 +312,14 @@ def load_inputs(findings_path, labels_path, splits_path, source_families_path, m
     hashes = {name: file_sha256(p) for name, p in (("findings", findings_path), ("labels", labels_path),
               ("splits", splits_path), ("source_families", source_families_path), ("meta", meta_path)) if p}
     return findings, data, meta, {"labels": label_report, "join": join_report}, hashes, source_families
+
+
+def add_label_arguments(parser) -> None:
+    """--label-sources / --benchmark-unmatched for the training CLIs (defaults: verifier labels only)."""
+    parser.add_argument("--label-sources", default=",".join(DEFAULT_LABEL_SOURCES),
+                        help="comma list of label sources: verifier (default), benchmark")
+    parser.add_argument("--benchmark-unmatched", choices=UNMATCHED_MODES, default="exclude",
+                        help="BENCHMARK_UNMATCHED records: exclude (default), annotated-types or all (as 0)")
 
 
 def fresh_output_dir(root: Path, run_id: str, component: str) -> Path:

@@ -132,10 +132,12 @@ def main(argv: List[str] = None) -> int:
     parser.add_argument("--min-labels", type=int, default=ml_data.DEFAULT_MIN_LABELS)
     parser.add_argument("--epochs", type=int, default=60)
     parser.add_argument("--root", default=str(Path(__file__).resolve().parents[2]))
+    ml_data.add_label_arguments(parser)
     args = parser.parse_args(argv)
 
     findings, data, meta, input_report, hashes, source_families = ml_data.load_inputs(
-        args.findings, args.labels, args.splits, args.source_families, args.meta)
+        args.findings, args.labels, args.splits, args.source_families, args.meta,
+        args.label_sources, args.benchmark_unmatched)
     graphs = _graphs(ml_data.read_jsonl(args.graphs))
     hashes["graphs"] = ml_data.file_sha256(args.graphs)
     try:
