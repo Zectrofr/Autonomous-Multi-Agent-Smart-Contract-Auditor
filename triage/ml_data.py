@@ -15,6 +15,7 @@ split through the frozen split manifest. Nothing is joined by filename or contra
 
 from __future__ import annotations
 
+import gzip
 import hashlib
 import json
 import math
@@ -35,8 +36,20 @@ class InsufficientLabels(ValueError):
     """Raised when there are too few verified labels to train."""
 
 
+def _open_text(path):
+    """Text handle for a .json / .jsonl file, or its gzip form (.gz)."""
+    if str(path).endswith(".gz"):
+        return gzip.open(path, "rt", encoding="utf-8")
+    return open(path, encoding="utf-8")
+
+
+def read_json(path):
+    with _open_text(path) as handle:
+        return json.load(handle)
+
+
 def read_jsonl(path) -> List[dict]:
-    with open(path, encoding="utf-8") as handle:
+    with _open_text(path) as handle:
         return [json.loads(line) for line in handle if line.strip()]
 
 
@@ -232,8 +245,8 @@ def load_inputs(findings_path, labels_path, splits_path, source_families_path, m
     """Read every input once and return (findings, data, meta, report, input_hashes)."""
     findings = load_findings(read_jsonl(findings_path))
     labels, label_report = load_labels(read_jsonl(labels_path))
-    family_splits = load_family_splits(json.loads(Path(splits_path).read_text(encoding="utf-8")))
-    source_families = load_source_families(json.loads(Path(source_families_path).read_text(encoding="utf-8")))
+    family_splits = load_family_splits(read_json(splits_path))
+    source_families = load_source_families(read_json(source_families_path))
     from triage.features import load_meta
     meta = load_meta(read_jsonl(meta_path)) if meta_path else {}
     data, join_report = assemble(findings, labels, source_families, family_splits)
