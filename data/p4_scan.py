@@ -148,9 +148,12 @@ def _detach_from_console_ctrl(below_normal: bool = True) -> None:
     except (ValueError, OSError):                              # not the main thread
         pass
     if os.name == "nt":
-        k32 = ctypes.windll.kernel32
+        from ctypes import wintypes
+        k32 = ctypes.WinDLL("kernel32", use_last_error=True)
         k32.SetConsoleCtrlHandler(None, True)
-        if below_normal:
+        if below_normal:   # typed: the pseudo-handle -1 is cut to 32 bits (invalid handle) without restype
+            k32.GetCurrentProcess.restype = wintypes.HANDLE
+            k32.SetPriorityClass.argtypes = [wintypes.HANDLE, wintypes.DWORD]
             k32.SetPriorityClass(k32.GetCurrentProcess(), 0x00004000)   # BELOW_NORMAL_PRIORITY_CLASS
     elif below_normal:
         try:

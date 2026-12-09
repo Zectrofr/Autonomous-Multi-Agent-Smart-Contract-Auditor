@@ -35,6 +35,11 @@ def crashing_scan(item):
     return fake_scan(item)
 
 
+def own_priority(_):
+    import psutil
+    return int(psutil.Process().nice())
+
+
 def write_scan_set(path: Path, ids):
     rows = [[i, "n" + i, "r" + i, "fam-" + i, "train"] for i in ids]
     path.write_bytes(gzip.compress(json.dumps({"fields": FIELDS, "rows": rows}).encode()))
@@ -134,6 +139,14 @@ class SelfHealing(CorpusCase):
         # resume: nothing left, the worker_crash line is not redone
         again = S.run(self.out, self.corpus, [self.ss], workers=4, chunk=20, scan_fn=crashing_scan)
         self.assertEqual((again["session_done"], again["pool_rebuilds"]), (0, 0))
+
+
+class WorkerGuard(unittest.TestCase):
+    @unittest.skipUnless(os.name == "nt", "Windows priority classes")
+    def test_worker_runs_below_normal(self):
+        from concurrent.futures import ProcessPoolExecutor
+        with ProcessPoolExecutor(1, initializer=S._worker_guard) as pool:
+            self.assertEqual(pool.submit(own_priority, None).result(), 0x00004000)
 
 
 class Supervisor(unittest.TestCase):
