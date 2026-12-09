@@ -129,7 +129,8 @@ def discover_tools(root, explicit=()):
             "searched_directories": [str(p) for p in directories] + searched}
 
 
-def source_metadata(name, raw, names):
+def source_metadata(name, raw, names, libraries=None, add_library=None):
+    """libraries / add_library (optional): pinned library resolution, see run_preflight."""
     record = {"path": name, "sha256": fingerprint(raw), "declared_constraints": [],
               "imports": [], "reasons": [], "attempts": []}
     imports = []
@@ -139,12 +140,23 @@ def source_metadata(name, raw, names):
         parse_constraints(pragmas)
     except (ValueError, UnicodeError) as exc:
         record["reasons"].append(str(exc))
+    release = None
+    if libraries and any(i and not i.startswith(("./", "../")) for i in imports):
+        release = libraries["choose"](record["declared_constraints"][0] if record["declared_constraints"] else None,
+                                      [i for i in imports if i])
+        record["library_release"] = release
+        if release:
+            record["remappings"] = libraries["remappings"](release)
     for imported in imports:
         dependency = {"declared_path": imported, "resolved_path": None, "status": "unsupported"}
         if imported and imported.startswith(("./", "../")) and "\\" not in imported and ":" not in imported:
             resolved = posixpath.normpath(posixpath.join(posixpath.dirname(name), imported))
             if resolved != ".." and not resolved.startswith("../"):
                 dependency.update(resolved_path=resolved, status="available" if resolved in names else "missing")
+        elif imported and release and add_library:
+            key = add_library(release, imported)
+            if key:
+                dependency.update(resolved_path=key, status="available")
         if dependency["status"] != "available":
             record["reasons"].append(f"Import {imported!r}: {dependency['status']} (only in-corpus relative .sol imports supported)")
         record["imports"].append(dependency)
@@ -153,7 +165,8 @@ def source_metadata(name, raw, names):
 
 def compile_attempt(compiler, source_names, snapshots, directory, settings, timeout):
     directory.mkdir(parents=True)
-    payload = {"language": "Solidity", "sources": {name: {"content": snapshots[name].decode("utf-8")}
+    # library files are keyed "<release>::<import path>"; the compiler sees the import path as the unit name
+    payload = {"language": "Solidity", "sources": {name.split("::", 1)[-1]: {"content": snapshots[name].decode("utf-8")}
                                                   for name in sorted(source_names)}, "settings": settings}
     input_bytes = canonical(payload)
     (directory / "input.json").write_bytes(input_bytes)
@@ -197,7 +210,12 @@ def canonical(value):
     return (json.dumps(value, sort_keys=True, indent=2) + "\n").encode("utf-8")
 
 
-def run_preflight(root, run_id, explicit=(), timeout=30, evm_version="petersburg", corpus_path=None):
+def run_preflight(root, run_id, explicit=(), timeout=30, evm_version="petersburg", corpus_path=None,
+                  libraries=None):
+    """libraries (optional, e.g. data.p4_libs.make_resolver()): {"choose": (pragma, imports) -> release or None,
+    "read": (release, import path) -> bytes or None, "remappings": release -> [str]}. A non-relative import of a
+    source is resolved from the one pinned release chosen for that source; library files enter the standard-JSON
+    input under their import path (equivalent to the recorded remappings), so the compiler reads no files."""
     root = Path(root).resolve()
     if not re.fullmatch(r'[A-Za-z0-9][A-Za-z0-9_-]{0,79}', run_id):
         raise ValueError("run_id must be 1-80 letters, digits, underscores or hyphens")
@@ -223,8 +241,35 @@ def run_preflight(root, run_id, explicit=(), timeout=30, evm_version="petersburg
         path.write_bytes(raw)
     discovery = discover_tools(root, explicit)
     settings = dict(SETTINGS, evmVersion=evm_version)
-    records = {name: source_metadata(name, raw, snapshots) for name, raw in snapshots.items()}
+    library_records = {}
+
+    def add_library(release, unit):
+        key = f"{release}::{unit}"
+        if key in library_records:
+            return key
+        raw = libraries["read"](release, unit)
+        if raw is None:
+            return None
+        snapshots[key] = raw
+        library_records[key] = None                      # placeholder: breaks import cycles
+        rec = source_metadata(unit, raw, set())
+        for dep in rec["imports"]:
+            target = dep["resolved_path"] if dep["declared_path"] and dep["declared_path"].startswith(("./", "../")) \
+                else dep["declared_path"]
+            k = add_library(release, target) if target else None
+            if k:
+                dep.update(resolved_path=k, status="available")
+        rec["reasons"] = [r for r in rec["reasons"] if not r.startswith("Import ")] + [
+            f"Import {d['declared_path']!r}: not in library release {release}" for d in rec["imports"]
+            if d["status"] != "available"]
+        library_records[key] = rec
+        return key
+
+    records = {name: source_metadata(name, raw, snapshots, libraries, add_library if libraries else None)
+               for name, raw in list(snapshots.items())}
+    all_records = {**records, **library_records}
     input_issues = {name: list(record["reasons"]) for name, record in records.items()}
+    input_issues.update({name: list(record["reasons"]) for name, record in library_records.items()})
     for number, (name, record) in enumerate(records.items(), 1):
         closure, pending = set(), [name]
         while pending:
@@ -232,14 +277,14 @@ def run_preflight(root, run_id, explicit=(), timeout=30, evm_version="petersburg
             if current in closure:
                 continue
             closure.add(current)
-            pending.extend(i["resolved_path"] for i in records[current]["imports"] if i["status"] == "available")
-        record["build_sources"] = [{"path": n, "sha256": records[n]["sha256"]} for n in sorted(closure)]
+            pending.extend(i["resolved_path"] for i in all_records[current]["imports"] if i["status"] == "available")
+        record["build_sources"] = [{"path": n, "sha256": all_records[n]["sha256"]} for n in sorted(closure)]
         reasons = [f"{n}: {reason}" for n in sorted(closure) for reason in input_issues[n]]
         if reasons:
             record.update(outcome="blocked_dependencies_or_constraints", reasons=reasons)
             continue
         compilers = discovery["compilers"]
-        constraints = [parse_constraints(records[n]["declared_constraints"]) for n in sorted(closure)]
+        constraints = [parse_constraints(all_records[n]["declared_constraints"]) for n in sorted(closure)]
         candidates = [c for c in compilers if all(compatible(c["version"], constraint) for constraint in constraints)]
         pragma_text = "\n".join("pragma solidity " + p + ";" for p in record["declared_constraints"])
         preference = [v for v, _ in rank_solc_versions(pragma_text, [c["version"] for c in candidates])]
