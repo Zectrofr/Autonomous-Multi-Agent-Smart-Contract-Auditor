@@ -1,4 +1,4 @@
-# P4.1 / P4.1b / P4.1c corpus, families, splits and scan set: handoff (branches `member2/p4-corpus`, `blockchain/p4-fixes`)
+# P4.1 / P4.1b / P4.1c / P4.1d corpus, families, splits and scan set: handoff (branches `member2/p4-corpus`, `blockchain/p4-fixes`, `blockchain/p4-split-strata`)
 
 Owner: Member 1 (P4 dataset and ML work moved from Member 2 on 2026-12-09; branch names below are historical).
 
@@ -6,6 +6,44 @@ From `main` at `774497d`. Corpus data is outside the repository (`C:/MajorProjec
 and counts are committed (`data/splits/`). Every number below is read from the run outputs (`index_stats.json`,
 `family_stats.json`, `provenance.json`, `libs.json`, `data/splits/*`, `artifacts/p4b-pilot-20261209/pilot/report-*.json`).
 P4.1 figures ("before") are from the first P4.1 run (`e6bf073`) and its saved stats (`*.p41.json` next to the corpus).
+
+## P4.1d (2026-12-10, branch `blockchain/p4-split-strata`): family-size strata splits
+
+**Rule** (`data/p4_corpus.assign_splits`, seed 20261209): families are grouped into size strata by source count
+(`1`, `2-5`, `6-50`, `51-1000`, `>1000`; `family_stratum`). Families holding a SmartBugs Curated, SolidiFI or
+verification/cases source are TEST first (unchanged; they count towards test in their stratum). Inside each stratum the
+rest are taken in seeded order `u = sha256(f'{seed}:{family_id}')` (in `>1000`: largest first, seeded ties), each into
+the split furthest below its 70/15/15 target by the stratum's source count. A family is one unit. The manifest keeps
+schema `amasca.p4-splits/v1` (same fields; adds `counts.families_pct` and `family_strata`).
+
+Whole corpus (776,201 sources, 165,771 families; strata 1: 100,436, 2-5: 52,719, 6-50: 11,537, 51-1000: 1,015, >1000: 64 families):
+
+| split | families before (P4.1c) | families after | sources before (P4.1c) | sources after |
+|---|---|---|---|---|
+| train | 56,471 (34.07 %) | 116,026 (**69.99 %**) | 543,341 (70.00 %) | 542,630 (**69.91 %**) |
+| validation | 54,419 (32.83 %) | 24,862 (**15.00 %**) | 116,430 (15.00 %) | 116,830 (**15.05 %**) |
+| test | 54,881 (33.11 %) | 24,883 (**15.01 %**) | 116,430 (15.00 %) | 116,741 (**15.04 %**) |
+
+Forced-TEST families: 505 (all TEST before and after). 0 families in more than one split. Per stratum (family % / source %
+train-validation-test): 1: 70.0-15.0-15.0 / same; 2-5: 69.9-15.0-15.0 / 70.0-15.0-15.0; 6-50: 70.2-14.8-15.0 /
+70.0-15.0-15.0; 51-1000: 70.9-14.9-14.2 / 70.0-15.0-15.0; >1000 (64 families): 46.9-26.6-26.6 / 69.7-15.2-15.1.
+
+**Scan set:** only the split labels changed. Checked old vs new `p4-scan-set.json.gz`: same 100,000 rows, same source ids
+in the same order, same normalised / raw hashes and family ids, all header fields and non-split counts equal; 71,255 rows
+changed split. Split counts: before train 35,322 / validation 32,210 / test 32,468; **after train 69,845 / validation
+14,984 / test 15,171**. Every scan-set split equals its family's split in `p4-splits.json`. `<corpus>/index.jsonl` was
+rewritten by `splits` (split field only).
+
+**Running P4.2 scan:** it was started from the old scan set, so the `split` field in its `results.jsonl` rows (and in
+Finding side data derived from them) is the **old** split. Consumers must join the split by `source_id` / `family_id`
+from `data/splits/p4-splits.json` or the scan set, never from `results.jsonl`. The scanned sources are the same.
+
+Tests: `python -m unittest discover -s tests/data` -> `Ran 138 tests ... OK (skipped=1)` (the SmartBugs pilot class skips
+without local data); new class `SplitStrata` (stratum bounds, determinism and seed sensitivity, family and source ratios
+within 1-1.5 points of 70/15/15 overall and per populous stratum, benchmark / case families forced to TEST, no family in two
+splits); the heavy-tail balance test now also checks family shares. `tests/ml`: `Ran 39 tests ... OK`.
+
+Command: `python -m data.p4_corpus splits && python -m data.p4_corpus scanset`.
 
 ## P4.1c (2026-12-10, branch `blockchain/p4-fixes`): unit reordering, size-aware splits
 
@@ -85,7 +123,7 @@ New: `test_reorder_units_bases_first_and_line_map`, `test_reorder_units_keeps_or
 |---|---|---|---|---|---|
 | 1 inventory, unique by raw sha256 | 500,000+ | 335,218 | 811,713 | **811,713** | **met** |
 | 1 inventory, unique by normalised hash | (reported) | 323,951 | 776,201 | **776,201** | |
-| splits | every family assigned, close to 70/15/15 | 68.2 / 10.0 / 21.8 % of sources | 74.33 / 11.81 / 13.86 % | **70.00 / 15.00 / 15.00 %** of sources | **met** (family counts 34 / 33 / 33 %, see Unresolved) |
+| splits | every family assigned, close to 70/15/15 | 68.2 / 10.0 / 21.8 % of sources | 74.33 / 11.81 / 13.86 % | **70.00 / 15.00 / 15.00 %** of sources; P4.1d: **69.91 / 15.05 / 15.04 %** sources, **69.99 / 15.00 / 15.01 %** families | **met** |
 | 2 scan set | 100,000+, ≤3 per family, from none / resolvable / flattened sources | 100,000 | 100,000 | **100,000** (80,142 families) | met |
 | pilot | 2,000 from the scan set | 2,000, 53.0% compiled | 2,000, 64.75% compiled | same 2,000, **94.85% compiled** | run, below |
 | 3 findings | | pending | pending | pending P4.2 scan (`data/p4_scan.py`) | no numbers yet |
@@ -265,9 +303,9 @@ python -m data.p4_pilot --run-id p4b-pilot-20261209 --workers 16 --libs C:/Major
 
 ## Unresolved
 1. ~~Flattened bundles mostly do not compile~~ fixed in P4.1c (636 / 678). Remaining flattened failures: 42 of 678 (see P4.1c).
-2. Split source shares are 70.00 / 15.00 / 15.00 (P4.1c), but **family counts are 34 / 33 / 33 %**: the size-aware rule puts the
-   large clone families into train first, so validation / test hold many small families, and the scan set (≤ 3 per family)
-   is now 35 / 32 / 32 % by split. Balancing family counts too needs a second criterion; not done (rule as specified).
+2. ~~Family counts 34 / 33 / 33 %~~ fixed in P4.1d (strata splits: families 69.99 / 15.00 / 15.01 %, scan set 69,845 /
+   14,984 / 15,171). Residual: the 64 families of more than 1,000 sources are 47 / 27 / 27 % by family count (source shares
+   69.7 / 15.2 / 15.1 %). The running P4.2 scan's `results.jsonl` carries the old split field (join by source_id instead).
 3. Library resolution barely applies: 46 sources in the whole index are `resolvable`, because sanctuary stores dependencies inline.
    The libraries matter for other sources (DISL / Slither-Audited, if obtained).
 4. DISL and Slither-Audited still not obtained (no `HF_TOKEN`). The tier-1 target is met without them.

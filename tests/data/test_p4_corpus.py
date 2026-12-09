@@ -268,7 +268,12 @@ class Splits(unittest.TestCase):
         self.assertEqual({s["fam-curated"], s["fam-solidifi"], s["fam-case"]}, {"test"})
 
     def test_size_aware_balance_with_large_families(self):
-        sizes = {f"fam-{i:04d}": (5000 if i < 3 else 1 + i % 40) for i in range(3000)}
+        # heavy-tailed synthetic corpus: many singletons, some mid-size, a few very large families
+        sizes = {}
+        for i in range(20000):
+            k = i % 1000
+            sizes[f"fam-{i:05d}"] = (2000 + 37 * k if k < 4 else 60 + 9 * k if k < 30 else 6 + k % 45 if k < 150
+                                     else 2 + k % 4 if k < 450 else 1)
         fams = {f: ["disl"] for f in sizes}
         fams["fam-curated"] = ["smartbugs-curated"]
         sizes["fam-curated"] = 300
@@ -276,16 +281,76 @@ class Splits(unittest.TestCase):
         self.assertEqual(s["fam-curated"], "test")
         self.assertEqual(s, P.assign_splits(dict(reversed(list(fams.items()))), sizes=sizes))
         tot = sum(sizes.values())
-        got = Counter()
+        got, nfam = Counter(), Counter(s.values())
         for f, sp in s.items():
             got[sp] += sizes[f]
         for sp, target in (("train", 0.70), ("validation", 0.15), ("test", 0.15)):
-            self.assertAlmostEqual(got[sp] / tot, target, delta=0.005)
+            self.assertAlmostEqual(got[sp] / tot, target, delta=0.01)
+            self.assertAlmostEqual(nfam[sp] / len(s), target, delta=0.01)
 
     def test_one_split_per_family(self):
         # split is a function of the family id: every source of a family lands in the same split
         recs = [{"family_id": f"fam-{i % 50:04d}"} for i in range(500)]
         s = P.assign_splits({r["family_id"]: ["disl"] for r in recs})
+        per_fam = {}
+        for r in recs:
+            per_fam.setdefault(r["family_id"], set()).add(s[r["family_id"]])
+        self.assertTrue(all(len(v) == 1 for v in per_fam.values()))
+
+
+class SplitStrata(unittest.TestCase):
+    """Family-size strata assignment (1, 2-5, 6-50, 51-1000, >1000 sources)."""
+
+    @staticmethod
+    def _corpus(n=6000):
+        sizes = {f"fam-{i:05d}": (1 if i % 3 == 0 else 2 + i % 4 if i % 3 == 1 else 6 + i % 40) for i in range(n)}
+        sizes.update({f"big-{i}": 1200 + 100 * i for i in range(20)})
+        sizes.update({f"mid-{i}": 51 + 13 * i for i in range(60)})
+        return {f: ["disl"] for f in sizes}, sizes
+
+    def test_family_stratum_bounds(self):
+        self.assertEqual([P.family_stratum(n) for n in (1, 2, 5, 6, 50, 51, 1000, 1001)],
+                         ["1", "2-5", "2-5", "6-50", "6-50", "51-1000", "51-1000", ">1000"])
+
+    def test_deterministic_and_seeded(self):
+        fams, sizes = self._corpus()
+        a = P.assign_splits(fams, seed=11, sizes=sizes)
+        self.assertEqual(a, P.assign_splits(dict(reversed(list(fams.items()))), seed=11, sizes=dict(reversed(list(sizes.items())))))
+        self.assertEqual(a, P.assign_splits(fams, seed=11, sizes=sizes))
+        self.assertNotEqual(a, P.assign_splits(fams, seed=12, sizes=sizes))
+
+    def test_family_and_source_ratios_near_target(self):
+        fams, sizes = self._corpus()
+        s = P.assign_splits(fams, sizes=sizes)
+        nfam, nsrc = Counter(s.values()), Counter()
+        for f, sp in s.items():
+            nsrc[sp] += sizes[f]
+        tot = sum(sizes.values())
+        for sp, target in P.SPLIT_TARGETS:
+            self.assertAlmostEqual(nfam[sp] / len(s), target, delta=0.01)
+            self.assertAlmostEqual(nsrc[sp] / tot, target, delta=0.015)
+        # and inside each of the three populous strata
+        for st in ("1", "2-5", "6-50"):
+            fs = [f for f in s if P.family_stratum(sizes[f]) == st]
+            c = Counter(s[f] for f in fs)
+            for sp, target in P.SPLIT_TARGETS:
+                self.assertAlmostEqual(c[sp] / len(fs), target, delta=0.02)
+
+    def test_benchmark_and_case_families_forced_to_test(self):
+        fams, sizes = self._corpus()
+        forced = {"x-curated": (["smartbugs-curated"], 1), "x-solidifi": (["solidifi", "disl"], 4),
+                  "x-case": (["amasca-cases"], 30), "x-big": (["disl", "smartbugs-curated"], 5000)}
+        for f, (ds, n) in forced.items():
+            fams[f], sizes[f] = ds, n
+        s = P.assign_splits(fams, sizes=sizes)
+        self.assertEqual({s[f] for f in forced}, {"test"})
+
+    def test_no_family_in_two_splits(self):
+        fams, sizes = self._corpus()
+        s = P.assign_splits(fams, sizes=sizes)
+        self.assertEqual(set(s), set(fams))
+        self.assertTrue(set(s.values()) <= {"train", "validation", "test"})
+        recs = [{"family_id": f, "i": i} for f in list(fams)[:500] for i in range(3)]
         per_fam = {}
         for r in recs:
             per_fam.setdefault(r["family_id"], set()).add(s[r["family_id"]])
