@@ -1,7 +1,7 @@
 # Working together
 
 This workflow supersedes the earlier requirement to obtain a verbal or written
-sign-off before independent work or local compatibility checks. Either assistant
+sign-off before independent work or local compatibility checks. Either team member
 can run it from the repository root:
 
 ```text
@@ -10,9 +10,9 @@ python -B docs/member2/workflow.py
 
 Member 2 maintains source provenance, benchmark annotations, offline evaluation,
 and the fixture schemas. Member 1 can work in parallel on independent evidence
-validation and integrity checks in its owned directories. Both assistants can
+validation and integrity checks in its owned directories. Both team members can
 read the same versioned fixtures and run the same test command in their own
-checkout. Local edits become visible to the other assistant when it has access
+checkout. Local edits become visible to the other team member when it has access
 to the same files or receives the same repository revision.
 
 Use the existing four-record proposal as a pinned fixture format. Make compatible
