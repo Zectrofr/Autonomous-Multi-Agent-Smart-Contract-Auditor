@@ -1,0 +1,207 @@
+{
+  "package_format_version": 1,
+  "input_csv": {
+    "path": "data/findings.csv",
+    "sha256": "642ec820941466b85fbf21712d2827a53179481385ffcc87ffc7e59ac19df5de"
+  },
+  "corpus": {
+    "path": "auditor/corpus",
+    "files": [
+      {
+        "source_path": "buggy_1.sol",
+        "source_sha256": "10c79819fcdbe19f62f5afa374ed6298a0da9b965150aeac887e0498ce789533",
+        "annotation_path": "buggy_1.labels.json",
+        "annotation_sha256": "d89b40cb810a578ac1a4ac4ed9fbe73b8173df1448f9f45b5fe44a5451e30db9",
+        "annotation_status": "available"
+      },
+      {
+        "source_path": "buggy_10.sol",
+        "source_sha256": "c71cdde7786de3d5d2c4dc31986434365159d17b6c18ee884960430bf2c85738",
+        "annotation_path": "buggy_10.labels.json",
+        "annotation_sha256": "8c575a34f3b81fd11882ce2996f5928aff2bf6c602627f09a4a7799c80bcd26a",
+        "annotation_status": "available"
+      },
+      {
+        "source_path": "buggy_11.sol",
+        "source_sha256": "a5cb25c50d7205ebb28858614675efe70a81c8ceecc0ec032adc00020d44c5ed",
+        "annotation_path": "buggy_11.labels.json",
+        "annotation_sha256": "983aeba2e82e697dace7d96a5d4dca157c13c388abd9dec6ef1fb069bc41923f",
+        "annotation_status": "available"
+      },
+      {
+        "source_path": "buggy_12.sol",
+        "source_sha256": "652d6dcf92a59ab200ebeb143e5e152e90c3daaa353dd585d0354596ae78ca5b",
+        "annotation_path": "buggy_12.labels.json",
+        "annotation_sha256": "8e93714229a5c63b29602cc6d83e95840941d69a5d1ae305e9512eff8225333a",
+        "annotation_status": "available"
+      },
+      {
+        "source_path": "buggy_13.sol",
+        "source_sha256": "939216481d73528d46fd2dee58627bf2d6dda2a4a5d8935fbbd315348b231c94",
+        "annotation_path": "buggy_13.labels.json",
+        "annotation_sha256": "58bf8890996988f23103e437def2f1ee091e86ebe10113efce606ce84228fbb1",
+        "annotation_status": "available"
+      },
+      {
+        "source_path": "buggy_14.sol",
+        "source_sha256": "aa1dc07d93d30162b6b1b48f0b813b7f3cd8cc0b07d385e9e07b9e87d619cde4",
+        "annotation_path": "buggy_14.labels.json",
+        "annotation_sha256": "77627fc806cb72d06be187b9cbb92b5ce0bb370bb2973c1e7ae1c3deb297e1ba",
+        "annotation_status": "available"
+      },
+      {
+        "source_path": "buggy_15.sol",
+        "source_sha256": "891bdf129ce9caa4ac463bb07a78c587ab8c3d77192ddddd9d7e750fd6df7f59",
+        "annotation_path": "buggy_15.labels.json",
+        "annotation_sha256": "6eed9f2f478d63600356743901f4e4f0b7740a762a18dc0b410a8e64633548dc",
+        "annotation_status": "available"
+      },
+      {
+        "source_path": "buggy_16.sol",
+        "source_sha256": "8297e1a2748c63ab1c433b587f3270a6ac276b445acd361506f823eadce96546",
+        "annotation_path": "buggy_16.labels.json",
+        "annotation_sha256": "e51604e4f52893fa84df1934890ee324591faf2971c0f166894cf65f8e163fd9",
+        "annotation_status": "available"
+      },
+      {
+        "source_path": "buggy_17.sol",
+        "source_sha256": "1fb3a13a9260b1abeb534169275e73331731de97f30ffb7904f7ace7d18ad72a",
+        "annotation_path": "buggy_17.labels.json",
+        "annotation_sha256": "dfa8665f64cbcd14492762d86e477be9c99d2a04b981a5f47c6a5633a6c93cd4",
+        "annotation_status": "available"
+      },
+      {
+        "source_path": "buggy_18.sol",
+        "source_sha256": "7a48939b9ddef578f75c5b1f2dd15a2a395dcde71ebd24d7f4679059220ffb4f",
+        "annotation_path": "buggy_18.labels.json",
+        "annotation_sha256": "3268e59741ec7decdde0ff50765a5dcf16d1a81fad7f42571aa5a96ddfcae661",
+        "annotation_status": "available"
+      },
+      {
+        "source_path": "buggy_19.sol",
+        "source_sha256": "239f03d227382c67e673571c85e47453e2ea2ff97ed4a606118e8810be968485",
+        "annotation_path": "buggy_19.labels.json",
+        "annotation_sha256": "561803ce1280bb05c5b1ab4d226dcc8f81b6682480c7437f3738f4d959b67b17",
+        "annotation_status": "available"
+      },
+      {
+        "source_path": "buggy_2.sol",
+        "source_sha256": "3d10786efb6f6c9a6cc0980beee4a03e464cb12cde9b8b2836f3ae3ff36e7a31",
+        "annotation_path": "buggy_2.labels.json",
+        "annotation_sha256": "dba9b31212e8ae2f0d4f80f7f5348277dca2073d36bbbe419163ae364613012f",
+        "annotation_status": "available"
+      },
+      {
+        "source_path": "buggy_20.sol",
+        "source_sha256": "806070e720ef6c080cfc2bc71428ff095467ba6a4121a2f5b104461da872b410",
+        "annotation_path": "buggy_20.labels.json",
+        "annotation_sha256": "32ca4aec4240d833e0e2cef32893ecdc13df3b845b07243260fde2a0ccc3a10e",
+        "annotation_status": "available"
+      },
+      {
+        "source_path": "buggy_21.sol",
+        "source_sha256": "b8d89456a91c69ad7fb8a6534eb6d92940f05ea70bfb617d9a563873da531599",
+        "annotation_path": "buggy_21.labels.json",
+        "annotation_sha256": "41a9d8e76f33f409a784f47279eb0ec04b58259b0824e468a03029cd39267998",
+        "annotation_status": "available"
+      },
+      {
+        "source_path": "buggy_22.sol",
+        "source_sha256": "8ccfbc9561e6db1894686fa3083264074e98eea890b8556f62dfa1feddd7ffa0",
+        "annotation_path": "buggy_22.labels.json",
+        "annotation_sha256": "120010fb725d7c881e03101786b4cfa4c85b8da25ff937e36ed648cf040e226c",
+        "annotation_status": "available"
+      },
+      {
+        "source_path": "buggy_23.sol",
+        "source_sha256": "a0906fd96cc9f1626d9ca57117eee9e6ed056eaa9b2f7127b4f0dbc036e05fb7",
+        "annotation_path": "buggy_23.labels.json",
+        "annotation_sha256": "970dd59503acf7d92897724ae6423d1e0321d42a0890a8f90f47c51628de6da7",
+        "annotation_status": "available"
+      },
+      {
+        "source_path": "buggy_24.sol",
+        "source_sha256": "6850132f28afba52d24925c0e9eb2b8894c1f4d3c182916a69faf1428df2034c",
+        "annotation_path": "buggy_24.labels.json",
+        "annotation_sha256": "0c3d577643216dcd567014f3ae48aa5d07ec2494509468ca4daa96454f9cea3a",
+        "annotation_status": "available"
+      },
+      {
+        "source_path": "buggy_25.sol",
+        "source_sha256": "0b58894e87b83ac75ac64ce34ebf97f832a8428eaaf18c362fe08d17f82657d9",
+        "annotation_path": "buggy_25.labels.json",
+        "annotation_sha256": "d261aeff1a668f5c030759863c459802489c06f89daf1e49ffbd6201558e95b6",
+        "annotation_status": "available"
+      },
+      {
+        "source_path": "buggy_3.sol",
+        "source_sha256": "89c90bb64133305837c1bb80b06cb1dd59da9feb1f13c21a5d686f2a5bafca4a",
+        "annotation_path": "buggy_3.labels.json",
+        "annotation_sha256": "c8cba115e50866e4eaa4e3352eec18ec728e9d16d1fc043dfe342a2cc80aad2b",
+        "annotation_status": "available"
+      },
+      {
+        "source_path": "buggy_4.sol",
+        "source_sha256": "03830ce1dc06d2dd9e71abb2989b74cfa92d2e6fa9ba720526368af029d9dd6c",
+        "annotation_path": "buggy_4.labels.json",
+        "annotation_sha256": "56e418596ce8923a950a7412dc702485e937594ddcc4a483fefb97d22c048e27",
+        "annotation_status": "available"
+      },
+      {
+        "source_path": "buggy_5.sol",
+        "source_sha256": "3cf64334d6a735bbc1228271c5ebed9e5fe3601469808379a6a0a52e2e41d47e",
+        "annotation_path": "buggy_5.labels.json",
+        "annotation_sha256": "30a113cff9c062f6d0a4d3185dc66b65045c74bfd395235391f33bde397cfc8d",
+        "annotation_status": "available"
+      },
+      {
+        "source_path": "buggy_6.sol",
+        "source_sha256": "036b6bcb4170cf0b0d1981f867bffe647c44966a0f2a11ce32b5da76b0f78f81",
+        "annotation_path": "buggy_6.labels.json",
+        "annotation_sha256": "66b6936a93327b8a76e1b00d25ca5af18f6b7cba64c2b6d6818f0be5fb0a67d0",
+        "annotation_status": "available"
+      },
+      {
+        "source_path": "buggy_7.sol",
+        "source_sha256": "daeb23ee8439d3bf54e8afd20e61abf89190d461ab27e6df98b19f0be44a23ed",
+        "annotation_path": "buggy_7.labels.json",
+        "annotation_sha256": "1660cdd44949ff9b1b23abf15a6646ee81918b34f750e67ccff50eed7b2636da",
+        "annotation_status": "available"
+      },
+      {
+        "source_path": "buggy_8.sol",
+        "source_sha256": "4c8e7a1462eb00643230029d3ad0d1e433bdca8e6fc7dd42e18c55285df33c32",
+        "annotation_path": "buggy_8.labels.json",
+        "annotation_sha256": "d3ec0e901327de22bb1c97551fe145742389be5ade056fb4dde8bdc0e09faaa6",
+        "annotation_status": "available"
+      },
+      {
+        "source_path": "buggy_9.sol",
+        "source_sha256": "92bfc766191f21596f5e36c33a3f47df7c13ecaeb511a90575ee7c509c86ae37",
+        "annotation_path": "buggy_9.labels.json",
+        "annotation_sha256": "938fee6d9e37d387b6e8cfb4fe080230e32cc1885defb4c709efd9ce9a051971",
+        "annotation_status": "available"
+      }
+    ]
+  },
+  "classification_policy": {
+    "version": 1,
+    "slither_reentrancy_detectors": [
+      "reentrancy-benign",
+      "reentrancy-eth",
+      "reentrancy-events",
+      "reentrancy-no-eth",
+      "reentrancy-unlimited-gas"
+    ]
+  },
+  "outputs": {
+    "findings.jsonl": "5139354f3890783dd5cec23d79caafc05a1466238ebe9663b2616e00a0a64fde",
+    "summary.json": "82ab2c418d0a84be1dbb4981b9b2b966daf3df25a381dff2b837dfc5f5276638"
+  },
+  "limitations": [
+    "The legacy CSV does not identify the source revision originally scanned. This manifest binds the report to the currently inspected corpus, not a historical build identity.",
+    "CSV record numbers identify positions within this CSV snapshot, not permanent finding IDs.",
+    "Benchmark matches are observations requiring independent review, not training labels or security verdicts.",
+    "Hashes check package integrity, not authenticity. Input files are read once each; this is not an atomic filesystem-wide snapshot. Verification does not require or recheck live inputs."
+  ]
+}

@@ -1,0 +1,235 @@
+{
+  "annotation_counts": {
+    "available": 25
+  },
+  "distinct_normalized_sources": 25,
+  "inventory_version": 1,
+  "records": [
+    {
+      "annotated_line_count": 144,
+      "annotation_sha256": "d89b40cb810a578ac1a4ac4ed9fbe73b8173df1448f9f45b5fe44a5451e30db9",
+      "annotation_status": "available",
+      "dataset_origin": "SolidiFI-benchmark buggy_contracts/Re-entrancy/buggy_1.sol",
+      "normalized_sha256": "6caf2132264a4a0f7def47471ebe760459c20b707516629f77f6e2528104c4f6",
+      "path": "buggy_1.sol",
+      "raw_sha256": "10c79819fcdbe19f62f5afa374ed6298a0da9b965150aeac887e0498ce789533"
+    },
+    {
+      "annotated_line_count": 65,
+      "annotation_sha256": "8c575a34f3b81fd11882ce2996f5928aff2bf6c602627f09a4a7799c80bcd26a",
+      "annotation_status": "available",
+      "dataset_origin": "SolidiFI-benchmark buggy_contracts/Re-entrancy/buggy_10.sol",
+      "normalized_sha256": "e4fc00650f091eef9d111b1903a30574619f6379abdd0e189787edcd87c08135",
+      "path": "buggy_10.sol",
+      "raw_sha256": "c71cdde7786de3d5d2c4dc31986434365159d17b6c18ee884960430bf2c85738"
+    },
+    {
+      "annotated_line_count": 241,
+      "annotation_sha256": "983aeba2e82e697dace7d96a5d4dca157c13c388abd9dec6ef1fb069bc41923f",
+      "annotation_status": "available",
+      "dataset_origin": "SolidiFI-benchmark buggy_contracts/Re-entrancy/buggy_11.sol",
+      "normalized_sha256": "ecad8ee7cc70794da610ae66c76de0fd8f7befe9c606a2c8a33106f9bdd3cba1",
+      "path": "buggy_11.sol",
+      "raw_sha256": "a5cb25c50d7205ebb28858614675efe70a81c8ceecc0ec032adc00020d44c5ed"
+    },
+    {
+      "annotated_line_count": 292,
+      "annotation_sha256": "8e93714229a5c63b29602cc6d83e95840941d69a5d1ae305e9512eff8225333a",
+      "annotation_status": "available",
+      "dataset_origin": "SolidiFI-benchmark buggy_contracts/Re-entrancy/buggy_12.sol",
+      "normalized_sha256": "14bc5655ca6bebe5876d405301de81744fb7591a756aedb936b257b555091bcc",
+      "path": "buggy_12.sol",
+      "raw_sha256": "652d6dcf92a59ab200ebeb143e5e152e90c3daaa353dd585d0354596ae78ca5b"
+    },
+    {
+      "annotated_line_count": 134,
+      "annotation_sha256": "58bf8890996988f23103e437def2f1ee091e86ebe10113efce606ce84228fbb1",
+      "annotation_status": "available",
+      "dataset_origin": "SolidiFI-benchmark buggy_contracts/Re-entrancy/buggy_13.sol",
+      "normalized_sha256": "fdac6efa46fd9880b88960f37179cc787ffbc3261416799089065c94ca529f85",
+      "path": "buggy_13.sol",
+      "raw_sha256": "939216481d73528d46fd2dee58627bf2d6dda2a4a5d8935fbbd315348b231c94"
+    },
+    {
+      "annotated_line_count": 178,
+      "annotation_sha256": "77627fc806cb72d06be187b9cbb92b5ce0bb370bb2973c1e7ae1c3deb297e1ba",
+      "annotation_status": "available",
+      "dataset_origin": "SolidiFI-benchmark buggy_contracts/Re-entrancy/buggy_14.sol",
+      "normalized_sha256": "128974acfb3f572c403df87cfb233fe0e3a3d4062a76ed99a489a020b0f8330a",
+      "path": "buggy_14.sol",
+      "raw_sha256": "aa1dc07d93d30162b6b1b48f0b813b7f3cd8cc0b07d385e9e07b9e87d619cde4"
+    },
+    {
+      "annotated_line_count": 134,
+      "annotation_sha256": "6eed9f2f478d63600356743901f4e4f0b7740a762a18dc0b410a8e64633548dc",
+      "annotation_status": "available",
+      "dataset_origin": "SolidiFI-benchmark buggy_contracts/Re-entrancy/buggy_15.sol",
+      "normalized_sha256": "aa10d3cb45fd0cf207123aeb6769306776fea31b44c1c381a81b2a18f40ae76e",
+      "path": "buggy_15.sol",
+      "raw_sha256": "891bdf129ce9caa4ac463bb07a78c587ab8c3d77192ddddd9d7e750fd6df7f59"
+    },
+    {
+      "annotated_line_count": 328,
+      "annotation_sha256": "e51604e4f52893fa84df1934890ee324591faf2971c0f166894cf65f8e163fd9",
+      "annotation_status": "available",
+      "dataset_origin": "SolidiFI-benchmark buggy_contracts/Re-entrancy/buggy_16.sol",
+      "normalized_sha256": "52d8e426ad01e71771b316b6635c0116efacb7b38c19d25c7ac5d4eae561d4ea",
+      "path": "buggy_16.sol",
+      "raw_sha256": "8297e1a2748c63ab1c433b587f3270a6ac276b445acd361506f823eadce96546"
+    },
+    {
+      "annotated_line_count": 241,
+      "annotation_sha256": "dfa8665f64cbcd14492762d86e477be9c99d2a04b981a5f47c6a5633a6c93cd4",
+      "annotation_status": "available",
+      "dataset_origin": "SolidiFI-benchmark buggy_contracts/Re-entrancy/buggy_17.sol",
+      "normalized_sha256": "d753deb54cffbc0c0a73eef4c79b68920d27cd10579abd2ef148fe4e989ffb79",
+      "path": "buggy_17.sol",
+      "raw_sha256": "1fb3a13a9260b1abeb534169275e73331731de97f30ffb7904f7ace7d18ad72a"
+    },
+    {
+      "annotated_line_count": 324,
+      "annotation_sha256": "3268e59741ec7decdde0ff50765a5dcf16d1a81fad7f42571aa5a96ddfcae661",
+      "annotation_status": "available",
+      "dataset_origin": "SolidiFI-benchmark buggy_contracts/Re-entrancy/buggy_18.sol",
+      "normalized_sha256": "b9e23563d26a4976a295154577358f01d63bf533c67775b065a877b934bef9ec",
+      "path": "buggy_18.sol",
+      "raw_sha256": "7a48939b9ddef578f75c5b1f2dd15a2a395dcde71ebd24d7f4679059220ffb4f"
+    },
+    {
+      "annotated_line_count": 224,
+      "annotation_sha256": "561803ce1280bb05c5b1ab4d226dcc8f81b6682480c7437f3738f4d959b67b17",
+      "annotation_status": "available",
+      "dataset_origin": "SolidiFI-benchmark buggy_contracts/Re-entrancy/buggy_19.sol",
+      "normalized_sha256": "20ff5ab2123fdff3afefefc8e3c7abd3b292fe329badcd552b4c08fc10018d08",
+      "path": "buggy_19.sol",
+      "raw_sha256": "239f03d227382c67e673571c85e47453e2ea2ff97ed4a606118e8810be968485"
+    },
+    {
+      "annotated_line_count": 161,
+      "annotation_sha256": "dba9b31212e8ae2f0d4f80f7f5348277dca2073d36bbbe419163ae364613012f",
+      "annotation_status": "available",
+      "dataset_origin": "SolidiFI-benchmark buggy_contracts/Re-entrancy/buggy_2.sol",
+      "normalized_sha256": "b6401bf3a4be6e2ce35cb53091fc04a306a57983e8b7e24488d619be13c27f9f",
+      "path": "buggy_2.sol",
+      "raw_sha256": "3d10786efb6f6c9a6cc0980beee4a03e464cb12cde9b8b2836f3ae3ff36e7a31"
+    },
+    {
+      "annotated_line_count": 247,
+      "annotation_sha256": "32ca4aec4240d833e0e2cef32893ecdc13df3b845b07243260fde2a0ccc3a10e",
+      "annotation_status": "available",
+      "dataset_origin": "SolidiFI-benchmark buggy_contracts/Re-entrancy/buggy_20.sol",
+      "normalized_sha256": "76d607594dc5be00d665f8948c880d9823ae65efe29e27cedb811d3abb670af5",
+      "path": "buggy_20.sol",
+      "raw_sha256": "806070e720ef6c080cfc2bc71428ff095467ba6a4121a2f5b104461da872b410"
+    },
+    {
+      "annotated_line_count": 218,
+      "annotation_sha256": "41a9d8e76f33f409a784f47279eb0ec04b58259b0824e468a03029cd39267998",
+      "annotation_status": "available",
+      "dataset_origin": "SolidiFI-benchmark buggy_contracts/Re-entrancy/buggy_21.sol",
+      "normalized_sha256": "7a25559a3b3670044bb18db38c2450a7ad4a2df3b88436a436922d79f4591355",
+      "path": "buggy_21.sol",
+      "raw_sha256": "b8d89456a91c69ad7fb8a6534eb6d92940f05ea70bfb617d9a563873da531599"
+    },
+    {
+      "annotated_line_count": 283,
+      "annotation_sha256": "120010fb725d7c881e03101786b4cfa4c85b8da25ff937e36ed648cf040e226c",
+      "annotation_status": "available",
+      "dataset_origin": "SolidiFI-benchmark buggy_contracts/Re-entrancy/buggy_22.sol",
+      "normalized_sha256": "64addaa381f3df0852487c66cc85730aa67affd7cd84f4fe616ff9d2ec9826fb",
+      "path": "buggy_22.sol",
+      "raw_sha256": "8ccfbc9561e6db1894686fa3083264074e98eea890b8556f62dfa1feddd7ffa0"
+    },
+    {
+      "annotated_line_count": 210,
+      "annotation_sha256": "970dd59503acf7d92897724ae6423d1e0321d42a0890a8f90f47c51628de6da7",
+      "annotation_status": "available",
+      "dataset_origin": "SolidiFI-benchmark buggy_contracts/Re-entrancy/buggy_23.sol",
+      "normalized_sha256": "0ea2e8d84a5c1f18db073809e603c2c5743af4f0f139dd613c168982b339fa56",
+      "path": "buggy_23.sol",
+      "raw_sha256": "a0906fd96cc9f1626d9ca57117eee9e6ed056eaa9b2f7127b4f0dbc036e05fb7"
+    },
+    {
+      "annotated_line_count": 328,
+      "annotation_sha256": "0c3d577643216dcd567014f3ae48aa5d07ec2494509468ca4daa96454f9cea3a",
+      "annotation_status": "available",
+      "dataset_origin": "SolidiFI-benchmark buggy_contracts/Re-entrancy/buggy_24.sol",
+      "normalized_sha256": "56a65952a6be4eaf4f21d09d2e2c10d99dfebfb0cf85bf16b7e085af76197bdb",
+      "path": "buggy_24.sol",
+      "raw_sha256": "6850132f28afba52d24925c0e9eb2b8894c1f4d3c182916a69faf1428df2034c"
+    },
+    {
+      "annotated_line_count": 170,
+      "annotation_sha256": "d261aeff1a668f5c030759863c459802489c06f89daf1e49ffbd6201558e95b6",
+      "annotation_status": "available",
+      "dataset_origin": "SolidiFI-benchmark buggy_contracts/Re-entrancy/buggy_25.sol",
+      "normalized_sha256": "f6f9402e91da66253215c19f8603252a7de8b5006e38367007b82789e0f2b337",
+      "path": "buggy_25.sol",
+      "raw_sha256": "0b58894e87b83ac75ac64ce34ebf97f832a8428eaaf18c362fe08d17f82657d9"
+    },
+    {
+      "annotated_line_count": 170,
+      "annotation_sha256": "c8cba115e50866e4eaa4e3352eec18ec728e9d16d1fc043dfe342a2cc80aad2b",
+      "annotation_status": "available",
+      "dataset_origin": "SolidiFI-benchmark buggy_contracts/Re-entrancy/buggy_3.sol",
+      "normalized_sha256": "9eaa874f037cc6ee0f642d250d199a4722d3f8265e1654d9a33565a1237ca21a",
+      "path": "buggy_3.sol",
+      "raw_sha256": "89c90bb64133305837c1bb80b06cb1dd59da9feb1f13c21a5d686f2a5bafca4a"
+    },
+    {
+      "annotated_line_count": 144,
+      "annotation_sha256": "56e418596ce8923a950a7412dc702485e937594ddcc4a483fefb97d22c048e27",
+      "annotation_status": "available",
+      "dataset_origin": "SolidiFI-benchmark buggy_contracts/Re-entrancy/buggy_4.sol",
+      "normalized_sha256": "340c5aa2b9f8042daeff15354682d9406bfee2e90d07ea7ce0083cca0daf0047",
+      "path": "buggy_4.sol",
+      "raw_sha256": "03830ce1dc06d2dd9e71abb2989b74cfa92d2e6fa9ba720526368af029d9dd6c"
+    },
+    {
+      "annotated_line_count": 247,
+      "annotation_sha256": "30a113cff9c062f6d0a4d3185dc66b65045c74bfd395235391f33bde397cfc8d",
+      "annotation_status": "available",
+      "dataset_origin": "SolidiFI-benchmark buggy_contracts/Re-entrancy/buggy_5.sol",
+      "normalized_sha256": "832d539af87ae196fc010dee64bd70294b7445b449cde967e4489c2fe6bc468c",
+      "path": "buggy_5.sol",
+      "raw_sha256": "3cf64334d6a735bbc1228271c5ebed9e5fe3601469808379a6a0a52e2e41d47e"
+    },
+    {
+      "annotated_line_count": 241,
+      "annotation_sha256": "66b6936a93327b8a76e1b00d25ca5af18f6b7cba64c2b6d6818f0be5fb0a67d0",
+      "annotation_status": "available",
+      "dataset_origin": "SolidiFI-benchmark buggy_contracts/Re-entrancy/buggy_6.sol",
+      "normalized_sha256": "3dc08fe3140eee0e3f9d85d00a917678e30eedbcef6708a4bb10c8ec408e96e7",
+      "path": "buggy_6.sol",
+      "raw_sha256": "036b6bcb4170cf0b0d1981f867bffe647c44966a0f2a11ce32b5da76b0f78f81"
+    },
+    {
+      "annotated_line_count": 247,
+      "annotation_sha256": "1660cdd44949ff9b1b23abf15a6646ee81918b34f750e67ccff50eed7b2636da",
+      "annotation_status": "available",
+      "dataset_origin": "SolidiFI-benchmark buggy_contracts/Re-entrancy/buggy_7.sol",
+      "normalized_sha256": "4745c8d488084c7e7004857903e3b82e68753a5bf6379bc97061277bc0f2f6ec",
+      "path": "buggy_7.sol",
+      "raw_sha256": "daeb23ee8439d3bf54e8afd20e61abf89190d461ab27e6df98b19f0be44a23ed"
+    },
+    {
+      "annotated_line_count": 247,
+      "annotation_sha256": "d3ec0e901327de22bb1c97551fe145742389be5ade056fb4dde8bdc0e09faaa6",
+      "annotation_status": "available",
+      "dataset_origin": "SolidiFI-benchmark buggy_contracts/Re-entrancy/buggy_8.sol",
+      "normalized_sha256": "8d9ae38be68eec9674b6b4d52cc0834db371e6290fc0b33da9977667d3e1e5b3",
+      "path": "buggy_8.sol",
+      "raw_sha256": "4c8e7a1462eb00643230029d3ad0d1e433bdca8e6fc7dd42e18c55285df33c32"
+    },
+    {
+      "annotated_line_count": 194,
+      "annotation_sha256": "938fee6d9e37d387b6e8cfb4fe080230e32cc1885defb4c709efd9ce9a051971",
+      "annotation_status": "available",
+      "dataset_origin": "SolidiFI-benchmark buggy_contracts/Re-entrancy/buggy_9.sol",
+      "normalized_sha256": "c481e53ba0e42dcf3a226252bd390b6dc86386ee566da139a582f98a68f47d37",
+      "path": "buggy_9.sol",
+      "raw_sha256": "92bfc766191f21596f5e36c33a3f47df7c13ecaeb511a90575ee7c509c86ae37"
+    }
+  ],
+  "source_files": 25
+}

@@ -1,3 +1,5 @@
+> **LEGACY PROTOTYPE - INVALID FOR RESEARCH CLAIMS.** The historical table below used unresolved findings as negatives and/or circular execution truth. Retained for provenance only. Do not use for training, FPR, or generalization claims. See docs/member2/handoff.md.
+
 # Model-only vs model-plus-execution gap
 
 Scope: reentrancy subset only. This is a prototype result on the SolidiFI reentrancy corpus plus one execution anchor, not a general claim about all vulnerability classes.

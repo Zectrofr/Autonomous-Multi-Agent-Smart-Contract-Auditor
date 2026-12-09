@@ -1,3 +1,5 @@
+> **LEGACY PROTOTYPE - INVALID FOR RESEARCH CLAIMS.** The historical table below used unresolved findings as negatives and/or circular execution truth. Retained for provenance only. Do not use for training, FPR, or generalization claims. See docs/member2/handoff.md.
+
 # Module A false positive report
 
 Static scan of a labeled corpus with Slither. A finding is scored a true positive when its line is within +/-1 of a known injected bug line for the same contract, and a false positive otherwise. The corpus bugs were injected at recorded locations, so every finding away from an injection site is a false positive by construction.

@@ -1,0 +1,10 @@
+{
+  "finding_rows": 3212,
+  "annotation_outcomes": {
+    "line_and_category_match": 680,
+    "line_overlap_only": 2039,
+    "location_unavailable": 25,
+    "outside_annotated_lines": 468
+  },
+  "interpretation": "Exact source-line overlap. Category matching covers the five mapped Slither reentrancy rules only. Counts are scanner rows, not distinct vulnerabilities or reviewed labels."
+}
