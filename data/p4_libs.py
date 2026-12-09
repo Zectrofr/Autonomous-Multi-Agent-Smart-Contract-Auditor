@@ -194,8 +194,13 @@ def preprocess(text: str, steps: Optional[str]) -> str:
     if not steps:
         return text
     for step in steps.split("+"):
-        text = {"strip_imports": strip_imports, "dedupe_spdx": dedupe_spdx}[step](text)
+        text = _steps()[step](text)
     return text
+
+
+def _steps():
+    return {"strip_imports": strip_imports, "dedupe_spdx": dedupe_spdx, "dedupe_pragmas": dedupe_pragmas,
+            "reorder_units": reorder_units}
 
 
 def import_status(text: str, pragma: Optional[str], sibling_exists, root: Path = DEFAULT_LIBS) -> str:
@@ -270,3 +275,245 @@ def main(argv=None) -> int:
 
 if __name__ == "__main__":
     sys.exit(main())
+
+
+# ------------------------------------------------------------------ reorder_units / dedupe_pragmas
+_UNIT = re.compile(r'\b(?:abstract\s+)?(contract|interface|library)\s+([A-Za-z_$][A-Za-z0-9_$]*)')
+_IDENT = re.compile(r'[A-Za-z_$][A-Za-z0-9_$]*')
+
+
+def _mask(text: str) -> str:
+    """Comments and string contents blanked (same length), so braces / keywords in them do not count."""
+    return _TOKEN.sub(lambda m: " " * len(m[0]) if m[0].startswith(("//", "/*")) else
+                      m[0][0] + " " * (len(m[0]) - 2) + m[0][-1], text)
+
+
+def _top_units(masked: str) -> List[Dict]:
+    """Top-level contract / interface / library blocks: name, kind, decl / body spans, base names."""
+    units, depth, i, n = [], 0, 0, len(masked)
+    while i < n:
+        c = masked[i]
+        if c == "{":
+            depth += 1
+        elif c == "}":
+            depth = max(0, depth - 1)
+        elif depth == 0 and (c.isalpha()) and (i == 0 or not (masked[i - 1].isalnum() or masked[i - 1] in "_$")):
+            m = _UNIT.match(masked, i)
+            if m:
+                brace = masked.find("{", m.end())
+                if brace < 0:
+                    break
+                head = masked[m.end():brace]
+                bases = []
+                hm = re.match(r'\s*is\b(.*)$', head, re.S)
+                if hm:
+                    part, lvl, cur = hm[1], 0, ""
+                    for ch in part + ",":
+                        if ch == "(":
+                            lvl += 1
+                        elif ch == ")":
+                            lvl -= 1
+                        if ch == "," and lvl == 0:
+                            ids = _IDENT.findall(cur)
+                            if ids:
+                                bases.append(ids[-1])
+                            cur = ""
+                        elif lvl == 0 and ch != ")":
+                            cur += ch
+                d, j = 1, brace + 1
+                while j < n and d:
+                    if masked[j] == "{":
+                        d += 1
+                    elif masked[j] == "}":
+                        d -= 1
+                    j += 1
+                if d:
+                    break                      # unbalanced: leave the text alone
+                units.append({"kind": m[1], "name": m[2], "start": i, "end": j, "body": (brace, j),
+                              "bases": bases})
+                i = j
+                continue
+        i += 1
+    return units
+
+
+def _line_starts(text: str) -> List[int]:
+    out = [0]
+    for k, ch in enumerate(text):
+        if ch == "\n":
+            out.append(k + 1)
+    return out
+
+
+def reorder_units_map(text: str) -> Tuple[str, List[Tuple[int, int, int]]]:
+    """Reorder top-level contract / interface / library blocks so every base precedes its derived
+    contracts and, where no cycle prevents it, every used unit precedes its users (original order
+    otherwise). Everything else at file level (pragmas, blanked imports, file-level types / functions /
+    constants) stays first, in its original order. Blocks are whole lines (a unit's leading comments move
+    with it); units sharing a line move together. Returns (text, line map); the line map is a list of
+    (build first line, original first line, line count), 1-based, so a build location maps back to the
+    original text. Text whose units are already in order is returned unchanged."""
+    masked = _mask(text)
+    units = _top_units(masked)
+    if len(units) < 2:
+        return text, [(1, 1, text.count("\n") + 1)]
+    starts = _line_starts(text)
+    import bisect
+
+    def line_of(pos):
+        return bisect.bisect_right(starts, pos) - 1
+
+    # block = whole lines from the line after the previous top-level code to the unit's last line
+    blocks: List[Dict] = []
+    prev_end = 0
+    for u in units:
+        k = u["start"] - 1
+        while k >= prev_end and masked[k].isspace():
+            k -= 1
+        if k >= prev_end:
+            first = line_of(k) + 1
+        elif prev_end > 0:
+            first = line_of(prev_end - 1) + 1
+        else:
+            first = 0
+        first = min(first, line_of(u["start"]))
+        last = line_of(u["end"] - 1)
+        if blocks and first <= blocks[-1]["last"]:
+            b = blocks[-1]
+            b["last"] = max(b["last"], last)
+            b["units"].append(u)
+        else:
+            blocks.append({"first": first, "last": last, "units": [u]})
+        prev_end = u["end"]
+    name_block: Dict[str, int] = {}
+    for bi, b in enumerate(blocks):
+        for u in b["units"]:
+            name_block.setdefault(u["name"], bi)
+    hard: List[List[int]] = []
+    soft: List[List[int]] = []
+    for bi, b in enumerate(blocks):
+        h, s = [], []
+        for u in b["units"]:
+            for base in u["bases"]:
+                t = name_block.get(base)
+                if t is not None and t != bi and t not in h:
+                    h.append(t)
+            for ident in _IDENT.findall(masked[u["body"][0]:u["body"][1]]):
+                t = name_block.get(ident)
+                if t is not None and t != bi and t not in h and t not in s:
+                    s.append(t)
+        hard.append(h)
+        soft.append(s)
+    closure: Dict[int, set] = {}
+
+    def hard_closure(bi, seen=()):
+        if bi not in closure:
+            out = {bi}
+            for t in hard[bi]:
+                if t not in seen:
+                    out |= hard_closure(t, seen + (bi,))
+            closure[bi] = out
+        return closure[bi]
+
+    order: List[int] = []
+    state: Dict[int, int] = {}                 # 1 in progress, 2 done
+
+    def visit(bi):
+        state[bi] = 1
+        for t in hard[bi]:
+            if t not in state:
+                visit(t)
+        for t in soft[bi]:
+            if t not in state and not any(state.get(x) == 1 for x in hard_closure(t)):
+                visit(t)
+        state[bi] = 2
+        order.append(bi)
+
+    import sys as _sys
+    old = _sys.getrecursionlimit()
+    _sys.setrecursionlimit(max(old, 4 * len(blocks) + 100))
+    try:
+        for bi in range(len(blocks)):
+            if bi not in state:
+                visit(bi)
+    finally:
+        _sys.setrecursionlimit(old)
+    if order == list(range(len(blocks))):
+        return text, [(1, 1, text.count("\n") + 1)]
+    lines = text.splitlines(keepends=True)
+    if lines and not lines[-1].endswith("\n"):
+        lines[-1] += "\n"
+    in_block = set()
+    for b in blocks:
+        in_block.update(range(b["first"], b["last"] + 1))
+    out: List[str] = []
+    lmap: List[Tuple[int, int, int]] = []
+
+    def emit(first, count):
+        if count <= 0:
+            return
+        build_first = len(out) + 1
+        if lmap and lmap[-1][1] + lmap[-1][2] == first + 1 and lmap[-1][0] + lmap[-1][2] == build_first:
+            lmap[-1] = (lmap[-1][0], lmap[-1][1], lmap[-1][2] + count)
+        else:
+            lmap.append((build_first, first + 1, count))
+        out.extend(lines[first:first + count])
+
+    k = 0
+    while k < len(lines):                      # file-level text outside the blocks, original order
+        if k in in_block:
+            k += 1
+            continue
+        j = k
+        while j < len(lines) and j not in in_block:
+            j += 1
+        emit(k, j - k)
+        k = j
+    for bi in order:
+        b = blocks[bi]
+        emit(b["first"], b["last"] - b["first"] + 1)
+    return "".join(out), lmap
+
+
+def reorder_units(text: str) -> str:
+    return reorder_units_map(text)[0]
+
+
+def map_line(lmap: List[Tuple[int, int, int]], build_line: int) -> Optional[int]:
+    """Original line of a build-copy line, from reorder_units_map's line map (None if outside)."""
+    for b0, o0, cnt in lmap:
+        if b0 <= build_line < b0 + cnt:
+            return o0 + build_line - b0
+    return None
+
+
+_PRAGMA_STMT = re.compile(r"""\bpragma\s+(experimental|abicoder)\s+([A-Za-z0-9_]+|"[^"\n]*"|'[^'\n]*')\s*;""")
+
+
+def dedupe_pragmas(text: str) -> str:
+    """Blank repeated `pragma experimental X;` lines (same feature) and every ABI coder selection after the
+    first (`pragma abicoder ...;` or `pragma experimental ABIEncoderV2;`): a concatenated bundle keeps one
+    per file, which solc rejects. Keeps the first of each; same length."""
+    masked = _mask(text)
+    out = list(text)
+    seen = set()
+    for m in _PRAGMA_STMT.finditer(masked):
+        kind = m[1]
+        value = text[m.start(2):m.end(2)].strip("\"'")      # quoted values are masked; read the original
+        key = "abicoder" if kind == "abicoder" or value == "ABIEncoderV2" else f"experimental:{value}"
+        if key in seen:
+            for k in range(m.start(), m.end()):
+                out[k] = " "
+        seen.add(key)
+    return "".join(out)
+
+
+def preprocess_map(text: str, steps: Optional[str]) -> Tuple[str, List[Tuple[int, int, int]]]:
+    """preprocess() plus the line map back to the original text (only reorder_units moves lines)."""
+    lmap = [(1, 1, text.count("\n") + 1)]
+    for step in (steps or "").split("+") if steps else []:
+        if step == "reorder_units":
+            text, lmap = reorder_units_map(text)
+        else:
+            text = _steps()[step](text)
+    return text, lmap

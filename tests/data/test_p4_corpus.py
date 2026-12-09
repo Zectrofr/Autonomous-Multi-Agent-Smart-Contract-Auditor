@@ -189,10 +189,52 @@ class ImportStatus(unittest.TestCase):
         two = "// SPDX-License-Identifier: MIT\ncontract A {}\n// SPDX-License-Identifier: MIT\ncontract B {}\n"
         once = self.L.preprocess(two, "strip_imports+dedupe_spdx")
         self.assertEqual((once.count("SPDX-License-Identifier"), len(once)), (1, len(two)))
-        self.assertEqual(P.PREPROCESSING["flattened"], "strip_imports+dedupe_spdx")
+        self.assertEqual(P.PREPROCESSING["flattened"], "strip_imports+dedupe_spdx+reorder_units+dedupe_pragmas")
         # names in comments or strings do not count as declarations
         self.assertEqual(self.status('import "./X.sol";\n// contract X {}\nstring s = "contract X";', "^0.8.0"),
                          "unresolved")
+
+    BUNDLE = ('// SPDX-License-Identifier: MIT\npragma solidity ^0.8.0;\npragma experimental ABIEncoderV2;\n'
+              'import "./B.sol";\n/// @title derived\ncontract C is B, IFoo {\n  function f() public { SafeM.x(); }\n}\n'
+              '// SPDX-License-Identifier: MIT\npragma abicoder v2;\npragma experimental SMTChecker;\n'
+              'pragma experimental SMTChecker;\nabstract contract B is A {\n  // contract Z is Q {}\n'
+              '  string s = "contract Fake {";\n}\ninterface IFoo {}\nlibrary SafeM { function x() internal {} }\n'
+              'struct S { uint a; }\ncontract A { C c; }\n')
+
+    def _order(self, text):
+        return [n for n in __import__("re").findall(r'^(?:abstract )?(?:contract|interface|library) (\w+)', text, 8)]
+
+    def test_reorder_units_bases_first_and_line_map(self):
+        steps = P.PREPROCESSING["flattened"]
+        out, lmap = self.L.preprocess_map(self.BUNDLE, steps)
+        self.assertEqual(out, self.L.preprocess(self.BUNDLE, steps))
+        order = self._order(out)
+        self.assertEqual(sorted(order), ["A", "B", "C", "IFoo", "SafeM"])
+        for base, derived in (("A", "B"), ("B", "C"), ("IFoo", "C"), ("SafeM", "C")):
+            self.assertLess(order.index(base), order.index(derived))
+        self.assertEqual(out.count("\n"), self.BUNDLE.count("\n"))
+        self.assertEqual(out.count("SPDX-License-Identifier"), 1)
+        self.assertEqual(out.count("ABIEncoderV2") + out.count("abicoder"), 1)      # first ABI coder kept
+        self.assertEqual(out.count("SMTChecker"), 1)
+        self.assertIn('string s = "contract Fake {";', out)                        # string / comment untouched
+        self.assertIn("/// @title derived\ncontract C", out)                      # doc comment moves with its unit
+        pre = self.L.preprocess(self.BUNDLE, "strip_imports+dedupe_spdx").split("\n")
+        for i, line in enumerate(out.split("\n")[:-1], 1):       # every build line maps to its original line
+            j = self.L.map_line(lmap, i)
+            if "pragma" not in pre[j - 1]:
+                self.assertEqual(pre[j - 1], line, (i, line))
+
+    def test_dedupe_pragmas_quoted_value(self):
+        two = 'pragma experimental "ABIEncoderV2";\ncontract A {}\npragma experimental ABIEncoderV2;\n'
+        out = self.L.dedupe_pragmas(two)
+        self.assertEqual((out.count("ABIEncoderV2"), len(out)), (1, len(two)))
+
+    def test_reorder_units_keeps_ordered_text(self):
+        ordered = "pragma solidity ^0.8.0;\ninterface I {}\ncontract A is I {}\ncontract B is A { I i; }\n"
+        self.assertEqual(self.L.reorder_units(ordered), ordered)
+        # a use cycle (A uses B, B is A) never puts a derived contract before its base
+        cyc = "contract B is A {}\ncontract A { B b; }\n"
+        self.assertEqual(self._order(self.L.reorder_units(cyc)), ["A", "B"])
 
     def test_scan_set_excludes_unresolved(self):
         recs = [{"source_id": f"src-{i:04d}", "family_id": f"fam-{i:04d}", "solc_major": "0.8",
@@ -224,6 +266,21 @@ class Splits(unittest.TestCase):
                      "fam-case": ["amasca-cases", "smartbugs-wild"]})
         s = P.assign_splits(fams)
         self.assertEqual({s["fam-curated"], s["fam-solidifi"], s["fam-case"]}, {"test"})
+
+    def test_size_aware_balance_with_large_families(self):
+        sizes = {f"fam-{i:04d}": (5000 if i < 3 else 1 + i % 40) for i in range(3000)}
+        fams = {f: ["disl"] for f in sizes}
+        fams["fam-curated"] = ["smartbugs-curated"]
+        sizes["fam-curated"] = 300
+        s = P.assign_splits(fams, sizes=sizes)
+        self.assertEqual(s["fam-curated"], "test")
+        self.assertEqual(s, P.assign_splits(dict(reversed(list(fams.items()))), sizes=sizes))
+        tot = sum(sizes.values())
+        got = Counter()
+        for f, sp in s.items():
+            got[sp] += sizes[f]
+        for sp, target in (("train", 0.70), ("validation", 0.15), ("test", 0.15)):
+            self.assertAlmostEqual(got[sp] / tot, target, delta=0.005)
 
     def test_one_split_per_family(self):
         # split is a function of the family id: every source of a family lands in the same split

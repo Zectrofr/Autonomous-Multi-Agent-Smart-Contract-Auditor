@@ -20,8 +20,9 @@ Definitions (stated in docs/member1/p4-corpus-handoff.md):
                      no chaining through other members. Otherwise it starts a new family as its representative.
   import_status      none / resolvable / unresolved (data/p4_libs.py: pinned OpenZeppelin releases, or a
                      relative import of a file next to the source in its dataset)
-  split              family-level, seeded hash of the family id: < 0.70 train, < 0.85 validation, else test;
-                     families containing a SmartBugs Curated, SolidiFI or verification/cases source are TEST
+  split              family-level, seeded size-aware: families containing a SmartBugs Curated, SolidiFI or
+                     verification/cases source are TEST; the rest largest first (seeded ties), each into the
+                     split furthest below its 70/15/15 target by source count
 """
 from __future__ import annotations
 
@@ -46,7 +47,6 @@ SHINGLE = 5
 NUM_PERM = 128
 BANDS, ROWS = 16, 8
 FORCED_TEST = ("smartbugs-curated", "solidifi", "amasca-cases")
-SPLIT_FRACTIONS = (0.70, 0.85)                       # train < 0.70 <= validation < 0.85 <= test
 SIZE_BUCKETS = ((100, "lt100"), (300, "100-299"), (1000, "300-999"), (3000, "1000-2999"))
 FAMILY_CAP = 3
 SANCTUARY_ORDER = ("ethereum", "bsc", "polygon", "avalanche", "arbitrum", "fantom", "optimism")
@@ -240,15 +240,33 @@ def _u(seed: int, key: str) -> float:
     return int.from_bytes(hashlib.sha256(f"{seed}:{key}".encode()).digest()[:8], "big") / 2 ** 64
 
 
-def assign_splits(family_datasets: Dict[str, Iterable[str]], seed: int = SEED) -> Dict[str, str]:
+SPLIT_TARGETS = (("train", 0.70), ("validation", 0.15), ("test", 0.15))
+
+
+def assign_splits(family_datasets: Dict[str, Iterable[str]], seed: int = SEED,
+                  sizes: Optional[Dict[str, int]] = None) -> Dict[str, str]:
+    """Seeded size-aware family assignment. Families holding a SmartBugs Curated, SolidiFI or
+    verification/cases source go to test first. The rest are taken largest first (ties in seeded order
+    u = sha256(f'{seed}:{family_id}')), each into the split furthest below its 70/15/15 target by source
+    count (target share x total sources - sources already there; ties train, validation, test). A family is
+    one unit: no family is in two splits. sizes: family -> source count (default 1 each)."""
+    sizes = sizes or {}
+    size = lambda f: sizes.get(f, 1)
+    total = sum(size(f) for f in family_datasets)
+    count = {s: 0 for s, _ in SPLIT_TARGETS}
     out = {}
-    for fam in sorted(family_datasets):
+    rest = []
+    for fam in family_datasets:
         if set(family_datasets[fam]) & set(FORCED_TEST):
             out[fam] = "test"
-            continue
-        u = _u(seed, fam)
-        out[fam] = "train" if u < SPLIT_FRACTIONS[0] else ("validation" if u < SPLIT_FRACTIONS[1] else "test")
-    return out
+            count["test"] += size(fam)
+        else:
+            rest.append(fam)
+    for fam in sorted(rest, key=lambda f: (-size(f), _u(seed, f), f)):
+        split = max(SPLIT_TARGETS, key=lambda st: st[1] * total - count[st[0]])[0]
+        out[fam] = split
+        count[split] += size(fam)
+    return dict(sorted(out.items()))
 
 
 def allocate(sizes: Dict[str, int], total: int) -> Dict[str, int]:
@@ -269,7 +287,7 @@ def allocate(sizes: Dict[str, int], total: int) -> Dict[str, int]:
 
 
 SCAN_IMPORT_STATUS = ("none", "resolvable", "flattened")
-PREPROCESSING = {"flattened": "strip_imports+dedupe_spdx"}      # build-time only; hashes are of the original text
+PREPROCESSING = {"flattened": "strip_imports+dedupe_spdx+reorder_units+dedupe_pragmas"}   # build-time only; index hashes are of the original text
 
 
 def scan_set(records: List[Dict], target: int = SCAN_TARGET, cap: int = FAMILY_CAP, seed: int = SEED) -> List[Dict]:
@@ -549,15 +567,17 @@ def splits_step(corpus: Path, seed: int = SEED) -> Dict:
     fam_ds: Dict[str, set] = defaultdict(set)
     for r in records:
         fam_ds[r["family_id"]].update(r["datasets"])
-    split = assign_splits(fam_ds, seed)
+    sizes = Counter(r["family_id"] for r in records)
+    split = assign_splits(fam_ds, seed, sizes)
     for r in records:
         r["split"] = split[r["family_id"]]
+        r["preprocessing"] = PREPROCESSING.get(r.get("import_status", "none"))
     write_index(corpus, records)
     forced = sorted(f for f, ds in fam_ds.items() if set(ds) & set(FORCED_TEST))
     doc = {"schema": "amasca.p4-splits/v1", "seed": seed,
-           "rule": "family-level; u = sha256(f'{seed}:{family_id}')[:8] / 2**64; train u<0.70, validation "
-                   "u<0.85, else test; families containing smartbugs-curated, solidifi or amasca-cases "
-                   "sources are test",
+           "rule": "family-level, size-aware: families containing smartbugs-curated, solidifi or amasca-cases "
+                   "sources are test; the rest largest first (ties by u = sha256(f'{seed}:{family_id}')), each "
+                   "into the split furthest below its 70/15/15 target by source count",
            "counts": {"families": dict(Counter(split.values())),
                       "sources": dict(Counter(r["split"] for r in records)),
                       "sources_pct": {k: round(100 * v / len(records), 2)
@@ -575,7 +595,7 @@ def scanset_step(corpus: Path) -> Dict:
     chosen = scan_set(records)
     doc = {"schema": "amasca.p4-scan-set/v1", "seed": SEED, "target": SCAN_TARGET, "family_cap": FAMILY_CAP,
            "strata": "solc major (pragma, else compiler_version) x size bucket (line count); at most "
-                     f"{FAMILY_CAP} sources per family; import_status none or resolvable only",
+                     f"{FAMILY_CAP} sources per family; import_status none, resolvable or flattened only",
            "eligible_import_status": list(SCAN_IMPORT_STATUS),
            "count": len(chosen),
            "counts": {"split": dict(Counter(r["split"] for r in chosen)),

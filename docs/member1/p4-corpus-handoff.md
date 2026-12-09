@@ -1,4 +1,4 @@
-# P4.1 / P4.1b corpus, families, splits and scan set: handoff (branch `member2/p4-corpus`)
+# P4.1 / P4.1b / P4.1c corpus, families, splits and scan set: handoff (branches `member2/p4-corpus`, `blockchain/p4-fixes`)
 
 Owner: Member 1 (P4 dataset and ML work moved from Member 2 on 2026-12-09; branch names below are historical).
 
@@ -7,17 +7,89 @@ and counts are committed (`data/splits/`). Every number below is read from the r
 `family_stats.json`, `provenance.json`, `libs.json`, `data/splits/*`, `artifacts/p4b-pilot-20261209/pilot/report-*.json`).
 P4.1 figures ("before") are from the first P4.1 run (`e6bf073`) and its saved stats (`*.p41.json` next to the corpus).
 
+## P4.1c (2026-12-10, branch `blockchain/p4-fixes`): unit reordering, size-aware splits
+
+**Preprocessing for flattened bundles is now `strip_imports+dedupe_spdx+reorder_units+dedupe_pragmas`** (`data/p4_corpus.PREPROCESSING`;
+the index field was rewritten for all 144,994 flattened sources; index hashes stay those of the original text).
+- `reorder_units` (`data/p4_libs.py`): top-level contract / interface / library blocks (found on comment- and string-masked
+  text, brace matched) are reordered so every base precedes its derived contracts (hard edges, from the `is` list) and,
+  where no cycle prevents it, every used unit precedes its users (soft edges: unit names used in the body); original
+  order otherwise. Other file-level text (pragmas, blanked imports, file-level structs / functions / constants) stays first
+  in its original order. Blocks are whole lines and carry their leading comments. Text already in order is unchanged.
+  `reorder_units_map` / `preprocess_map` return a line map (build line -> original line), so scanner locations on the build
+  copy map back to the indexed text (`map_line`). Line count is unchanged; line positions are not.
+- `dedupe_pragmas`: keeps the first `pragma experimental X;` per feature and the first ABI coder selection
+  (`pragma abicoder ...;` or `pragma experimental ABIEncoderV2;`); the rest are blanked (same length).
+
+**Pilot re-run (`artifacts/p4c-pilot-20261210/`, report `pilot/report-after.json`)**: the same 2,000 sources as
+`p4b-pilot-20261209` (selected under the P4.1b splits; under the new splits not all are TRAIN; this keeps the comparison
+paired), build copies re-derived with the new chain, libraries on, 16 workers, compile + scan, run once.
+
+| solc major | selected | P4.1b after (strip + SPDX) | rate | **P4.1c (+ reorder + pragmas)** | **rate** |
+|---|---|---|---|---|---|
+| 0.4 | 262 | 245 | 93.5% | 249 | **95.0%** |
+| 0.5 | 104 | 92 | 88.5% | 98 | **94.2%** |
+| 0.6 | 253 | 197 | 77.9% | 241 | **95.3%** |
+| 0.7 | 100 | 58 | 58.0% | 97 | **97.0%** |
+| 0.8 | 1,265 | 703 | 55.6% | 1,212 | **95.8%** |
+| unknown | 16 | 0 | 0% | 0 | 0% |
+| **all** | **2,000** | **1,295** | **64.75%** | **1,897** | **94.85%** |
+| flattened | 678 | 34 | 5.0% | **636** | **93.8%** |
+| none | 1,322 | 1,261 | 95.4% | 1,261 | 95.4% |
+
+Outcomes: compiled 1,897; compiler failed 73; blocked 30 (16 without a pragma). First compiler error of the 42 flattened
+failures (from the preflight reports): 10 internal compiler errors, 5 missing override specifiers, 3 "identifier not found or not unique",
+3 EVM-profile mismatches (`shr` / `chainid` under the fixed profile), 2 "identifier already declared", 1 duplicate experimental
+feature (quoted `pragma experimental "ABIEncoderV2";`; `dedupe_pragmas` now also matches quoted values, fixed after this
+pilot and not re-measured), the rest single cases.
+Scan: 1,896 of 1,897 compiled sources scanned (1 scan failure). 82,128 Slither detector results, mean 43.32 / median 32 per
+scanned contract (unverified scanner observations, not labels). Time: compile mean 0.568 s (p95 1.032 s); scan mean 7.04 s
+(p95 8.88 s). Wall: compile 319.7 s, scan 843.7 s, **total 1,163.4 s for 2,000 sources at 16 workers**. The per-scan times are
+much lower than in the P4.1b pilot (mean 22.5 s, p95 116.2 s) on the same machine and worker count; the cause was not
+investigated (the P4.1b scan may have run with other load on the machine). Both are measured values.
+
+**Splits (seed 20261209), size-aware rule** (`assign_splits`): forced-TEST families (benchmark / case sources) first; the rest
+largest first (ties in seeded hash order), each into the split furthest below its 70/15/15 target by source count.
+
+| | train | validation | test |
+|---|---|---|---|
+| sources P4.1b (hash) | 576,960 (74.33%) | 91,665 (11.81%) | 107,576 (13.86%) |
+| **sources P4.1c** | **543,341 (70.00%)** | **116,430 (15.00%)** | **116,430 (15.00%)** |
+| families P4.1c | 56,471 (34.1%) | 54,419 (32.8%) | 54,881 (33.1%) |
+
+Gate check on the full index: 0 families in more than one split; all 941 benchmark / case sources are TEST (505 forced families).
+**Scan set rebuilt** with the same rules: the same 100,000 sources from 80,142 families (selection does not depend on the split);
+split labels now train 35,322 / validation 32,210 / test 32,468.
+
+**ML loaders:** `triage/ml_data.read_json` / `read_jsonl` read `.json.gz` / `.jsonl.gz` as well as plain files; `load_inputs`
+(used by `triage.train_xgb` and `triage.gnn.train_gnn`) uses them, so `--source-families data/splits/p4-scan-set.json.gz` works.
+
+**P4.2 time projection (from this pilot's wall time):** 100,000 sources ≈ 1,163.4 × 50 = 58,170 s ≈ **16.2 h** at 16 workers
+(P4.1b-pilot-based estimate was 32.0 h). The real figure comes from `C:/MajorProject/corpus/scan/progress.log`.
+
+Commands:
+```bash
+python -m data.p4_corpus splits && python -m data.p4_corpus scanset
+python -m data.p4_pilot --run-id p4c-pilot-20261210 --workers 16 --libs C:/MajorProject/corpus/libs --preprocess --tag=-after
+```
+(the `p4c-pilot-20261210/pilot/` directory was prepared from the P4.1b pilot's `selection.json` and `sources/`, with
+`preprocessing` re-derived from `PREPROCESSING` and build copies rewritten by `write_build_copies`.)
+
+Tests (P4.1c): tests/data Ran 133, OK (skipped=1); tests/ml Ran 39, OK; tests/evaluation Ran 6, OK; tests/integration Ran 14, OK.
+New: `test_reorder_units_bases_first_and_line_map`, `test_reorder_units_keeps_ordered_text`, `test_dedupe_pragmas_quoted_value`, `test_size_aware_balance_with_large_families`
+(tests/data/test_p4_corpus.py); tests/ml/test_p4_gzip_inputs.py (3).
+
 ## Targets vs actual
 
-| tier | target | P4.1 | P4.1b actual | status |
-|---|---|---|---|---|
-| 1 inventory, unique by raw sha256 | 500,000+ | 335,218 | **811,713** | **met** |
-| 1 inventory, unique by normalised hash | (reported) | 323,951 | **776,201** | |
-| splits | every family assigned, close to 70/15/15 | 68.2 / 10.0 / 21.8 % of sources | **74.33 / 11.81 / 13.86 %** of sources | assigned; percentages off target (see Unresolved) |
-| 2 scan set | 100,000+, ≤3 per family, from none / resolvable / flattened sources | 100,000 | **100,000** (80,142 families) | met |
-| pilot | 2,000 from the scan set, TRAIN | 2,000, 53.0% compiled | 2,000, **64.75% compiled** | run, below |
-| 3 findings | | pending P4.2 / verifier | pending P4.2 / verifier | no numbers yet |
-| 4 verified labels | | pending P4.2 / verifier | pending P4.2 / verifier | no numbers yet |
+| tier | target | P4.1 | P4.1b | P4.1c actual | status |
+|---|---|---|---|---|---|
+| 1 inventory, unique by raw sha256 | 500,000+ | 335,218 | 811,713 | **811,713** | **met** |
+| 1 inventory, unique by normalised hash | (reported) | 323,951 | 776,201 | **776,201** | |
+| splits | every family assigned, close to 70/15/15 | 68.2 / 10.0 / 21.8 % of sources | 74.33 / 11.81 / 13.86 % | **70.00 / 15.00 / 15.00 %** of sources | **met** (family counts 34 / 33 / 33 %, see Unresolved) |
+| 2 scan set | 100,000+, ≤3 per family, from none / resolvable / flattened sources | 100,000 | 100,000 | **100,000** (80,142 families) | met |
+| pilot | 2,000 from the scan set | 2,000, 53.0% compiled | 2,000, 64.75% compiled | same 2,000, **94.85% compiled** | run, below |
+| 3 findings | | pending | pending | pending P4.2 scan (`data/p4_scan.py`) | no numbers yet |
+| 4 verified labels | | pending | pending | pending verifier | no numbers yet |
 
 ## 1. Inventory and sources
 
@@ -192,12 +264,10 @@ python -m data.p4_pilot --run-id p4b-pilot-20261209 --workers 16 --libs C:/Major
 ```
 
 ## Unresolved
-1. **Flattened bundles mostly do not compile (34 of 678 in the pilot).** 597 of the remaining failures are base-after-derived
-   ordering in sanctuary's concatenation. Reordering contract blocks topologically (or rebuilding the original multi-file
-   layout) is the next fix; not done (time-box: one fix-and-rerun used for `dedupe_spdx`).
-2. **Split percentages are 74.3 / 11.8 / 13.9**, not close to 70/15/15: large clone families (64 over 1,000 members, largest 15,854)
-   land whole in one split under the family hash. A size-aware assignment would fix the balance; not done because the brief
-   said to keep the split rules unchanged.
+1. ~~Flattened bundles mostly do not compile~~ fixed in P4.1c (636 / 678). Remaining flattened failures: 42 of 678 (see P4.1c).
+2. Split source shares are 70.00 / 15.00 / 15.00 (P4.1c), but **family counts are 34 / 33 / 33 %**: the size-aware rule puts the
+   large clone families into train first, so validation / test hold many small families, and the scan set (≤ 3 per family)
+   is now 35 / 32 / 32 % by split. Balancing family counts too needs a second criterion; not done (rule as specified).
 3. Library resolution barely applies: 46 sources in the whole index are `resolvable`, because sanctuary stores dependencies inline.
    The libraries matter for other sources (DISL / Slither-Audited, if obtained).
 4. DISL and Slither-Audited still not obtained (no `HF_TOKEN`). The tier-1 target is met without them.
@@ -207,4 +277,4 @@ python -m data.p4_pilot --run-id p4b-pilot-20261209 --workers 16 --libs C:/Major
 7. Class coverage per split is not adjusted (no class labels yet).
 
 ## Next
-Fix the concatenation order for flattened bundles, then P4.2: run the scan set (`data/splits/p4-scan-set.json.gz`).
+P4.2: run the scan set (`data/splits/p4-scan-set.json.gz`) with `data/p4_scan.py` (branch `blockchain/p4-scan`).
