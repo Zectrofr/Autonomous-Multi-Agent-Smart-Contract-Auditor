@@ -4,13 +4,14 @@
 - UNREVIEWED recipe: a "replays violated, pending review" try ends the job and the outcome records it.
 - report (per job / per try) and compare count with the same rule.
 
-The pick/compare tests need no toolchain. The chain test uses the real verifier (Anvil + forge) on the
-UNREVIEWED sb-unprotected0 case recipe and a scripted model.
+The pick/compare tests need no toolchain. The chain test uses the real verifier (Anvil + forge) on an
+UNREVIEWED copy of the sb-unprotected0 case recipe (the committed one is AUTO_VALIDATED) and a scripted model.
 
 Run: AMASCA_REQUIRE_TOOLCHAIN=1 python -m unittest discover -s tests/agents -v
 """
 
 import json
+import shutil
 import tempfile
 import unittest
 from pathlib import Path
@@ -136,7 +137,17 @@ def changeowner_answer() -> str:
 class PendingStopsJob(TempArtifacts):
     run_id = "p5jo"
 
+    def _unreviewed_copy(self, recipe):
+        """An UNREVIEWED, unpinned copy of a committed case recipe, inside the (gitignored) artifacts tree."""
+        tmp = Path(tempfile.mkdtemp(prefix="p5jo-recipe-", dir=ROOT / "artifacts"))
+        self.addCleanup(shutil.rmtree, tmp, True)
+        data = json.loads((ROOT / recipe).read_text(encoding="utf-8"))
+        data["review"] = {"status": "UNREVIEWED", "reviewer": None, "date": None}
+        (tmp / "recipe.faulty.json").write_text(json.dumps(data), encoding="utf-8")
+        return (tmp / "recipe.faulty.json").relative_to(ROOT).as_posix()
+
     def _store(self, case, recipe, max_tries=3):
+        recipe = self._unreviewed_copy(recipe)
         store = J.JobStore(self.root / self.run_id)
         store.create(job_id="job-001", run_id=self.run_id, finding_id="f-" + case, case_id=case,
                      recipe=recipe, rank=1, budget={"max_tries": max_tries, "time_s": 600})

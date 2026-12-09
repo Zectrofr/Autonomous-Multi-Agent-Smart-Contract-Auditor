@@ -11,8 +11,9 @@ before the actor's check window opens.
                     aux deployments (helper contracts the deployer creates first),
                     property_params, family_id and a review block.
 A v2 recipe starts UNREVIEWED. It can run, but reviewed() is False until
-review.status is REVIEWED with a named reviewer, and the attempt treats it as
-unpinned (never CONFIRMED) until it is also in trusted_set.lock.json.
+review.status is REVIEWED with a named reviewer, or AUTO_VALIDATED by the automated
+validator (verification.auto_validate, reviewer "automated-validation-v1"), and the
+attempt treats it as unpinned (never CONFIRMED) until it is also in trusted_set.lock.json.
 
 Argument placeholders in constructor args and setup steps (recipes only):
   $deployer  $honest:<i>  $aux:<name>  $target
@@ -40,7 +41,9 @@ RECIPE_V2_KEYS = RECIPE_KEYS | {"template", "family_id", "aux", "property_params
 # runs step_delay_s seconds after the previous one, in both routes.
 MAX_STEP_DELAY_S = 365 * 24 * 3600
 TARGET_KEYS = {"source", "contract", "constructor_args", "solc", "evm_version", "value_wei"}
-REVIEW_STATUSES = ("UNREVIEWED", "REVIEWED")
+REVIEW_STATUSES = ("UNREVIEWED", "REVIEWED", "AUTO_VALIDATED")
+# AUTO_VALIDATED is set only by verification.auto_validate and always names this validator, never a person.
+AUTO_VALIDATOR = "automated-validation-v1"
 ACTOR_MODEL_REQUIRED = {
     "privilege": "unprivileged_eoa",
     "impersonation": False,
@@ -99,12 +102,23 @@ def load_recipe(path: Path) -> Recipe:
     return Recipe(path=path, data=data)
 
 
+def review_accepted(review: Optional[Dict[str, Any]]) -> bool:
+    """A review block that lets a recipe confirm: REVIEWED by a named person, or AUTO_VALIDATED by
+    the automated validator."""
+    review = review or {}
+    who = str(review.get("reviewer") or "").strip()
+    if review.get("status") == "REVIEWED":
+        return bool(who) and who != AUTO_VALIDATOR
+    if review.get("status") == "AUTO_VALIDATED":
+        return who == AUTO_VALIDATOR
+    return False
+
+
 def reviewed(recipe: "Recipe") -> bool:
-    """v1 fixture recipes were reviewed in P1; a v2 recipe needs status REVIEWED and a reviewer."""
+    """v1 fixture recipes were reviewed in P1; a v2 recipe needs an accepted review block."""
     if recipe.data.get("schema") == "amasca.recipe/v1":
         return True
-    review = recipe.data.get("review") or {}
-    return review.get("status") == "REVIEWED" and bool(str(review.get("reviewer") or "").strip())
+    return review_accepted(recipe.data.get("review"))
 
 
 def step_delay_s(recipe: "Recipe") -> Optional[int]:
@@ -159,6 +173,11 @@ def validate_recipe(data: Dict[str, Any]) -> None:
         review = data.get("review")
         if not isinstance(review, dict) or review.get("status") not in REVIEW_STATUSES:
             raise RecipeError(f"review.status must be one of {REVIEW_STATUSES}")
+        who = str(review.get("reviewer") or "").strip()
+        if review["status"] == "AUTO_VALIDATED" and who != AUTO_VALIDATOR:
+            raise RecipeError(f"AUTO_VALIDATED needs reviewer {AUTO_VALIDATOR!r}")
+        if review["status"] == "REVIEWED" and who == AUTO_VALIDATOR:
+            raise RecipeError(f"{AUTO_VALIDATOR!r} is not a person: use status AUTO_VALIDATED")
         if "time" in data:
             tp = data["time"]
             if not isinstance(tp, dict) or set(tp) != {"step_delay_s"}                     or not isinstance(tp["step_delay_s"], int) or not 1 <= tp["step_delay_s"] <= MAX_STEP_DELAY_S:

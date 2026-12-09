@@ -15,12 +15,20 @@
     },
     "recipe.faulty": {
       "path": "verification/cases/sb-multiowned/variants/v2/recipe.faulty.json",
-      "sha256": "0a99e8b94b8b10d1d4331d604980e00bc9371c4afe0727ec93b784cd97b1823c"
+      "sha256": "d1a79e81f520e8b349133fed80e0eeb4f2554c4e5dbdd7c28172e5266b10196e",
+      "validated_sha256": "0a99e8b94b8b10d1d4331d604980e00bc9371c4afe0727ec93b784cd97b1823c"
     },
     "recipe.patched": {
       "path": "verification/cases/sb-multiowned/variants/v2/recipe.patched.json",
-      "sha256": "ea4bd9d5189866f4330af7576a2353f7f1e2f40f0ae6a6bd0b2aa635d24836d1"
+      "sha256": "cbfc96519816134da1bea70ed30e24b50870da950694863530a4d9a644f85744",
+      "validated_sha256": "ea4bd9d5189866f4330af7576a2353f7f1e2f40f0ae6a6bd0b2aa635d24836d1"
     }
+  },
+  "pinned_via": {
+    "base_case_id": "sb-multiowned",
+    "date": "2026-12-09",
+    "reviewer": "automated-validation-v1",
+    "status": "AUTO_VALIDATED"
   },
   "rewrites": [
     {

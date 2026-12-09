@@ -14,11 +14,12 @@ Rules:
     is not one of the committed recipes: that recipe is "unpinned", which is
     recorded in the decision scope and can never yield CONFIRMED
   - case recipes (verification/cases/<case>/recipe.*.json) and their target
-    sources enter the lock only once the recipe's review.status is REVIEWED
-    with a named reviewer. Until then the recipe and its case source run
+    sources enter the lock only once the recipe's review is accepted
+    (REVIEWED with a named reviewer, or AUTO_VALIDATED by
+    automated-validation-v1, see verification.auto_validate). Until then the recipe and its case source run
     unpinned (never CONFIRMED)
   - a variant recipe (verification/cases/<case>/variants/<v>/recipe.*.json)
-    and its source enter the lock only if it is REVIEWED with pinned_via in
+    and its source enter the lock only if its review is accepted with pinned_via in
     both the recipe and its accepted variant.json (set by the base case review)
 
 Regenerate deliberately after reviewing a trusted-file change:
@@ -36,6 +37,7 @@ from typing import Dict, List, Tuple
 
 from evidence.canonical import sha256_file, write_canonical
 
+from .recipe import review_accepted
 from .trusted_set import REPO_ROOT, TRUSTED_CODE
 
 LOCK_PATH = REPO_ROOT / "verification" / "trusted_set.lock.json"
@@ -46,13 +48,13 @@ CASES_DIR = "verification/cases/"
 
 
 def reviewed_case_files(root: Path = REPO_ROOT) -> List[str]:
-    """Recipe + target source of every REVIEWED case recipe and pinned variant recipe (repo-relative)."""
+    """Recipe + target source of every accepted (REVIEWED / AUTO_VALIDATED) case recipe and pinned variant recipe (repo-relative)."""
     out = set()
     cases = root / CASES_DIR
     for path in sorted(cases.glob("*/recipe.*.json")) + sorted(cases.glob("*/variants/*/recipe.*.json")):
         data = json.loads(path.read_text(encoding="utf-8"))
         review = data.get("review") or {}
-        if review.get("status") != "REVIEWED" or not str(review.get("reviewer") or "").strip():
+        if not review_accepted(review):
             continue
         if path.parent.parent.name == "variants":
             vj = path.parent / "variant.json"

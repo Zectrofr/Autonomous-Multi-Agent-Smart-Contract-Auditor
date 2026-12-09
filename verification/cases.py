@@ -43,7 +43,7 @@ from typing import Any, Dict, List, Optional
 from evidence.canonical import write_canonical
 
 from .compiler import CompileError, compile_contract
-from .recipe import REPO_ROOT, load_recipe, reviewed, validate_recipe
+from .recipe import AUTO_VALIDATOR, REPO_ROOT, load_recipe, review_accepted, reviewed, validate_recipe
 
 CASES = REPO_ROOT / "verification" / "cases"
 TEMPLATES = REPO_ROOT / "verification" / "templates"
@@ -121,6 +121,8 @@ def render_all() -> List[Path]:
 def review(case_id: str, reviewer: str, note: str = "", cases_dir: Path = CASES) -> Dict[str, Any]:
     """Mark a base case REVIEWED, then pin its accepted, unchanged variants (B6-3)."""
     from .variants import pin_variants
+    if str(reviewer).strip() == AUTO_VALIDATOR:
+        raise ValueError(f"{AUTO_VALIDATOR} is not a person; use python -m verification.auto_validate")
     path = Path(cases_dir) / case_id / "case.json"
     case = load_case(path.parent)
     case["review"] = {
@@ -151,7 +153,7 @@ def _run_case(case_dir: Path, run_id: str, artifacts_root: Optional[Path]) -> Di
     entry: Dict[str, Any] = {
         "case_id": cid, "family_id": case["family_id"], "class": case["class"], "template": case["template"],
         "solc": case["target"]["solc"], "provenance": case["provenance"], "patch": case.get("patch"),
-        "recipe_status": "REVIEWED" if case["review"].get("status") == "REVIEWED" else "UNREVIEWED",
+        "recipe_status": case["review"]["status"] if review_accepted(case["review"]) else "UNREVIEWED",
         "reviewer": case["review"].get("reviewer"),
         "reference": ref.relative_to(REPO_ROOT).as_posix() if ref.is_file() else None,
         "stages": ["picked"], "reference_outcome": {}, "legitimate": {},
@@ -199,7 +201,7 @@ def _run_case(case_dir: Path, run_id: str, artifacts_root: Optional[Path]) -> Di
     patched_clean = (po["verdict"], po["reason_code"]) == ("UNCONFIRMED", "NO_VIOLATION_ESTABLISHED")
     if fo["verdict"] != "CONFIRMED":
         why = f"faulty + reference gave {fo['verdict']} / {fo['reason_code']}"
-        if (entry["recipe_status"] != "REVIEWED" and fo["reason_code"] == "EVIDENCE_INCOMPLETE"
+        if (entry["recipe_status"] == "UNREVIEWED" and fo["reason_code"] == "EVIDENCE_INCOMPLETE"
                 and fo["manifest_valid"] and fo["replays_violated"] and all(fo["replays_violated"])
                 and patched_clean):
             # Not a failure of the case: an UNREVIEWED recipe can never confirm. It stops before
@@ -208,7 +210,7 @@ def _run_case(case_dir: Path, run_id: str, artifacts_root: Optional[Path]) -> Di
                          note=why + "; recipe UNREVIEWED, so it cannot confirm. Every replay showed the "
                               "violation and patched + reference gave UNCONFIRMED / NO_VIOLATION_ESTABLISHED")
             return entry
-        if entry["recipe_status"] != "REVIEWED":
+        if entry["recipe_status"] == "UNREVIEWED":
             why += " (recipe UNREVIEWED"
             why += "; replays showed the violation" if fo["replays_violated"] and all(fo["replays_violated"]) else ""
             why += "" if patched_clean else f"; patched gave {po['verdict']} / {po['reason_code']}"
@@ -305,7 +307,9 @@ def write_sheet(manifest_path: Path = CASES / "manifest.json", out: Path = SHEET
     lines = [
         "# Case recipe review sheet (P4)",
         "",
-        "Every case recipe below is **UNREVIEWED**. An UNREVIEWED recipe runs, but can never yield CONFIRMED.",
+        "A case recipe is UNREVIEWED until a person reviews it (REVIEWED) or it passes the automated validation",
+        "(AUTO_VALIDATED, reviewer `automated-validation-v1`: automated, not a manual review; see",
+        "`verification/cases/auto_validation.json`). An UNREVIEWED recipe runs, but can never yield CONFIRMED.",
         "To accept a case, a reviewer checks the section, fills the Reviewer / Decision line, then runs",
         "`python -m verification.cases review <case_id> --reviewer NAME` and `python -m verification.lock --write`,",
         "and re-runs `python -m verification.cases run --run-id <id>`.",
@@ -357,8 +361,11 @@ def write_sheet(manifest_path: Path = CASES / "manifest.json", out: Path = SHEET
                        + (f" ({entry['exclusion_reason']})" if entry.get("status") == "excluded" else "") + ".")
         else:
             outcome = f"legitimate checks: {lt}. {entry.get('exclusion_reason', 'not run')}."
-        lines += [f"Pre-review verifier outcome (run `{m['run_id']}`): {outcome}", "",
-                  "Reviewer: ____  Decision: ____", ""]
+        rv = case["review"]
+        status_line = (f"Status: **{rv['status']}** by `{rv['reviewer']}` on {rv.get('date')}"
+                       + (" (automated validation, not a manual review)." if rv["status"] == "AUTO_VALIDATED" else ".")
+                       if review_accepted(rv) else "Reviewer: ____  Decision: ____")
+        lines += [f"Pre-review verifier outcome (run `{m['run_id']}`): {outcome}", "", status_line, ""]
     out.parent.mkdir(parents=True, exist_ok=True)
     out.write_bytes("\n".join(lines).encode("utf-8"))
     return out

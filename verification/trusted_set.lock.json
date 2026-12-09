@@ -21,6 +21,102 @@
       "sha256": "6f04599b1fa3591cfdd65d0d2119829107db0a86ce2a72de32e085dfbc602315"
     },
     {
+      "path": "verification/cases/sb-multiowned/faulty.sol",
+      "sha256": "ee0df823e630dd8fc538222bfb82ad97fd563b9f1185e3eba3d02dfefd812fc6"
+    },
+    {
+      "path": "verification/cases/sb-multiowned/patched.sol",
+      "sha256": "510606c17b8a3b5cbd2f921ac13405a3af800f01bed89abfe1d738c2d47aaf03"
+    },
+    {
+      "path": "verification/cases/sb-multiowned/recipe.faulty.json",
+      "sha256": "192362744b5ee76527901a56c9498d3063698727fb8d0151a8b500f6460e0373"
+    },
+    {
+      "path": "verification/cases/sb-multiowned/recipe.patched.json",
+      "sha256": "ade967b06d42bef313e71cd55ca92f9eb1c74ad90c78a4a83a67bcc5bd7bd384"
+    },
+    {
+      "path": "verification/cases/sb-multiowned/variants/v1/faulty.sol",
+      "sha256": "2e036c954034983386f41f6371039b411f1313efc508108e33c26f009e8e0683"
+    },
+    {
+      "path": "verification/cases/sb-multiowned/variants/v1/patched.sol",
+      "sha256": "0fd5985a3ae09e242bd954b8cc37bf992f62ee2861752c5228020e74d6ed3ddb"
+    },
+    {
+      "path": "verification/cases/sb-multiowned/variants/v1/recipe.faulty.json",
+      "sha256": "9f937ca251a7e44a30fa6b439a28a804b993e1c045a06734f5863ede6731f3fa"
+    },
+    {
+      "path": "verification/cases/sb-multiowned/variants/v1/recipe.patched.json",
+      "sha256": "902e885952688f08007bc8ae0e773fad47c81fe9a18f577200bbbcddbf62043e"
+    },
+    {
+      "path": "verification/cases/sb-multiowned/variants/v2/faulty.sol",
+      "sha256": "7e81b1b0a23dffbbcc9c1352fce581e130ec901b5b7e30b09b070754d4e370e6"
+    },
+    {
+      "path": "verification/cases/sb-multiowned/variants/v2/patched.sol",
+      "sha256": "5018907b37929d59448fbe86ea05821d5022a944142c63d533d963670144eba2"
+    },
+    {
+      "path": "verification/cases/sb-multiowned/variants/v2/recipe.faulty.json",
+      "sha256": "d1a79e81f520e8b349133fed80e0eeb4f2554c4e5dbdd7c28172e5266b10196e"
+    },
+    {
+      "path": "verification/cases/sb-multiowned/variants/v2/recipe.patched.json",
+      "sha256": "cbfc96519816134da1bea70ed30e24b50870da950694863530a4d9a644f85744"
+    },
+    {
+      "path": "verification/cases/sb-unprotected0/faulty.sol",
+      "sha256": "8cfc8702a1a0afe407c2ea83e0c48e97909f66af1955ee5e1321f1dc2818a045"
+    },
+    {
+      "path": "verification/cases/sb-unprotected0/patched.sol",
+      "sha256": "17ce3d5d047782d2514d7e9a6a6e2c67c01bef80dd09f22a0680d0f2690a69f7"
+    },
+    {
+      "path": "verification/cases/sb-unprotected0/recipe.faulty.json",
+      "sha256": "7b92632c370f4ac0cb7806c60bd8ca209d8b69bc1a3cc4a2a4d66e57e5b8bfa2"
+    },
+    {
+      "path": "verification/cases/sb-unprotected0/recipe.patched.json",
+      "sha256": "f184042e0ff19183e36093fcefd10ed05b7d9b44a38049e27a04f32917108444"
+    },
+    {
+      "path": "verification/cases/sb-unprotected0/variants/v1/faulty.sol",
+      "sha256": "238be7799c0e71ec21141a0c8b59f5cb60fba07f067c46ccedc24cbddbb62a68"
+    },
+    {
+      "path": "verification/cases/sb-unprotected0/variants/v1/patched.sol",
+      "sha256": "40ddfe296e6e4a8ea9e81e9744882995475ea3a738d7d9101e586ecaf31a641a"
+    },
+    {
+      "path": "verification/cases/sb-unprotected0/variants/v1/recipe.faulty.json",
+      "sha256": "95904cd09eaf7c1a5d6716f82ce48a05d81a5009b20ef7b7485353a44ac931db"
+    },
+    {
+      "path": "verification/cases/sb-unprotected0/variants/v1/recipe.patched.json",
+      "sha256": "e982fecc5c6932f9e3af6a2c34b4016711cf62540f59c81b1ab070906bc8318e"
+    },
+    {
+      "path": "verification/cases/sb-unprotected0/variants/v2/faulty.sol",
+      "sha256": "113f27da15f9e3c2fec32377b6165ac8821ddd702323a3f9de68f40eb4b36ad5"
+    },
+    {
+      "path": "verification/cases/sb-unprotected0/variants/v2/patched.sol",
+      "sha256": "53970e2846d582bddb1769fdfde472ae3a2e40c8730eec1c7844dd92f0c8f6c6"
+    },
+    {
+      "path": "verification/cases/sb-unprotected0/variants/v2/recipe.faulty.json",
+      "sha256": "b613ea9ca215961216b9ed5dac953b1d085e3025922dd3c6518258d0e1eba3bd"
+    },
+    {
+      "path": "verification/cases/sb-unprotected0/variants/v2/recipe.patched.json",
+      "sha256": "da3eec8273275074d7e0b46280d179604c05b2464e335828458afa14af18c773"
+    },
+    {
       "path": "verification/chain.py",
       "sha256": "85e0e9322b3e73a4ef18c4dd6fd1ce1b9b75045c5747eb07db36b6a5f55cb25f"
     },
@@ -66,7 +162,7 @@
     },
     {
       "path": "verification/lock.py",
-      "sha256": "35aefd51374536ed0784eb37d0bace5097cf540896c17a2d5d886095f75e8dc0"
+      "sha256": "b6a6a1ba08ccceaaef69840b55cc54f92e492407e62ce958f6b3ef267dc0877e"
     },
     {
       "path": "verification/policy.py",
@@ -98,7 +194,7 @@
     },
     {
       "path": "verification/recipe.py",
-      "sha256": "5242f4d6eaba7e405bda7720ba38098d1b5769519d2cf829a01117501918a936"
+      "sha256": "bb8012783599897cbe356c5d021a4829746f697a686a999c1319f72135354f1f"
     },
     {
       "path": "verification/recipes/access-faulty.json",

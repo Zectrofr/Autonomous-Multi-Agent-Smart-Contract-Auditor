@@ -49,9 +49,23 @@
     }
   },
   "review": {
-    "date": null,
-    "reviewer": null,
-    "status": "UNREVIEWED"
+    "checked": [
+      "automated: legitimate_both",
+      "automated: faulty_replays_violated",
+      "automated: patched_no_violation",
+      "automated: small_patch",
+      "automated: all_seeds"
+    ],
+    "date": "2026-12-09",
+    "note": "automated validation, not a manual review; case manifest run p6-cases-20261208, seed runs demo-p5-fix-14b, demo-p5-seed2-14b, demo-p5-seed3-14b",
+    "pinned_via": {
+      "base_case_id": "sb-unprotected0",
+      "date": "2026-12-09",
+      "reviewer": "automated-validation-v1",
+      "status": "AUTO_VALIDATED"
+    },
+    "reviewer": "automated-validation-v1",
+    "status": "AUTO_VALIDATED"
   },
   "schema": "amasca.recipe/v2",
   "setup": [],

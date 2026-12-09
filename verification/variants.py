@@ -54,7 +54,7 @@ from typing import Any, Dict, Iterable, List, Optional, Tuple
 from evidence.canonical import write_canonical
 
 from .cases import CASES, REFERENCES, VARIANTS as SIDES, load_case, render
-from .recipe import REPO_ROOT, validate_recipe
+from .recipe import REPO_ROOT, review_accepted, validate_recipe
 
 SCHEMA = "amasca.variant/v1"
 MANIFEST = CASES / "variants-manifest.json"
@@ -736,7 +736,7 @@ def validate_one(case_id: str, vid: str, run_id: str, artifacts_root: Optional[P
         }
     fo = rec["validation"]["reference_outcome"]["faulty"]
     po = rec["validation"]["reference_outcome"]["patched"]
-    reviewed = case["review"].get("status") == "REVIEWED"
+    reviewed = review_accepted(case["review"])
     # A variant recipe is never in the lock, so it cannot confirm; "defect kept" means a valid manifest
     # and every route B replay violated, with the verifier's own verdict recorded as it came.
     faulty_ok = fo["manifest_valid"] and bool(fo["replays_violated"]) and all(fo["replays_violated"]) and (
@@ -792,10 +792,10 @@ def pin_variants(case_id: str, cases_dir: Path = CASES) -> Dict[str, Any]:
     case = load_case(case_dir)
     review = case.get("review") or {}
     out: Dict[str, Any] = {"case_id": case_id, "pinned": [], "unpinned": {}}
-    if review.get("status") != "REVIEWED" or not str(review.get("reviewer") or "").strip():
-        out["unpinned"] = {"*": "base case is not REVIEWED"}
+    if not review_accepted(review):
+        out["unpinned"] = {"*": "base case is not REVIEWED or AUTO_VALIDATED"}
         return out
-    via = {"base_case_id": case_id, "status": "REVIEWED", "reviewer": review["reviewer"], "date": review.get("date")}
+    via = {"base_case_id": case_id, "status": review["status"], "reviewer": review["reviewer"], "date": review.get("date")}
     for vj in sorted((case_dir / "variants").glob("*/variant.json")):
         rec = json.loads(vj.read_text(encoding="utf-8"))
         vid, vdir = rec["variant_id"], vj.parent

@@ -50,6 +50,7 @@ class Target:
     solc: str = SOLC_VERSION
     reviewed: bool = True
     family_id: Optional[str] = None
+    review_status: Optional[str] = None   # REVIEWED / AUTO_VALIDATED / UNREVIEWED (cases); None for v1 fixtures
 
 
 def _recipe_paths(recipes_dir: Path, cases_dir: Optional[Path], include_variants: bool = False
@@ -79,7 +80,8 @@ def load_targets(recipes_dir: Path = RECIPES_DIR, cases_dir: Optional[Path] = CA
                           contract=r["target"]["contract"], variant=r.data.get("variant", ""),
                           seed_finding_id=r["finding_id"], kind=kind,
                           solc=r["target"].get("solc") or SOLC_VERSION, reviewed=reviewed(r),
-                          family_id=r.data.get("family_id")))
+                          family_id=r.data.get("family_id"),
+                          review_status=(r.data.get("review") or {}).get("status")))
     return out
 
 

@@ -31,7 +31,10 @@ class VariantTargets(unittest.TestCase):
             self.assertEqual(t.category, b.category)
             self.assertEqual(t.contract, b.contract)
             self.assertNotEqual(t.source_id, b.source_id)       # a different source: no join by name
-            self.assertFalse(t.reviewed)
+            # a variant is confirm-eligible only when pinned through its accepted base review
+            self.assertEqual(t.reviewed, b.reviewed and t.review_status == b.review_status, t.case_id)
+            if not b.reviewed:
+                self.assertFalse(t.reviewed)
         self.assertEqual(len(index(targets)), len(targets))      # still one recipe per (source, category)
 
 

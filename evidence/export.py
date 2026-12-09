@@ -45,7 +45,9 @@ def _review_status(target) -> str:
         return "unknown"
     if target.kind != "case":
         return "n/a (fixture)"
-    return "REVIEWED" if target.reviewed else "UNREVIEWED"
+    if not target.reviewed:
+        return "UNREVIEWED"
+    return getattr(target, "review_status", None) or "REVIEWED"
 
 
 def collect(run_dir: Path) -> List[Dict[str, Any]]:
