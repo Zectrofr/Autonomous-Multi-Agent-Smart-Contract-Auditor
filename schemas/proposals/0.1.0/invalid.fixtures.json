@@ -1,0 +1,23 @@
+[
+  {
+    "fixture": true,
+    "record_type": "AttemptResult",
+    "record": {
+      "schema_version": "0.1.0-proposal",
+      "attempt_id": "fixture:a1",
+      "finding_id": "fixture:f1",
+      "execution_status": "TIMEOUT",
+      "verdict": "CONFIRMED",
+      "reason_code": "TIME_BUDGET_EXCEEDED",
+      "oracle_id": "fixture:oracle1",
+      "environment_id": "fixture:env1",
+      "evidence_manifest_ref": null,
+      "resources": {
+        "wall_time_ms": 1000,
+        "tokens": 30,
+        "attempts": 1
+      }
+    },
+    "expected_error": "Non-completed execution cannot confirm"
+  }
+]

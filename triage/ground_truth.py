@@ -1,58 +1,37 @@
-"""SolidiFI ground truth for scoring findings.
-
-This reuses Module A's rule: a finding is a true positive if it sits on a line
-the SolidiFI benchmark injected a bug into. The injected lines live in
-auditor/corpus/<stem>.labels.json under "bug_lines". A finding whose line is in
-that set is a real (injected) bug; anything else on that corpus file is a false
-positive under this rule.
-
-The harness may additionally override this with execution truth for the
-reentrancy subset (an agent-confirmed drain is stronger evidence than a line
-match), but this module provides the static default truth used both for training
-the C1 baseline and for any finding with no execution label.
-"""
-
+"""Benchmark locations are annotations, never automatic exploitability labels."""
 from __future__ import annotations
-
 import json
+import warnings
 from pathlib import Path
 from typing import Dict, Optional, Set
 
-
 def repo_root() -> Path:
-    """Project root, one level up from the triage/ package."""
     return Path(__file__).resolve().parent.parent
 
-
 def load_bug_lines(corpus_dir: Path) -> Dict[str, Set[int]]:
-    """Map each corpus file stem (e.g. buggy_3) to its set of injected bug lines.
-
-    Missing or malformed label files are skipped rather than fatal, so the
-    harness keeps working on whatever labels are present.
-    """
-    bug_lines: Dict[str, Set[int]] = {}
-    for label_file in sorted(corpus_dir.glob("*.labels.json")):
-        stem = label_file.name[: -len(".labels.json")]
+    result = {}
+    for path in sorted(corpus_dir.glob("*.labels.json")):
         try:
-            data = json.loads(label_file.read_text(encoding="utf-8"))
-        except (OSError, json.JSONDecodeError):
+            doc = json.loads(path.read_text(encoding="utf-8"))
+            lines = doc["bug_lines"]
+            if not isinstance(lines, list) or any(type(n) is not int or n <= 0 for n in lines):
+                raise ValueError("bug_lines must contain positive integer lines")
+        except (OSError, ValueError, KeyError, TypeError) as exc:
+            warnings.warn(f"Unusable annotation {path.name}: {exc}", stacklevel=2)
             continue
-        lines = data.get("bug_lines") or []
-        bug_lines[stem] = {int(x) for x in lines}
-    return bug_lines
+        result[path.name[:-len(".labels.json")]] = set(lines)
+    return result
 
-
-def solidifi_truth(
-    contract: str,
-    line: int,
-    bug_lines: Dict[str, Set[int]],
-) -> Optional[int]:
-    """Return 1 (true positive), 0 (false positive), or None (no label file).
-
-    contract is the findings.csv contract column, which for the corpus is the
-    file stem (buggy_N). None means we have no SolidiFI labels for that file and
-    cannot judge the finding by this rule.
-    """
-    if contract not in bug_lines:
+def annotation_overlap(contract: str, line: int, bug_lines: Dict[str, Set[int]]) -> Optional[bool]:
+    """False is non-overlap, not a negative security label."""
+    if contract not in bug_lines or line <= 0:
         return None
-    return 1 if int(line) in bug_lines[contract] else 0
+    return line in bug_lines[contract]
+
+def solidifi_truth(contract: str, line: int, bug_lines: Dict[str, Set[int]]) -> Optional[int]:
+    """Compatibility entrypoint: overlap alone supplies no binary security truth.
+
+    Both overlapping and unmatched findings require property/category matching
+    and independent adjudication. Use annotation_overlap for descriptive counts.
+    """
+    return None

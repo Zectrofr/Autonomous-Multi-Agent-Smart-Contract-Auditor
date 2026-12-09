@@ -1,47 +1,18 @@
-# eval/ - Module F evaluation harness (the gap)
+# Evaluation
 
-The headline result is a gap, not a score: the difference in precision, recall,
-and false-positive rate between two triage configurations over the same
-reentrancy findings.
+Run `python -B -m eval.harness` for a read-only legacy-input inventory.
+This command reports unavailable metrics explicitly and does not overwrite
+`gap_report.md`, train on the evaluation set or join execution by contract name.
 
-- **model-only**: threshold the C1 static score (`triage/scores.csv`).
-- **model-plus-execution**: start from C1, then trust the execution-grounded
-  labels from the exploit agent (`data/labels.csv`). A finding the agent drained
-  is forced true; a finding it tried and failed to drain is demoted.
+The historical gap report is invalid for research claims. Failed attacks and
+unmatched annotations cannot establish negatives; predictions cannot supply
+their own evaluation truth. See `docs/member2/evaluation-protocol.md`.
 
-## Run
+Pure helpers `prediction_metrics` and `top_k_summary` support unknown labels
+and abstentions. They require independent scoped truth supplied by the caller.
+They do not authenticate evidence or implement the future execution pipeline.
 
-```
-python -m triage.rank      # produce C1 scores first
-python -m eval.harness      # print the gap table, write eval/gap_report.md
-```
+The versioned interface proposal is in `docs/member2/interfaces-proposal.md`.
+Member 1/Member 2 approval is required before dependent integration.
 
-## Reading the output
-
-`harness.py` prints a table with a row per configuration (precision, recall,
-fp_rate, and the confusion counts) and a final GAP line showing the delta. It
-also states n (findings, execution labels, how many confirmed), the truth source
-per row, and whether the live LLM was available. The same content is written to
-`gap_report.md`.
-
-## Truth source, stated honestly
-
-- `solidifi-line`: Module A rule, a finding on a SolidiFI-injected line is a true
-  positive. Used for corpus findings with no execution label.
-- `execution` / `execution(anchor)`: the exploit agent's real forge result is the
-  truth for the reentrancy subset. A drained contract is a confirmed true
-  positive. A failed drain is scored as negative, a known limitation.
-
-## Joining
-
-`data/findings.csv` keys findings by file stem (`buggy_N`); `data/labels.csv`
-keys labels by the tested Solidity contract name. The harness bridges the two by
-re-deriving each corpus file's last `contract X` (the same rule the agent uses),
-so a label can be joined back to the file's reentrancy findings. The join is at
-file granularity, which the report notes.
-
-## Scope
-
-Reentrancy subset only, small n. The gap table says so. This is a prototype
-result on the SolidiFI reentrancy corpus plus one execution anchor
-(`VulnerableVault`), not a general claim about all vulnerability classes.
+Run all local checks: `python -B docs/member2/run_checks.py`.

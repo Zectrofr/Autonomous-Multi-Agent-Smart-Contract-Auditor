@@ -1,0 +1,109 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:amasca:proposal:0.1.0:AttemptResult",
+  "type": "object",
+  "properties": {
+    "schema_version": {
+      "const": "0.1.0-proposal"
+    },
+    "attempt_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "finding_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "execution_status": {
+      "enum": [
+        "NOT_TESTED",
+        "COMPLETED",
+        "TIMEOUT",
+        "BUILD_ERROR",
+        "INFRA_ERROR",
+        "UNSUPPORTED",
+        "REJECTED"
+      ]
+    },
+    "verdict": {
+      "enum": [
+        "CONFIRMED",
+        "UNCONFIRMED",
+        "VERIFIED_NEGATIVE_SCOPE",
+        null
+      ]
+    },
+    "reason_code": {
+      "enum": [
+        "NOT_SCHEDULED",
+        "PROPERTY_VIOLATION_REPLAYED",
+        "SCOPED_NEGATIVE_REVIEWED",
+        "NO_VIOLATION_ESTABLISHED",
+        "EVIDENCE_INCOMPLETE",
+        "EVIDENCE_CONTRADICTION",
+        "TIME_BUDGET_EXCEEDED",
+        "COMPILATION_FAILED",
+        "ENVIRONMENT_FAILURE",
+        "UNSUPPORTED_TARGET",
+        "POLICY_REJECTED"
+      ]
+    },
+    "oracle_id": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "minLength": 1
+    },
+    "environment_id": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "minLength": 1
+    },
+    "evidence_manifest_ref": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "minLength": 1
+    },
+    "resources": {
+      "type": "object",
+      "properties": {
+        "wall_time_ms": {
+          "type": "number",
+          "minimum": 0
+        },
+        "tokens": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "attempts": {
+          "type": "integer",
+          "minimum": 0
+        }
+      },
+      "required": [
+        "wall_time_ms",
+        "tokens",
+        "attempts"
+      ],
+      "additionalProperties": false
+    }
+  },
+  "required": [
+    "schema_version",
+    "attempt_id",
+    "finding_id",
+    "execution_status",
+    "verdict",
+    "reason_code",
+    "oracle_id",
+    "environment_id",
+    "evidence_manifest_ref",
+    "resources"
+  ],
+  "additionalProperties": false
+}

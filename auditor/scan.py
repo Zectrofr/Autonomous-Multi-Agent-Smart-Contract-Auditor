@@ -1,7 +1,7 @@
 """Module A: static scan.
 
 Runs Slither over a labeled corpus of Solidity contracts, normalizes every
-finding into the shared schema, and measures the false positive rate against
+finding into the shared schema, and reports annotation proximity against
 the known bug locations that ship with the corpus.
 
 Usage:
@@ -9,7 +9,7 @@ Usage:
 
 Outputs:
     data/findings.csv   one row per finding, schema from auditor.schema
-    data/fp_report.md   false positive measurement over the scanned corpus
+    data/fp_report.md   annotation coverage over the scanned corpus
 
 The corpus layout this expects is one Solidity file plus one labels file per
 contract:
@@ -385,12 +385,9 @@ def load_labels(labels_path: Path) -> List[int]:
 
 
 def is_true_positive(line: int, bug_lines: Sequence[int], tolerance: int = LINE_TOLERANCE) -> bool:
-    """Label matching: a finding is a true positive when it lands on (or within
-    `tolerance` lines of) a known injected bug line for that same contract.
+    """Legacy name: tests location proximity ONLY, not vulnerability truth.
 
-    SolidiFI injects bugs at known locations, so by construction anything
-    reported anywhere else in the file is a false positive for this experiment.
-    Findings with no usable source mapping arrive as line 0 and can never match.
+    False means unmatched/unmapped; it never establishes a negative label.
     """
     if line <= 0 or not bug_lines:
         return False
@@ -443,149 +440,34 @@ def write_fp_report(
     solc_choices: Dict[str, str],
     line_stats: Dict[str, Tuple[int, int]],
 ) -> Dict[str, Any]:
-    """Write data/fp_report.md and return the headline numbers."""
-    total = len(rows)
-    tp = sum(1 for verdict in verdicts if verdict)
-    fp = total - tp
-
-    per_detector: Dict[str, Counter] = defaultdict(Counter)
-    for row, verdict in zip(rows, verdicts):
-        bucket = per_detector[row["detector_id"]]
-        bucket["total"] += 1
-        bucket["tp" if verdict else "fp"] += 1
-
-    per_severity: Dict[str, Counter] = defaultdict(Counter)
-    for row, verdict in zip(rows, verdicts):
-        bucket = per_severity[row["severity"]]
-        bucket["total"] += 1
-        bucket["tp" if verdict else "fp"] += 1
-
-    lines: List[str] = []
-    lines.append("# Module A false positive report")
-    lines.append("")
-    lines.append(
-        "Static scan of a labeled corpus with Slither. A finding is scored a "
-        f"true positive when its line is within +/-{LINE_TOLERANCE} of a known "
-        "injected bug line for the same contract, and a false positive "
-        "otherwise. The corpus bugs were injected at recorded locations, so "
-        "every finding away from an injection site is a false positive by "
-        "construction."
-    )
-    lines.append("")
-
-    total_source_lines = sum(stats[0] for stats in line_stats.values())
-    total_labeled_lines = sum(stats[1] for stats in line_stats.values())
-
-    lines.append("## Corpus")
-    lines.append("")
-    lines.append("| metric | value |")
-    lines.append("| --- | ---: |")
-    lines.append(f"| contracts in corpus | {corpus_size} |")
-    lines.append(f"| contracts scanned | {len(scanned)} |")
-    lines.append(f"| contracts skipped | {len(skipped)} |")
-    lines.append(f"| source lines scanned | {total_source_lines} |")
-    lines.append(f"| labeled bug lines | {total_labeled_lines} |")
-    lines.append(
-        f"| labeled line coverage | {_rate(total_labeled_lines, total_source_lines)} |"
-    )
-    lines.append("")
-
-    lines.append("## Headline")
-    lines.append("")
-    lines.append("| metric | value |")
-    lines.append("| --- | ---: |")
-    lines.append(f"| total findings | {total} |")
-    lines.append(f"| true positives | {tp} |")
-    lines.append(f"| false positives | {fp} |")
-    lines.append(f"| overall false positive rate | {_rate(fp, total)} |")
-    lines.append("")
-
-    lines.append("## False positive rate by detector")
-    lines.append("")
-    lines.append("| detector_id | findings | TP | FP | FP rate |")
-    lines.append("| --- | ---: | ---: | ---: | ---: |")
-    for detector, bucket in sorted(
-        per_detector.items(), key=lambda item: (-item[1]["total"], item[0])
-    ):
-        lines.append(
-            f"| {detector} | {bucket['total']} | {bucket['tp']} | {bucket['fp']} | "
-            f"{_rate(bucket['fp'], bucket['total'])} |"
-        )
-    lines.append("")
-
-    lines.append("## False positive rate by severity")
-    lines.append("")
-    lines.append("| severity | findings | TP | FP | FP rate |")
-    lines.append("| --- | ---: | ---: | ---: | ---: |")
-    for severity in ("High", "Medium", "Low", "Info"):
-        bucket = per_severity.get(severity)
-        if not bucket:
-            continue
-        lines.append(
-            f"| {severity} | {bucket['total']} | {bucket['tp']} | {bucket['fp']} | "
-            f"{_rate(bucket['fp'], bucket['total'])} |"
-        )
-    lines.append("")
-
-    lines.append("## Skipped contracts")
-    lines.append("")
-    if skipped:
-        lines.append("| contract | reason |")
-        lines.append("| --- | --- |")
-        for name, reason in skipped:
-            lines.append(f"| {name} | {reason} |")
-    else:
-        lines.append("None. Every contract in the corpus compiled and scanned.")
-    lines.append("")
-
-    lines.append("## Compiler selected per contract")
-    lines.append("")
-    version_counts = Counter(solc_choices.values())
-    lines.append("| solc version | contracts |")
-    lines.append("| --- | ---: |")
-    for version, count in sorted(version_counts.items()):
-        lines.append(f"| {version} | {count} |")
-    lines.append("")
-
-    lines.append("## How to read this")
-    lines.append("")
-    lines.append(
-        "- Read the per detector table, not the aggregate. The aggregate is "
-        "driven by whichever detector happens to fire most often, and on this "
-        "corpus that is a style rule rather than a security rule."
-    )
-    lines.append(
-        "- Some true positive credit is incidental. The injected snippets "
-        "carry their own functions and state variables, so naming and style "
-        "rules that fire on them land inside the labeled window and score as "
-        "true positives even though they say nothing about the injected bug. "
-        "That pulls the overall rate down."
-    )
-    lines.append(
-        "- The security relevant rows are the ones Module B should rank on: "
-        "the reentrancy family, arbitrary send, unchecked calls. Rules that "
-        "fire on the untouched original contract body, such as compiler "
-        "version and interface rules, are the clean false positives."
-    )
-    lines.append(
-        "- Watch the labeled line coverage figure above. SolidiFI injects "
-        "densely, so a large share of every file is a labeled line and a "
-        "finding can match by position alone. The measured false positive rate "
-        "is therefore a lower bound: the true rate against a sparser ground "
-        "truth is higher. Module C exists precisely because line proximity is "
-        "not proof, and it should re-score these rows by execution."
-    )
-    lines.append("")
-
+    """Report annotation proximity; no precision or FPR without adjudication."""
+    if len(rows) != len(verdicts):
+        raise ValueError("finding/annotation lengths differ")
+    matched = sum(bool(v) for v in verdicts)
+    counts = defaultdict(Counter)
+    for row, overlap in zip(rows, verdicts):
+        counts[row["detector_id"]]["matched" if overlap else "unmatched"] += 1
+    lines = ["# Scanner annotation coverage", "",
+             "Location proximity is descriptive only, not a security verdict. "
+             "All findings remain unlabeled pending property/category adjudication. "
+             "Unmatched findings are not false positives. FPR and precision: unavailable.", "",
+             f"Corpus: {corpus_size}; scanned: {len(scanned)}; skipped: {len(skipped)}.",
+             f"Findings: {len(rows)}; overlap: {matched}; unmatched/unmapped: {len(rows)-matched}.",
+             f"Location tolerance: +/-{LINE_TOLERANCE} lines; category compatibility is not established.", "",
+             "| detector | overlap | unmatched/unmapped |", "| --- | ---: | ---: |"]
+    for detector, values in sorted(counts.items()):
+        lines.append(f"| {detector} | {values['matched']} | {values['unmatched']} |")
+    lines += ["", "## Exclusions", ""]
+    lines.extend(f"- {name}: {reason}" for name, reason in skipped)
+    lines += ["", "## Compiler choices", ""]
+    lines.extend(f"- {name}: {version}" for name, version in sorted(solc_choices.items()))
+    lines += ["", "## Source/annotation line counts", ""]
+    lines.extend(f"- {name}: source={counts[0]}, annotated={counts[1]}"
+                 for name, counts in sorted(line_stats.items()))
     out_path.parent.mkdir(parents=True, exist_ok=True)
     out_path.write_text("\n".join(lines), encoding="utf-8")
-
-    return {
-        "total": total,
-        "tp": tp,
-        "fp": fp,
-        "fp_rate": _rate(fp, total),
-    }
+    return {"total": len(rows), "annotation_overlap": matched,
+            "unmatched_or_unmapped": len(rows)-matched, "unlabeled": len(rows)}
 
 
 # ---------------------------------------------------------------------------
@@ -597,7 +479,7 @@ def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="python -m auditor.scan",
         description="Module A: scan a labeled Solidity corpus and measure the "
-        "static analyzer false positive rate.",
+        "static analyzer annotation coverage.",
     )
     parser.add_argument(
         "--corpus",
@@ -744,9 +626,7 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
 
         bug_lines = load_labels(labels_path)
         if not bug_lines:
-            skipped.append((contract, "no usable labels file"))
-            print(f"{prefix}: SKIP no usable labels file")
-            continue
+            print(f"{prefix}: no usable annotations; retaining unlabeled findings")
 
         verdicts = [is_true_positive(row["line"], bug_lines) for row in rows]
         all_rows.extend(rows)
@@ -757,7 +637,7 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
         tp_here = sum(1 for verdict in verdicts if verdict)
         print(
             f"{prefix}: solc {version} ({reason}), {len(rows)} findings, "
-            f"{tp_here} TP, {len(rows) - tp_here} FP"
+            f"{tp_here} annotation overlaps, {len(rows) - tp_here} unmatched/unmapped"
         )
 
         if not args.keep_raw:
@@ -791,9 +671,9 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
     print(f"  contracts scanned    : {len(scanned)}")
     print(f"  contracts skipped    : {len(skipped)}")
     print(f"  total findings       : {headline['total']}")
-    print(f"  true positives       : {headline['tp']}")
-    print(f"  false positives      : {headline['fp']}")
-    print(f"  overall FP rate      : {headline['fp_rate']}")
+    print(f"  annotation overlaps  : {headline['annotation_overlap']}")
+    print(f"  unlabeled findings   : {headline['unlabeled']}")
+    print("  precision / FPR      : unavailable without independent labels")
     print("-" * 62)
     print(f"  findings written to  : {findings_csv}")
     print(f"  report written to    : {fp_report}")
