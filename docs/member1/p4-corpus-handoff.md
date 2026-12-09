@@ -7,6 +7,15 @@ and counts are committed (`data/splits/`). Every number below is read from the r
 `family_stats.json`, `provenance.json`, `libs.json`, `data/splits/*`, `artifacts/p4b-pilot-20261209/pilot/report-*.json`).
 P4.1 figures ("before") are from the first P4.1 run (`e6bf073`) and its saved stats (`*.p41.json` next to the corpus).
 
+## P4.3b (2026-12-10, branch `blockchain/p4-benchmark-labels`): SolidiFI no longer forced to TEST
+
+`FORCED_TEST` is now SmartBugs Curated and verification/cases only; SolidiFI families go through the strata
+assignment like the rest (SolidiFI becomes a train / validation label source; 0 SolidiFI families share a family
+with a Curated or case source). Rebuilt `p4-splits.json` and the scan-set split labels: families train 116,038
+(70.00 %) / validation 24,835 (14.98 %) / test 24,898 (15.02 %); sources unchanged 542,630 / 116,830 / 116,741;
+forced-TEST families 174 (was 505); scan set same 100,000 rows, ids, order, hashes and families, 31,088 rows changed
+split (train 69,823 / validation 15,045 / test 15,132). Details: `docs/member1/p4-benchmark-labels-handoff.md`.
+
 ## P4.1d (2026-12-10, branch `blockchain/p4-split-strata`): family-size strata splits
 
 **Rule** (`data/p4_corpus.assign_splits`, seed 20261209): families are grouped into size strata by source count

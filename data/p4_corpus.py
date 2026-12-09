@@ -21,7 +21,8 @@ Definitions (stated in docs/member1/p4-corpus-handoff.md):
   import_status      none / resolvable / unresolved (data/p4_libs.py: pinned OpenZeppelin releases, or a
                      relative import of a file next to the source in its dataset)
   split              family-level, seeded, within family-size strata (1, 2-5, 6-50, 51-1000, >1000 sources):
-                     families containing a SmartBugs Curated, SolidiFI or verification/cases source are TEST;
+                     families containing a SmartBugs Curated or verification/cases source are TEST (SolidiFI
+                     families are assigned like the rest since P4.3b: SolidiFI is a train / validation label source);
                      inside each stratum the rest in seeded order (>1000: largest first), each into the split
                      furthest below its 70/15/15 target by the stratum's source count
 """
@@ -47,7 +48,7 @@ JACCARD = 0.8
 SHINGLE = 5
 NUM_PERM = 128
 BANDS, ROWS = 16, 8
-FORCED_TEST = ("smartbugs-curated", "solidifi", "amasca-cases")
+FORCED_TEST = ("smartbugs-curated", "amasca-cases")   # P4.3b: SolidiFI no longer forced (benchmark training labels)
 SIZE_BUCKETS = ((100, "lt100"), (300, "100-299"), (1000, "300-999"), (3000, "1000-2999"))
 FAMILY_CAP = 3
 SANCTUARY_ORDER = ("ethereum", "bsc", "polygon", "avalanche", "arbitrum", "fantom", "optimism")
@@ -258,8 +259,8 @@ def family_stratum(n: int) -> str:
 def assign_splits(family_datasets: Dict[str, Iterable[str]], seed: int = SEED,
                   sizes: Optional[Dict[str, int]] = None) -> Dict[str, str]:
     """Seeded family assignment within family-size strata (1, 2-5, 6-50, 51-1000, >1000 sources), so that both
-    family counts and source counts are close to 70/15/15. Families holding a SmartBugs Curated, SolidiFI or
-    verification/cases source go to test first (and count towards test in their stratum). Inside a stratum the
+    family counts and source counts are close to 70/15/15. Families holding a SmartBugs Curated or
+    verification/cases source go to test first (a SolidiFI family sharing a family with them stays test with it) (and count towards test in their stratum). Inside a stratum the
     rest are taken in seeded order u = sha256(f'{seed}:{family_id}') (in the >1000 stratum largest first, seeded
     ties, because a few very large families dominate its source count), each into the split furthest below its
     70/15/15 target by the stratum's source count (ties train, validation, test). Within a narrow size band
@@ -597,7 +598,8 @@ def splits_step(corpus: Path, seed: int = SEED) -> Dict:
     fam_pct = Counter(split.values())
     doc = {"schema": "amasca.p4-splits/v1", "seed": seed,
            "rule": "family-level, within family-size strata (1, 2-5, 6-50, 51-1000, >1000 sources): families "
-                   "containing smartbugs-curated, solidifi or amasca-cases sources are test; inside each stratum "
+                   "containing smartbugs-curated or amasca-cases sources are test (solidifi families are assigned like "
+                   "the rest); inside each stratum "
                    "the rest in seeded order u = sha256(f'{seed}:{family_id}') (>1000 stratum: largest first, "
                    "seeded ties), each into the split furthest below its 70/15/15 target by the stratum's "
                    "source count",

@@ -264,8 +264,19 @@ class Splits(unittest.TestCase):
         fams = dict(self.FAMS)
         fams.update({"fam-curated": ["disl", "smartbugs-curated"], "fam-solidifi": ["solidifi"],
                      "fam-case": ["amasca-cases", "smartbugs-wild"]})
+        fams["fam-solidifi-curated"] = ["solidifi", "smartbugs-curated"]
         s = P.assign_splits(fams)
-        self.assertEqual({s["fam-curated"], s["fam-solidifi"], s["fam-case"]}, {"test"})
+        self.assertEqual({s["fam-curated"], s["fam-case"], s["fam-solidifi-curated"]}, {"test"})
+        self.assertNotIn("solidifi", P.FORCED_TEST)   # P4.3b: SolidiFI alone is assigned like the rest
+
+    def test_solidifi_families_go_through_assignment(self):
+        fams = dict(self.FAMS)
+        sol = {f"fam-sol-{i:03d}": ["solidifi"] for i in range(400)}
+        fams.update(sol)
+        s = P.assign_splits(fams)
+        c = Counter(s[f] for f in sol)
+        self.assertGreater(c["train"], c["test"])
+        self.assertEqual(set(c), {"train", "validation", "test"})
 
     def test_size_aware_balance_with_large_families(self):
         # heavy-tailed synthetic corpus: many singletons, some mid-size, a few very large families
@@ -338,7 +349,7 @@ class SplitStrata(unittest.TestCase):
 
     def test_benchmark_and_case_families_forced_to_test(self):
         fams, sizes = self._corpus()
-        forced = {"x-curated": (["smartbugs-curated"], 1), "x-solidifi": (["solidifi", "disl"], 4),
+        forced = {"x-curated": (["smartbugs-curated"], 1), "x-solidifi": (["solidifi", "smartbugs-curated"], 4),
                   "x-case": (["amasca-cases"], 30), "x-big": (["disl", "smartbugs-curated"], 5000)}
         for f, (ds, n) in forced.items():
             fams[f], sizes[f] = ds, n
