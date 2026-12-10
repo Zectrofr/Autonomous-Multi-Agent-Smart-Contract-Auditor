@@ -1,0 +1,127 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Autonomous Smart Contract Auditor</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f3f6f8;color:#182844;font:15px/1.55 "Segoe UI",sans-serif}
+header{background:#10233e;color:#fff}header>div,main,nav{width:min(1180px,93%);margin:auto}
+header>div,.row{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px}
+header>div{padding:22px 0}.brand{font-size:21px;font-weight:750;letter-spacing:3px}.logo{color:#58e0bb}
+header small{color:#c6d3e2}nav{display:flex;overflow:auto;gap:24px}nav a{color:#c6d3e2;text-decoration:none;padding:12px 0;white-space:nowrap;border-bottom:3px solid transparent}
+nav a[aria-current]{border-color:#56dfbd;color:white}main{padding:30px 0 60px}
+h1,h2,p{margin:0 0 12px}h1{font-size:clamp(25px,4vw,36px);letter-spacing:-1px}h2{font-size:18px}
+p,small{color:#526580}small{font-size:13px}.tag{color:#007363;font:bold 12px monospace;letter-spacing:1px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,335px),1fr));gap:18px;margin:18px 0}
+article,.box{background:white;border:1px solid #dce3ed;border-radius:14px;padding:22px;min-width:0;overflow-wrap:anywhere}
+strong.big{display:block;font-size:34px;letter-spacing:-1px;font-variant-numeric:tabular-nums}
+button,select,input{border:1px solid #bdcada;background:white;color:#183550;border-radius:7px;padding:10px 12px;font:inherit;max-width:100%}
+button,select{cursor:pointer}button:hover{background:#e5f7f3}button:disabled{opacity:.5;cursor:default}
+.primary{background:#096d63;color:white;border-color:#096d63}.primary:hover{background:#09544f}
+.track{background:#eaf0f5;height:11px;border-radius:5px;margin:6px 0 16px;overflow:hidden}
+.fill{background:#128778;height:100%;border-radius:5px}.blue{background:#4a68ce}
+.scroll{overflow:auto;margin:15px 0}table{border-collapse:collapse;width:100%;font-size:14px;text-align:left}
+td,th{border-bottom:1px solid #e7edf2;padding:11px;vertical-align:top;max-width:390px;overflow-wrap:anywhere}
+th{background:#edf2f7;white-space:nowrap}td{min-width:95px}code{overflow-wrap:anywhere}summary{cursor:pointer;color:#175a90}
+.note{border-left:4px solid #cb882b;padding:12px 16px;background:#fff6e6;color:#634518;margin:16px 0}
+#search{flex:1;min-width:175px}details{padding:9px 0}a{color:#075b80}select{max-width:100%}
+@media(max-width:600px){article,.box{padding:14px}nav{gap:16px}header>div{padding:14px 0}.grid{gap:10px}}
+</style></head>
+<body><header><div><span class="brand"><span class="logo">◈</span> AMASCA</span><small>Smart contract audit • Research report</small><button id="download">↓ Download report</button></div>
+<nav id="nav"></nav></header><main id="view"></main>
+<script type="application/json" id="payload">__PAYLOAD__</script>
+<script>
+'use strict';
+const {data:d,downloads}=JSON.parse(document.getElementById('payload').textContent);
+const view=document.getElementById('view'), nav=document.getElementById('nav');
+const esc=x=>String(x??'Unavailable').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;');
+const fmt=x=>typeof x==='number'?x.toLocaleString('en-US',{maximumFractionDigits:4}):esc(x);
+const names={C1_xgboost:'XGBoost',C2_slice_gnn:'Slice GNN',random:'Random',severity:'Scanner severity'};
+function save(name){
+ const url=URL.createObjectURL(new Blob([name==='report.json'?JSON.stringify(d):downloads[name]],{type:'application/octet-stream'}));
+ const a=document.createElement('a');a.href=url;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
+}
+document.getElementById('download').onclick=()=>save('report.md');
+function table(head,rows){
+ return '<div class="scroll"><table><thead><tr>'+head.map(x=>'<th>'+esc(x)+'</th>').join('')+'</tr></thead><tbody>'+
+ rows.map(r=>'<tr>'+r.map(x=>'<td>'+fmt(x)+'</td>').join('')+'</tr>').join('')+'</tbody></table></div>';
+}
+function pairs(obj){
+ return table(['Measure','Value'],Object.entries(obj).map(([k,v])=>[k.replaceAll('_',' '),v&&typeof v==='object'?JSON.stringify(v):v]));
+}
+function panel(title,content){return '<article><h2>'+esc(title)+'</h2>'+content+'</article>'}
+function card(label,n,hint){return '<article><small>'+esc(label)+'</small><strong class="big">'+fmt(n)+'</strong><small>'+esc(hint)+'</small></article>'}
+function bars(items,max,blue=false){
+ return items.map(([name,n,note])=>'<div class="row"><span>'+esc(name)+'</span><b>'+fmt(n)+'</b></div>'+
+ (note?'<small>'+esc(note)+'</small>':'')+'<div class="track"><div class="fill '+(blue?'blue':'')+'" style="width:'+Math.max(0,Math.min(100,100*n/(max||1)))+'%"></div></div>').join('');
+}
+const bench=d.benchmark,scan=d.scan;
+function modelBars(key){
+ const values=Object.entries(bench.methods).map(([id,m])=>[names[id]||id,m[key]?.mean,m[key]?.ci95]);
+ return bars(values.sort((a,b)=>b[1]-a[1]).map(([name,v,ci])=>[name,v,ci?'95% interval '+ci.map(x=>x.toFixed(3)).join(' – '):'Interval unavailable']),1,true);
+}
+const caveat='<p class="note">Published Curated benchmark • Unmatched annotations were coded as zero. Scores measure annotation agreement. Independent security labels are evaluated separately.</p>';
+function overview(){
+ const statuses=Object.entries(scan.statuses);
+ return '<span class="tag">SCANNER COHORT</span><div class="grid">'+card('Findings',scan.findings,scan.cohort)+
+ card('Sources represented',scan.represented_sources,'Sources with observations')+card('High severity',scan.severity.High??(scan.severity.Unknown?null:0),'Scanner classification')+
+ '</div><div class="grid">'+panel('Scanner observations',bars(Object.entries(scan.severity).sort((a,b)=>b[1]-a[1]),scan.findings)+
+ '<a href="#findings">Explore all findings →</a>')+panel('Curated benchmark · PR-AUC',modelBars('pr_auc')+'<a href="#metrics">Compare rankings →</a>')+'</div>'+caveat+
+ panel('Scan funnel',statuses.length?pairs({...scan.statuses,scanned_fraction:scan.scanned_fraction,findings_per_scan:scan.findings_per_scan,timed:scan.timed,p50_seconds:scan.p50_seconds,p95_seconds:scan.p95_seconds}):
+ '<p>Only sources with findings are represented. Compile failures, zero-finding scans and timing require source-level scan outcomes.</p>');
+}
+function findings(){
+ const methods=Object.keys(d.findings[0]?.ranks||{});
+ const options=xs=>xs.map(x=>'<option>'+esc(x)+'</option>').join('');
+ view.innerHTML+='<article><div class="row"><input id="search" aria-label="Search findings" placeholder="Search source, rule, function or ID"><select id="severity" aria-label="Severity"><option value="">All severities</option>'+options(Object.keys(scan.severity))+'</select><select id="sort" aria-label="Order by">'+options(['Source','Line','Detector','Severity',...methods])+'</select><button id="direction">Ascending</button></div><div id="list"></div><div class="row"><button id="prev">Previous</button><span id="count" aria-live="polite"></span><button id="next">Next</button></div></article>';
+ const el=id=>document.getElementById(id);
+ let page=0,dir=1,filtered=[];
+ function draw(){
+ const start=page*25;
+ el('list').innerHTML=filtered.length?table(['Source','Line','Function','Rule','Severity',...methods,'Finding ID'],filtered.slice(start,start+25).map(r=>[r.path,r.line,r.function,r.detector,r.severity,...methods.map(m=>r.ranks[m]),r.id])):'<p>No matching findings.</p>';
+ el('count').textContent=(filtered.length?start+1:0)+'–'+Math.min(start+25,filtered.length)+' of '+filtered.length;
+ el('prev').disabled=!page;el('next').disabled=start+25>=filtered.length;
+ }
+ function refresh(){
+ const q=el('search').value.toLowerCase(),s=el('severity').value,k=el('sort').value;
+ const value=r=>({Source:r.path,Line:r.line,Detector:r.detector,Severity:['High','Medium','Low','Informational','Optimization','Unknown'].indexOf(r.severity)})[k]??r.ranks[k];
+ filtered=d.findings.filter(r=>(!s||s===r.severity)&&[r.path,r.id,r.function,r.detector,r.category,r.source].join(' ').toLowerCase().includes(q));
+ filtered.sort((a,b)=>dir*String(value(a)).localeCompare(String(value(b)),'en',{numeric:true}));page=0;draw();
+ }
+ for(const id of ['search','severity','sort'])el(id).oninput=refresh;
+ el('direction').onclick=()=>{dir*=-1;el('direction').textContent=dir===1?'Ascending':'Descending';refresh()};
+ el('prev').onclick=()=>{page--;draw()};el('next').onclick=()=>{page++;draw()};refresh();
+}
+function metrics(){
+ return panel('Curated test pool', '<p>'+fmt(bench.pool)+' observations · '+fmt(bench.families)+' families · '+fmt(bench.positive)+' matched · '+fmt(bench.negative)+' unmatched · '+fmt(bench.unknown)+' unknown</p>'+
+ (bench.max_mean_unknown_at_k?'<details><summary>Unknowns in the top 10–100 · maximum mean count</summary>'+pairs(bench.max_mean_unknown_at_k)+'</details>':'')+
+ '<p>Means with 95% intervals from '+fmt(bench.n_boot)+' paired family resamples. Slice graphs are approximate.</p><select aria-label="Ranking metric" id="metric">'+Object.keys(Object.values(bench.methods)[0]).filter(k=>!k.startsWith('unknown')).map(k=>'<option>'+esc(k)+'</option>').join('')+'</select><div id="plot"></div>'+caveat)+
+ (d.ranking_overlap?panel('Loaded rankings · shared findings by cutoff',pairs(d.ranking_overlap)):'')+
+ panel('Independent prediction metrics',d.prediction?Object.entries(d.prediction).map(([k,v])=>'<h2>'+esc(k)+'</h2>'+pairs(v)).join(''):'A frozen scored test pool and independently reviewed labels are required.');
+}
+function verification(){
+ const e=d.execution;
+ return panel('Historical demonstration · reported totals',pairs(d.historical_jobs)+'<p>The reported confirmation belongs to a reviewed fixture. Job counts and finding counts use different denominators.</p>')+
+ panel('Loaded execution export',e?pairs(Object.fromEntries(Object.entries(e).filter(([k])=>k!=='rows')))+table(['Attempt','Finding','Verdict','Reason','Manifest','Valid'],e.rows.map(r=>[r.attempt_id,r.finding_id,r.verdict,r.reason,r.evidence,r.valid])):'Supply the run’s attempt export and index for row-level verdicts and evidence references.');
+}
+function records(key,title){
+ return panel(title,d[key]?.length?d[key].map(r=>'<details><summary>'+esc(r.id??r.pair_id??r.incident_id)+' · '+esc(r.status??r.verdict??'Pair')+'</summary>'+pairs(r)+'</details>').join(''):'No records supplied for this report.');
+}
+function sources(){
+ return panel('Download',Object.keys(downloads).concat('report.json').map(x=>'<button data-save="'+x+'">'+x+'</button>').join(' '))+
+ panel('Scope and exclusions',d.limitations.map(x=>'<p>'+esc(x)+'</p>').join(''))+panel('Input fingerprints · SHA-256',pairs(d.provenance));
+}
+const pages={overview:['Overview',overview],findings:['Findings',findings],metrics:['Ranking & metrics',metrics],verification:['Verification',verification],
+ studies:['Studies',()=> (d.paired?pairs(d.paired):'')+records('robustness','Robustness pairs')+(d.replay_counts?pairs(d.replay_counts):'')+records('replay','Historical replay')],
+ registry:['Registry',()=>'<p>Exported public records. Chain state requires independent verification.</p>'+records('registry','Registry records')],
+ sources:['Data & downloads',sources]};
+function navigate(){
+ const key=Object.hasOwn(pages,location.hash.slice(1))?location.hash.slice(1):'overview';
+ nav.innerHTML=Object.entries(pages).map(([k,[name]])=>'<a href="#'+k+'" '+(k===key?'aria-current="page"':'')+'>'+name+'</a>').join('');
+ view.innerHTML='<h1>'+pages[key][0]+'</h1>';
+ const html=pages[key][1]();if(html)view.innerHTML+=html;
+ const select=document.getElementById('metric');
+ if(select){select.value='pr_auc';select.onchange=()=>document.getElementById('plot').innerHTML=modelBars(select.value);select.onchange()}
+ view.querySelectorAll('[data-save]').forEach(b=>b.onclick=()=>save(b.dataset.save));
+ window.scrollTo(0,0);
+}
+window.onhashchange=navigate;navigate();
+</script></body></html>
