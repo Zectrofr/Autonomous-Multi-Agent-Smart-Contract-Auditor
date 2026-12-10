@@ -112,6 +112,49 @@ class TrainedRanker(unittest.TestCase):
                  .read_text(encoding="utf-8").splitlines()]
         self.assertTrue(all(c["model_id"] == rep["ranker"]["model_id"] for c in cands))
 
+    def _registry(self, root: Path) -> Path:
+        """A registry whose promoted C1 entry is the tiny manifest (written with the registry's own append)."""
+        from triage import model_registry as MR
+        reg = root / "registry.json"
+        doc = json.loads(self.manifest.read_text(encoding="utf-8"))
+        pm = doc["pipeline_model"]
+        MR.append(reg, {"model_id": "C1:tiny/unmatched_as_0", "kind": "C1", "manifest": str(self.manifest),
+                        "manifest_sha256": file_sha256(self.manifest), "promoted": True, "parent": None,
+                        "pipeline_model": {k: pm[k] for k in ("path", "sha256", "seed", "rule")},
+                        "decision": {"rule_id": MR.BASELINE_RULE_ID, "compared_against": None, "reason": "test"}})
+        return reg
+
+    def test_pipeline_uses_promoted_registry_model(self):
+        models = self.dir / "models"
+        reg = self._registry(models)
+        st = ScanCtxStages(findings=[("solc-version", "Informational", "High"), ("reentrancy-eth", "High", "High")])
+        st.xgb_dir, st.models_root = None, models
+        rep = R.run(self.contract, run_id="t2", top_k=5, provider=None, stages=st, artifacts_root=self.dir / "a",
+                    targets=[], budget={"max_tries": 2, "time_s": 10})
+        src = rep["ranker"]["model_source"]
+        self.assertEqual(src["source"], "registry")
+        self.assertEqual(src["registry_model_id"], "C1:tiny/unmatched_as_0")
+        self.assertEqual(src["registry"], str(reg))
+        md = (self.dir / "a" / "t2" / "report.md").read_text(encoding="utf-8")
+        self.assertIn("Model source: registry", md)
+        self.assertIn("C1:tiny/unmatched_as_0", md)
+
+    def test_registry_model_with_changed_manifest_is_refused(self):
+        models = self.dir / "models"
+        self._registry(models)
+        self.manifest.write_text(self.manifest.read_text(encoding="utf-8") + " ", encoding="utf-8")
+        st = ScanCtxStages(findings=[("reentrancy-eth", "High", "High")])
+        st.xgb_dir, st.models_root = None, models
+        with self.assertRaises(ValueError):
+            st.find_xgb()
+
+    def test_no_registry_keeps_latest_manifest_rule_and_says_so(self):
+        st = ScanCtxStages(findings=[("reentrancy-eth", "High", "High")])
+        st.xgb_dir, st.models_root = None, self.dir / "models"
+        self.assertEqual(st.find_xgb(), self.manifest)     # P4.3c rule: latest manifest with a pipeline_model
+        self.assertEqual(st.model_source["source"], "latest-manifest")
+        self.assertIn("no model registry at", st.model_source["note"])
+
     def test_missing_model_falls_back_to_severity(self):
         st = StubStages(findings=[("reentrancy-eth", "High", "High")])   # xgb_dir points nowhere
         self.assertIsNone(st.find_xgb())

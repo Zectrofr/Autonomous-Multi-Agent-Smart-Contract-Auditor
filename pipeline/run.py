@@ -8,8 +8,10 @@ Stages, in order (each timed; status ok / failed / timeout / skipped):
   scan      compile + Slither -> Finding records (schema 0.1.0-proposal), plus recipe-declared seeds
             for targets whose source sha256 matches
   features  triage feature vectors per Finding
-  rank      trained XGBoost ranker if one exists (latest artifacts/models/*/manifest.json with a pipeline_model,
-            or --xgb-dir MANIFEST|DIR), else the scanner-severity baseline (named in the report)
+  rank      trained XGBoost ranker: --xgb-dir MANIFEST|DIR, else the promoted C1 model of
+            artifacts/models/registry.json (triage.model_registry), else (no registry) the latest
+            artifacts/models/*/manifest.json with a pipeline_model, else the scanner-severity baseline;
+            the model, its source and registry entry are named in the report
   select    top-k: the k best-ranked findings that have an approved target (source sha256 + category)
             become agent jobs; one job per target. Findings with no target are UNSUPPORTED_TARGET, the
             rest NOT_SCHEDULED. Neither is a negative.
@@ -360,6 +362,12 @@ def render_markdown(rep: Dict[str, Any]) -> str:
          f"- Ranker: **{rk.get('kind', 'none')}** `{rk.get('model_id')}`" + (f" ({rk['note']})" if rk.get("note") else ""),
          *([f"- Ranker manifest: `{rk['manifest']}` (model `{rk.get('model_path')}`, rule: {rk.get('selection_rule')})"]
            if rk.get("manifest") else []),
+         *([f"- Model source: {(rk.get('model_source') or {}).get('source')}: {(rk.get('model_source') or {}).get('note')}"
+            + (f"; registry `{rk['model_source']['registry']}` entry {rk['model_source']['registry_seq']} "
+               f"`{rk['model_source']['registry_model_id']}` (sha256 {rk['model_source']['registry_entry_sha256'][:16]}..., "
+               f"decision {rk['model_source']['decision']['rule_id']}: {rk['model_source']['decision']['reason']})"
+               if (rk.get("model_source") or {}).get("source") == "registry" else "")]
+           if rk.get("model_source") else []),
          f"- Top-k: {rep['top_k']}; model: {json.dumps(rep.get('provider'))}",
          f"- Findings: {rep['findings']}; jobs: {json.dumps((rep.get('jobs') or {}).get('states'))}", "",
          "## Stages", "", "| stage | status | ms | note |", "|---|---|---|---|"]

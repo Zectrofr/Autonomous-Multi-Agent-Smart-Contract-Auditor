@@ -261,7 +261,13 @@ def _git_head() -> Optional[str]:
 
 def run(run_id: str, models_root: Path, label_dir: Path, scan_dirs: Sequence[Path], index_path: Path,
         splits_path: Path, seeds=(0, 1, 2), epochs: int = 30, n_boot: int = 1000, threads: int = 4,
-        settings: Sequence[str] = tuple(SETTINGS), log=print) -> dict:
+        settings: Sequence[str] = tuple(SETTINGS), log=print, label_merge=None,
+        manifest_extra: Optional[dict] = None, schema: str = MANIFEST_SCHEMA) -> dict:
+    """Train and evaluate every setting; write <models_root>/<run_id>/manifest.json.
+
+    label_merge (P5 retrain): passed to ml_data.load_inputs, merges extra labels into the benchmark labels before
+    the split assembly. manifest_extra: extra top-level manifest fields. schema: the manifest schema (P5 candidates
+    use their own, so find_pipeline_model never picks an unreviewed candidate)."""
     import numpy as np
     import torch
     import torch_geometric
@@ -284,7 +290,7 @@ def run(run_id: str, models_root: Path, label_dir: Path, scan_dirs: Sequence[Pat
     paths = {"findings": label_dir / "findings.jsonl", "labels": label_dir / "labels.jsonl",
              "labels_meta": label_dir / "labels-meta.jsonl", "source_families": label_dir / "source-families.json",
              "splits": splits_path, "meta": inputs / "meta.jsonl", "graphs": inputs / "graphs.jsonl.gz"}
-    manifest = {"schema": MANIFEST_SCHEMA, "run_id": run_id,
+    manifest = {"schema": schema, "run_id": run_id,
                 "created_utc": _dt.datetime.now(_dt.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
                 "code_commit": _git_head(), "command": " ".join(sys.argv),
                 "input_paths": {k: str(v) for k, v in paths.items()},
@@ -300,12 +306,13 @@ def run(run_id: str, models_root: Path, label_dir: Path, scan_dirs: Sequence[Pat
                 "versions": {"python": sys.version.split()[0], "numpy": np.__version__, "xgboost": xgboost.__version__,
                              "torch": torch.__version__, "torch_geometric": torch_geometric.__version__},
                 "settings": {}}
+    manifest.update(manifest_extra or {})
     for setting in settings:
         mode = SETTINGS[setting]
         ts = time.time()
         findings, data, meta, input_report, _, source_families = ml_data.load_inputs(
             paths["findings"], paths["labels"], splits_path, paths["source_families"], paths["meta"],
-            "verifier,benchmark", mode)
+            "verifier,benchmark", mode, label_merge=label_merge)
         entry = {"benchmark_unmatched": mode, "label_report": input_report,
                  "label_counts": ml_data.label_counts(data), "models": {}, "metrics": {}}
         manifest["settings"][setting] = entry
@@ -352,7 +359,7 @@ def run(run_id: str, models_root: Path, label_dir: Path, scan_dirs: Sequence[Pat
     if manifest["settings"].get("unmatched_excluded", {}).get("trained") is False and \
             manifest["settings"].get(PIPELINE_SETTING, {}).get("trained"):
         manifest["settings"]["unmatched_excluded"]["evaluation_only"] = evaluate_positive_recall(
-            paths, splits_path, datasets, manifest, root, n_boot)
+            paths, splits_path, datasets, manifest, root, n_boot, label_merge)
     pm = manifest["settings"].get(PIPELINE_SETTING, {})
     if pm.get("trained"):
         manifest["pipeline_model"] = {
@@ -394,7 +401,7 @@ def evaluate_setting(findings, data, meta, datasets, fx, fg, seeds, n_boot) -> d
     return out
 
 
-def evaluate_positive_recall(paths, splits_path, datasets, manifest, root, n_boot) -> dict:
+def evaluate_positive_recall(paths, splits_path, datasets, manifest, root, n_boot, label_merge=None) -> dict:
     """unmatched_excluded has POSITIVE only (no negatives in any split): PR-AUC and precision are undefined, but
     recall@k of the positives and unknown@k are computable for rankers trained elsewhere (unmatched_as_0) and the
     baselines; BENCHMARK_UNMATCHED rows stay in the pool as unknown."""
@@ -402,7 +409,7 @@ def evaluate_positive_recall(paths, splits_path, datasets, manifest, root, n_boo
     from triage import ml_data
     findings, data, meta, _, _, source_families = ml_data.load_inputs(
         paths["findings"], paths["labels"], splits_path, paths["source_families"], paths["meta"],
-        "verifier,benchmark", "exclude")
+        "verifier,benchmark", "exclude", label_merge=label_merge)
     out = {"note": "models trained in unmatched_as_0; evaluated with BENCHMARK_UNMATCHED as unknown"}
     seeds = manifest["seeds"]
     for name, rows in pools(findings, data, datasets).items():
