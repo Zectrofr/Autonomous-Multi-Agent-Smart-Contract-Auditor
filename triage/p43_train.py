@@ -439,6 +439,61 @@ def find_pipeline_model(models_root: Path) -> Optional[Path]:
     return best[1] if best else None
 
 
+def score_with_manifest(manifest_path: Path, shared: List[dict], scan_ctx: Optional[dict]):
+    """Score pipeline Finding records with the manifest's pipeline_model (C1 XGBoost).
+
+    Features follow training exactly: each scanner Finding is re-derived from its Slither detector record with the
+    P4.2 scanner rule (pipeline_features) and gets detector impact / confidence, solc, the contract's line count and
+    its own source size. Findings without a detector record (recipe-declared seeds) are encoded as they are, with
+    no scanner metadata. Refuses a model file whose sha256 differs from the manifest. Returns (ranker info, scores)."""
+    import numpy as np
+    from xgboost import XGBClassifier
+    from triage.features import FindingEncoder
+    from triage.gnn.json_slice import detector_index
+    from triage.ml_data import file_sha256
+    doc = json.loads(Path(manifest_path).read_text(encoding="utf-8"))
+    pm = doc["pipeline_model"]
+    if file_sha256(pm["path"]) != pm["sha256"]:
+        raise ValueError(f"model file {pm['path']} does not match the sha256 in {manifest_path}")
+    enc = FindingEncoder(pm["encoder"]["min_count"], pm["encoder"]["max_vocab"])
+    enc.rules, enc.categories = list(pm["encoder"]["rules"]), list(pm["encoder"]["categories"])
+    if enc.feature_names() != pm["features"]:
+        raise ValueError("encoder in the manifest does not reproduce the trained feature names")
+    ctx = scan_ctx or {}
+    pf, text = {}, ""
+    if ctx.get("doc") is not None:
+        text = Path(ctx["target"]).read_text(encoding="utf-8", errors="replace")
+        pf = pipeline_features(ctx["doc"], ctx["source_id"], ctx["build_id"], ctx["version"], Path(ctx["target"]),
+                               ctx["solc"], text)
+    stats = pf.get("_stats") or {"sources": 1, "findings": 0}
+    rows, from_det = [], 0
+    for f in shared:
+        entry = None
+        ref = (f.get("scanner") or [{}])[0].get("raw_record_ref") or ""
+        if ref.startswith("scan/slither.stdout.json#/results/detectors/"):
+            entry = pf.get(detector_index(ref)[1])
+        if entry is not None:
+            from_det += 1
+            rows.append(enc.transform(entry["finding"], entry["meta"], stats))
+        else:
+            rows.append(enc.transform(f, detector_meta(f["finding_id"], None, ctx.get("solc"),
+                                                       line_count(text) if text else None), stats))
+    model = XGBClassifier()
+    model.load_model(str(pm["path"]))
+    scores = {}
+    if shared:
+        probs = model.predict_proba(np.array(rows, dtype=float))[:, 1]
+        scores = {f["finding_id"]: float(s) for f, s in zip(shared, probs)}
+    info = {"kind": "xgboost", "model_id": f"xgboost-ranker:v1 ({doc['run_id']}/{pm['setting']}/seed{pm['seed']})",
+            "model_path": pm["path"], "model_sha256": pm["sha256"], "manifest": str(manifest_path),
+            "run_id": doc["run_id"], "setting": pm["setting"], "seed": pm["seed"], "selection_rule": pm["rule"],
+            "features": "triage.p43_train.pipeline_features (P4.2 Finding derivation, detector metadata, "
+                        "stats_by=source)",
+            "findings_with_detector_features": from_det, "findings_without_detector": len(shared) - from_det,
+            "note": "trained ranking score (C1 XGBoost on benchmark labels, uncalibrated, not a probability)"}
+    return info, scores
+
+
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--run-id", required=True)

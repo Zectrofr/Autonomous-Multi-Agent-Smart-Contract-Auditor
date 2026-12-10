@@ -8,7 +8,8 @@ Stages, in order (each timed; status ok / failed / timeout / skipped):
   scan      compile + Slither -> Finding records (schema 0.1.0-proposal), plus recipe-declared seeds
             for targets whose source sha256 matches
   features  triage feature vectors per Finding
-  rank      trained XGBoost ranker if one exists, else the scanner-severity baseline (named in the report)
+  rank      trained XGBoost ranker if one exists (latest artifacts/models/*/manifest.json with a pipeline_model,
+            or --xgb-dir MANIFEST|DIR), else the scanner-severity baseline (named in the report)
   select    top-k: the k best-ranked findings that have an approved target (source sha256 + category)
             become agent jobs; one job per target. Findings with no target are UNSUPPORTED_TARGET, the
             rest NOT_SCHEDULED. Neither is a negative.
@@ -357,6 +358,8 @@ def render_markdown(rep: Dict[str, Any]) -> str:
          f"- Approved targets with this source sha256: "
          f"{', '.join(t['case_id'] + ' [' + str(t['review_status']) + ']' for t in c.get('matching_targets', [])) or 'none'}",
          f"- Ranker: **{rk.get('kind', 'none')}** `{rk.get('model_id')}`" + (f" ({rk['note']})" if rk.get("note") else ""),
+         *([f"- Ranker manifest: `{rk['manifest']}` (model `{rk.get('model_path')}`, rule: {rk.get('selection_rule')})"]
+           if rk.get("manifest") else []),
          f"- Top-k: {rep['top_k']}; model: {json.dumps(rep.get('provider'))}",
          f"- Findings: {rep['findings']}; jobs: {json.dumps((rep.get('jobs') or {}).get('states'))}", "",
          "## Stages", "", "| stage | status | ms | note |", "|---|---|---|---|"]
