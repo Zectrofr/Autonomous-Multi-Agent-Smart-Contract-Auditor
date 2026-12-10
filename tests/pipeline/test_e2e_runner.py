@@ -16,7 +16,7 @@ if str(ROOT) not in sys.path:
 from agent import jobs as J, records  # noqa: E402
 from agent.targets import Target, source_id  # noqa: E402
 from pipeline import run as R  # noqa: E402
-from pipeline.stages import FALLBACK_MODEL_ID, RealStages, shared_finding  # noqa: E402
+from pipeline.stages import FALLBACK_MODEL_ID, RealStages, ollama_warmup, shared_finding  # noqa: E402
 from schemas.proposal_validation import validate_proposal  # noqa: E402
 
 SRC = "pragma solidity ^0.4.24;\ncontract C { address owner; function f() public { owner = msg.sender; } }\n"
@@ -25,9 +25,11 @@ SRC = "pragma solidity ^0.4.24;\ncontract C { address owner; function f() public
 class StubStages(RealStages):
     """Real features / rank / export; stubbed scan, untested markers, jobs and registry."""
 
-    def __init__(self, *, job_errors=None, scan_error=None, scanner_status="findings", findings=None):
+    def __init__(self, *, job_errors=None, scan_error=None, scanner_status="findings", findings=None,
+                 warmup_error=None):
         super().__init__(xgb_dir=Path("Z:/no-such-model-dir"))
         self.calls = []
+        self.warmup_error = warmup_error
         self.job_errors = job_errors or {}
         self.scan_error = scan_error
         self.scanner_status = scanner_status
@@ -72,6 +74,12 @@ class StubStages(RealStages):
             p = run_dir / "pipeline" / "untested" / f"{e['finding_id'].replace(':', '_')}.json"
             p.parent.mkdir(parents=True, exist_ok=True)
             p.write_text(json.dumps(res), encoding="utf-8")
+
+    def warmup(self, provider):
+        self.calls.append("warmup")
+        if self.warmup_error:
+            raise self.warmup_error
+        return {"warmed": True, "model": "stub", "loads": [{"request": 1, "http": 200, "ms": 1}], "unloaded": []}
 
     def run_job(self, store, job_id, provider, finding, *, run_id, artifacts_root):
         self.calls.append(f"job:{job_id}")
@@ -127,7 +135,8 @@ class Wiring(Base):
         rep = self.go(st, [_target(self.contract, "k1", "access-control")])
         self.assertEqual([s["stage"] for s in rep["stages"]], list(R.STAGES))
         self.assertTrue(all(s["status"] == "ok" for s in rep["stages"]), rep["stages"])
-        self.assertEqual(st.calls, ["scan", "features", "rank", "untested", "job:job-001-k1", "evidence", "export"])
+        self.assertEqual(st.calls, ["scan", "features", "rank", "warmup", "untested", "job:job-001-k1", "evidence",
+                                    "export"])
         for f in self.lines("scan/findings.shared.jsonl"):
             validate_proposal("Finding", f)
         cands = self.lines("ranking/candidates.shared.jsonl")
@@ -167,6 +176,81 @@ class Wiring(Base):
         self.assertTrue(all(c["model_id"] == FALLBACK_MODEL_ID for c in cands))
         self.assertEqual(rep["rows"][0]["category"], "reentrancy")     # High impact first
         self.assertIn("fallback-baseline", (self.root / "t1" / "report.md").read_text(encoding="utf-8"))
+        self.assertEqual({s["stage"]: s["status"] for s in rep["stages"]}["warmup"], "skipped")   # no job
+        self.assertNotIn("warmup", st.calls)
+
+
+class Defaults(unittest.TestCase):
+    def test_ollama_model_defaults_to_14b(self):
+        self.assertEqual(R.DEFAULT_OLLAMA_MODEL, "qwen2.5-coder:14b")
+        self.assertEqual(R.parse_args(["--contract", "x.sol"]).model, "qwen2.5-coder:14b")
+        self.assertEqual(R.parse_args(["--contract", "x.sol", "--model", "qwen2.5-coder:7b"]).model,
+                         "qwen2.5-coder:7b")
+        self.assertIsNone(R.parse_args(["--contract", "x.sol", "--provider", "anthropic"]).model)
+
+
+class _Resp:
+    def __init__(self, code, body=None, text=""):
+        self.status_code, self._body, self.text = code, body or {}, text
+
+    def json(self):
+        return self._body
+
+
+class _FakeOllama:
+    """Scripted /api/ps and /api/generate answers; every request is logged."""
+
+    def __init__(self, loads, resident):
+        self.loads, self.resident, self.log = list(loads), resident, []
+
+    def get(self, url, timeout):
+        self.log.append(("GET", url, None))
+        return _Resp(200, {"models": self.resident})
+
+    def post(self, url, json, timeout):
+        self.log.append(("POST", url, json))
+        if json.get("keep_alive") == 0:
+            self.resident = [m for m in self.resident if m["name"] != json["model"]]
+            return _Resp(200)
+        code = self.loads.pop(0)
+        if code == 200:
+            self.resident = [{"name": json["model"], "size": 100, "size_vram": 60, "context_length": 8192}]
+        return _Resp(code, text="llama-server terminated" if code != 200 else "")
+
+
+class _Prov:
+    name, host, model = "ollama", "http://ollama.test", "qwen2.5-coder:14b"
+
+
+class Warmup(Base):
+    def test_unloads_other_model_retries_once_and_records_split(self):
+        fake = _FakeOllama([500, 200], [{"name": "qwen2.5-coder:7b", "size": 50, "size_vram": 50}])
+        out = ollama_warmup(_Prov(), http=fake, retry_wait_s=0)
+        self.assertEqual([u["model"] for u in out["unloaded"]], ["qwen2.5-coder:7b"])
+        self.assertEqual([x["http"] for x in out["loads"]], [500, 200])
+        self.assertTrue(out["warmed"] and out["retried"])
+        self.assertIn("llama-server", out["loads"][0]["error"])
+        self.assertEqual(out["resident"]["gpu_share"], 0.6)
+        self.assertEqual(out["resident"]["processor"], "40%/60% CPU/GPU")
+        loads = [b for m, _, b in fake.log if m == "POST" and b.get("keep_alive") != 0]
+        self.assertEqual(len(loads), 2)
+        self.assertEqual(loads[0]["options"]["num_ctx"], 8192)
+
+    def test_two_failed_loads_raise(self):
+        with self.assertRaises(RuntimeError):
+            ollama_warmup(_Prov(), http=_FakeOllama([500, 500], []), retry_wait_s=0)
+
+    def test_non_ollama_provider_is_a_no_op(self):
+        self.assertFalse(ollama_warmup(None, http=_FakeOllama([], []))["warmed"])
+
+    def test_failed_warmup_does_not_skip_or_decide_the_job(self):
+        st = StubStages(findings=[("access-control", "High", "High")], warmup_error=RuntimeError("HTTP 500"))
+        rep = self.go(st, [_target(self.contract, "k1", "access-control")])
+        status = {s["stage"]: s["status"] for s in rep["stages"]}
+        self.assertEqual(status["warmup"], "failed")
+        self.assertEqual(status["agent"], "ok")
+        self.assertIn("job:job-001-k1", st.calls)
+        self.assertEqual(rep["rows"][0]["outcome"]["verdict"], "UNCONFIRMED")   # the try itself decides
 
 
 class Unknowns(Base):

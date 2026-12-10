@@ -29,8 +29,7 @@ TIME_BUDGET_EXCEEDED or INFRA_ERROR / ENVIRONMENT_FAILURE), never a negative. A 
 zero findings. Joins are by source sha256 + category only.
 
 Note: `agent/run_agent.py` is retired on main (it exits 2 and points to the P3 pipeline), so the agent stage uses
-its successor `agent.bounded.run_job`. `data/p4_scan.py` is not on main yet, so the scan stage reuses `agent.scan`
-(the container scanner the P3/P5 demos used) instead.
+its successor `agent.bounded.run_job`. The scan stage reuses `agent.scan` (see the correction in the update below).
 
 ## Real demo (container mode, 2026-12-10)
 Contracts: `verification/cases/sb-multiowned/faulty.sol` (case `sb-multiowned.faulty`, AUTO_VALIDATED) and
@@ -98,3 +97,99 @@ Artifacts copied to `C:/MajorProject/AMASCA/artifacts/e2e-multiowned-{faulty,pat
 - Switch the scan stage to the stable `data/p4_scan` compile / Slither / findings helpers once they are on main.
 - Once verified labels exist, train the C1 ranker and re-run with `--xgb-dir`.
 - Run a 14B patched demo, and repeat the 7B faulty run with more seeds, to measure the model effect.
+
+## Update (branch `blockchain/e2e-defaults`): 14B default, model warm-up, demo pair
+
+### Defaults
+- `pipeline.run` now uses **`qwen2.5-coder:14b`** by default for the Ollama provider (`DEFAULT_OLLAMA_MODEL`);
+  7B only with `--model qwen2.5-coder:7b`. The `anthropic` provider still has no default model.
+- New stage **`warmup`** between `select` and `agent` (skipped when there is no agent job). Stage list:
+  source, scan, features, rank, select, warmup, agent, evidence, export, report.
+
+### INFRA_ERROR in the earlier 14B run: cause and fix
+Cause (Ollama 0.40.21 `server.log`, 2026-12-10 04:54-04:55): the 7B model was still resident (`available="2.2 GiB"`
+of 7.9 GiB VRAM). Ollama evicted it to load the 14B model (predicted 9.9 GiB, so 28/49 layers on the GPU). About
+5 s after the eviction, the new llama-server crashed during its warm-up pass in the CUDA flash-attention kernel
+(`CUDA error: shared object initialization failed`, `ggml_cuda_flash_attn_ext_mma_f16_case`), exit 0xc0000409, and
+the agent's first `/api/chat` got HTTP 500. The next load (same settings, 5 s later) worked. So it is a transient
+first-load failure right after an eviction (RTX 5070 Laptop, 8 GB), not a model or prompt problem.
+
+Fix (`pipeline/stages.py: ollama_warmup`): before the first job the runner unloads any other resident model
+(`keep_alive: 0`), then loads the agent model with `/api/generate` (empty prompt, `keep_alive: 30m`, the
+provider's `num_ctx` 8192 so the first agent call does not reload it). A failed load is retried once after 5 s.
+Every request (HTTP code, ms, error text), the unloaded models and the `/api/ps` GPU/CPU split are written to the
+`warmup` stage record in `report.json`. Two failed loads make the stage `failed`; the agent stage still runs and
+each LLM failure there stays INFRA_ERROR (never a negative). No per-call retry was added inside the agent:
+`agent.bounded` already records an LLM HTTP 500 as an INFRA_ERROR try that does not count, and goes on.
+
+Check: before the first demo run the 7B model was loaded on purpose (`100% GPU`, the earlier condition). The
+warm-up unloaded it and loaded 14B in **1 request** (HTTP 200, 18.3 s). No INFRA_ERROR in any of the 4 runs.
+
+### Demo pair, 14B, container mode (2026-12-10, run one after another, BelowNormal priority)
+Ollama placement during every run (`ollama ps` sampled every 15 s, and `/api/ps` in each report):
+`qwen2.5-coder:14b 10 GB 43%/57% CPU/GPU, context 8192` (6.16 of 10.8 GB in VRAM). So the model ran split over
+GPU and CPU, not fully on the GPU.
+
+| run | contract (case, review status) | tries | outcome |
+|---|---|---|---|
+| `e2e14-multiowned-faulty` | sb-multiowned faulty (AUTO_VALIDATED) | t1 COMPLETED / CONFIRMED / PROPERTY_VIOLATION_REPLAYED | **CONFIRMED** (as expected) |
+| `e2e14-multiowned-patched` | sb-multiowned patched (AUTO_VALIDATED) | t1-t3 COMPLETED / UNCONFIRMED / NO_VIOLATION_ESTABLISHED | **UNCONFIRMED / NO_VIOLATION_ESTABLISHED** (as expected) |
+| `e2e14-unprotected0-faulty` | sb-unprotected0 faulty (AUTO_VALIDATED) | t1 COMPLETED / CONFIRMED / PROPERTY_VIOLATION_REPLAYED | **CONFIRMED** (as expected) |
+| `e2e14-unprotected0-patched` | sb-unprotected0 patched (AUTO_VALIDATED) | t1-t3 COMPLETED / UNCONFIRMED / NO_VIOLATION_ESTABLISHED | **UNCONFIRMED / NO_VIOLATION_ESTABLISHED** (as expected) |
+
+All other findings (Slither solc-version / naming-convention; 4 per file, 5 on unprotected0 patched) have no
+approved target: UNSUPPORTED_TARGET, no verdict. Every run: registry 1 record, `verify` ok=True; AttemptResult schema
+check 5/5, 5/5, 5/5, 6/6 ok. Both CONFIRMED bundles (`verification/job-005-sb-multiowned.faulty.t1`,
+`verification/job-005-sb-unprotected0.faulty.t1`) pass `python -m evidence.validate`: VALID. The patched results
+are honest non-confirmations within 3 tries, not safety claims.
+
+Time per stage (ms, from each `report.json`):
+
+| stage | multiowned faulty | multiowned patched | unprotected0 faulty | unprotected0 patched |
+|---|---|---|---|---|
+| source | 18 | 18 | 10 | 16 |
+| scan (compile + Slither) | 25,360 | 5,027 | 2,825 | 2,677 |
+| features | 4 | 4 | 4 | 3 |
+| rank | 5 | 5 | 4 | 5 |
+| select | 9 | 10 | 7 | 9 |
+| warmup | 24,669 (unload 7B + load 14B 18,282) | 6,421 (load 2,093, already resident) | 6,309 (2,064) | 6,334 (2,051) |
+| agent (total) | 71,038 | 161,539 | 29,715 | 148,192 |
+| - of which verifier | 29,561 | 79,087 | 14,206 | 103,387 |
+| - agent excl. verifier (LLM etc.) | 41,453 | 82,428 | 15,488 | 44,781 |
+| evidence (report + registry + verify) | 16,288 | 7,108 | 9,510 | 20,705 |
+| export | 95 | 39 | 27 | 55 |
+| report | 10 | 9 | 19 | 9 |
+| LLM calls / tokens | 1 / 1,564 | 3 / 4,668 | 1 / 1,278 | 3 / 4,043 |
+
+The first scan (25.4 s) includes a cold container start. About 4 s of each warm-up stage is outside the load request
+(the `/api/ps` calls, the 7B unload in run 1, client start-up); it was not broken down further.
+
+Artifacts copied to `C:/MajorProject/AMASCA/artifacts/e2e14-{multiowned,unprotected0}-{faulty,patched}/`
+(gitignored); the `ollama ps` samples are in `e2e14-multiowned-faulty/ollama-ps-samples.log`.
+
+### Scanner: correction to the earlier note
+The earlier note said `data/p4_scan.py` is not on main. It is (PR #29 and #31 merged). The pipeline still uses
+`agent.scan` (`_run_slither` in the pinned container image, pinned solc, raw JSON kept). `data/p4_scan.py` is the
+corpus-scale host scanner (work list from the P4 scan sets and corpus index, worker pool, supervisor); its
+`_compile` / `_findings` / `scan_one` helpers take corpus items, so switching the single-contract stage to them is
+not a one-line change. Left as a next step.
+
+### Tests (real output, `.venv` Python 3.11)
+- `python -m unittest discover -s tests/pipeline` -> `Ran 12 tests in 0.369s` `OK` (5 new: 14B default / explicit 7B
+  / anthropic no default; warm-up unloads another model, retries once after HTTP 500, records the GPU/CPU split and
+  num_ctx; two failed loads raise; non-Ollama provider is a no-op; a failed warm-up does not skip or decide the job;
+  warm-up skipped when there is no job).
+- `tests/agents` (container mode, `AMASCA_REQUIRE_TOOLCHAIN=1`): `Ran 62 tests in 423.365s` `OK (skipped=1)`
+- No file under verification/, contracts/ or evidence/ changed, so `verification.lock --check` and tests/blockchain
+  were not re-run.
+
+### Limitations
+- One run per contract (seed 7): the 14B CONFIRMED on t1 twice is not a rate estimate.
+- The warm-up fix was checked once against the earlier condition (7B resident); the CUDA crash itself was not
+  reproduced in this run, so the retry path is covered by the unit test only.
+- 14B does not fit the 8 GB GPU at num_ctx 8192 (43% CPU), so LLM calls are slower than a full-GPU model.
+
+### Next
+- Switch the scan stage to `data/p4_scan` helpers (single-contract entry point needed).
+- Once verified labels exist, train the C1 ranker and re-run with `--xgb-dir`.
+- More seeds per contract for 7B vs 14B rates.
