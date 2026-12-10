@@ -89,7 +89,7 @@ def plan_stage(run_dir: Path, run_id: str, findings: List[Dict], targets, *, max
         else:
             n_selected += 1
             taken_cases[t.case_id] = f["finding_id"]
-            entry.update(decision="job", job_id=f"job-{rank:03d}-{t.case_id}", recipe=_rel(t.recipe_path))
+            entry.update(decision="job", job_id=f"job-{rank:03d}-{t.case_id.replace('~', '--')}", recipe=_rel(t.recipe_path))
         candidates.append(records.ranked(
             finding_id=f["finding_id"], model_id=heuristic.MODEL_ID, score=score,
             score_semantics=heuristic.SCORE_SEMANTICS, rank=rank,
