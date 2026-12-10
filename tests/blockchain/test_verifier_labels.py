@@ -245,7 +245,7 @@ class LabelRuleTests(unittest.TestCase):
         self.assertEqual(d["family_id"], "fam:smartbugs:multiowned")
 
 
-def fake_target(tmp: Path, case: str, kind: str, side: str) -> Target:
+def fake_target(tmp: Path, case: str, kind: str, side: str, reviewed: bool = True) -> Target:
     src = tmp / "src" / f"{case}.{side}.sol"
     src.parent.mkdir(parents=True, exist_ok=True)
     src.write_text(f"// {case} {side}\n", encoding="utf-8")
@@ -253,7 +253,8 @@ def fake_target(tmp: Path, case: str, kind: str, side: str) -> Target:
     return Target(case_id=cid, recipe_path=tmp / f"{cid}.json", property_id="ACCESS-INTEGRITY-02",
                   category="access-control", source_path=src, source_id=source_id(src), contract="C",
                   variant=side, seed_finding_id=f"case:access-control:{case}:{side}", kind=kind,
-                  reviewed=True, family_id="fam:t:" + case, review_status="AUTO_VALIDATED")
+                  reviewed=reviewed, family_id="fam:t:" + case,
+                  review_status="AUTO_VALIDATED" if reviewed else "UNREVIEWED")
 
 
 class BatchTests(unittest.TestCase):
@@ -303,13 +304,22 @@ class BatchTests(unittest.TestCase):
         self.assertFalse((self.root / "b-dry").exists())
         self.assertEqual(self.calls, [])
 
-    def test_dry_run_real_targets(self):
-        real = load_targets(include_variants=True)
+    def dry(self, *extra, targets=None):
         out = io.StringIO()
         with contextlib.redirect_stdout(out):
-            B.main(["--run-id", "b-dry", "--dry-run", "--artifacts-root", str(self.root)])
+            B.main(["--run-id", "b-dry", "--dry-run", "--artifacts-root", str(self.root), *extra], targets=targets)
         text = out.getvalue()
-        summary = json.loads(text[text.index("{"):])
+        return json.loads(text[text.index("{\n"):]), text
+
+    def test_dry_run_real_targets(self):
+        real = load_targets(include_variants=True)
+        acc, _ = self.dry()
+        self.assertTrue(acc["accepted_only"])
+        self.assertEqual(acc["selected"]["total"], sum(1 for t in real if t.reviewed))
+        self.assertEqual(acc["skipped_unaccepted"]["total"], sum(1 for t in real if not t.reviewed))
+        self.assertEqual(acc["selected"]["accepted_recipe"], acc["selected"]["total"])
+        summary, _ = self.dry("--all-targets")
+        self.assertEqual(summary["skipped_unaccepted"]["total"], 0)
         self.assertEqual(summary["total"], len(real))
         sides = summary["by_kind_side"]
         for kind in ("case", "variant"):
@@ -339,6 +349,31 @@ class BatchTests(unittest.TestCase):
         self.assertEqual(s2["labels"]["counts"]["by_label_value"], {"POSITIVE": 3, "NEGATIVE_SCOPE": 0, "UNLABELED": 1})
         saved = json.loads((self.root / "b1" / "batch-summary.json").read_text(encoding="utf-8"))
         self.assertEqual(saved["status_counts"], {"exported": 4})
+
+    def test_accepted_only_filter(self):
+        self.targets += [fake_target(self.tmp, "u1", "case", "faulty", reviewed=False),
+                         fake_target(self.tmp, "u1", "case", "patched", reviewed=False),
+                         fake_target(self.tmp, "u1~v1", "variant", "patched", reviewed=False)]
+        s = self.batch()                                    # default: accepted only
+        self.assertEqual(sorted(self.calls), ["c1.faulty", "c1.patched", "c1~v1.faulty", "fx.faulty"])
+        self.assertTrue(s["accepted_only"])
+        sk = s["skipped_unaccepted"]
+        self.assertEqual(sk["total"], 3)
+        self.assertEqual(sk["by_kind_side"], {"case/faulty": 1, "case/patched": 1, "variant/patched": 1})
+        self.assertEqual(sorted(sk["targets"]), ["u1.faulty", "u1.patched", "u1~v1.patched"])
+        self.assertNotIn("u1.faulty", {e["target"] for e in s["entries"]})
+        saved = json.loads((self.root / "b1" / "batch-summary.json").read_text(encoding="utf-8"))
+        self.assertEqual(saved["skipped_unaccepted"]["total"], 3)
+        self.calls.clear()
+        s2 = B.run_batch("b2", settings={"model": "mock"}, run_fn=self.mock_run, targets=self.targets,
+                         artifacts_root=self.root, build_labels=False, accepted_only=False, log=lambda *_: None)
+        self.assertEqual(len(self.calls), 7)
+        self.assertEqual(s2["skipped_unaccepted"]["total"], 0)
+        acc, text = self.dry(targets=self.targets)
+        self.assertEqual((acc["selected"]["total"], acc["skipped_unaccepted"]["total"]), (4, 3))
+        self.assertEqual(text.count("\nskip  "), 3)
+        allt, _ = self.dry("--all-targets", targets=self.targets)
+        self.assertEqual((allt["selected"]["total"], allt["skipped_unaccepted"]["total"]), (7, 0))
 
     def test_limit_and_settings_guard(self):
         s = self.batch(limit=1, build_labels=False)

@@ -2,10 +2,14 @@
 
     python -m pipeline.batch --run-id ID [--provider ollama] [--model qwen2.5-coder:14b] [--seed N]
                              [--limit N] [--dry-run] [--top-k 5] [--max-tries 3] [--time-s 180]
-                             [--kinds fixture,case,variant] [--artifacts-root DIR] [--labels-root DIR] [--no-labels]
+                             [--kinds fixture,case,variant] [--accepted-only (default) | --all-targets]
+                             [--artifacts-root DIR] [--labels-root DIR] [--no-labels]
 
 Targets (agent.targets.load_targets(include_variants=True)): the P1 fixture recipes, every base case and every
-accepted (pinned or accepted) paired variant, faulty and patched side each. Each target's contract runs
+accepted (pinned or accepted) paired variant, faulty and patched side each. By default (--accepted-only)
+only targets whose recipe review is accepted run (verification.recipe.reviewed: REVIEWED or AUTO_VALIDATED via
+review_accepted; v1 fixture recipes count as reviewed); the others are skipped and counted by kind and side in
+batch-summary.json (skipped_unaccepted). --all-targets runs every approved target. Each target's contract runs
 through pipeline.run as its own run, written to artifacts/<ID>/<target>/ (report.json, export/, ...). The
 full target list is passed to every run, so a variant's contract joins its own recipe by source sha256.
 
@@ -59,15 +63,22 @@ def target_name(t: Target) -> str:
     return re.sub(r"[^A-Za-z0-9._~-]", "_", t.case_id)
 
 
-def enumerate_targets(targets: Optional[List[Target]] = None, kinds: Optional[List[str]] = None) -> List[Target]:
+def enumerate_targets(targets: Optional[List[Target]] = None, kinds: Optional[List[str]] = None,
+                      accepted_only: bool = False) -> List[Target]:
     tg = targets if targets is not None else load_targets(include_variants=True)
-    out = [t for t in tg if kinds is None or t.kind in kinds]
+    out = [t for t in tg if (kinds is None or t.kind in kinds) and (t.reviewed or not accepted_only)]
     out.sort(key=lambda t: (KIND_ORDER.get(t.kind, 9), t.case_id))
     names = Counter(target_name(t) for t in out)
     dup = [n for n, c in names.items() if c > 1]
     if dup:
         raise ValueError(f"target names collide: {dup}")
     return out
+
+
+def skipped_unaccepted(targets: List[Target], kinds: Optional[List[str]], accepted_only: bool) -> List[Target]:
+    if not accepted_only:
+        return []
+    return [t for t in enumerate_targets(targets, kinds) if not t.reviewed]
 
 
 def counts(targets: List[Target]) -> Dict[str, Any]:
@@ -107,7 +118,7 @@ def _entry(t: Target) -> Dict[str, Any]:
 
 def run_batch(run_id: str, *, settings: Dict[str, Any], provider=None, stages=None,
               run_fn: Optional[Callable[..., Dict[str, Any]]] = None, targets: Optional[List[Target]] = None,
-              kinds: Optional[List[str]] = None, limit: Optional[int] = None,
+              kinds: Optional[List[str]] = None, limit: Optional[int] = None, accepted_only: bool = True,
               artifacts_root: Optional[Path] = None, labels_root: Optional[Path] = None, build_labels: bool = True,
               top_k: int = 5, budget: Optional[Dict[str, Any]] = None,
               label_kwargs: Optional[Dict[str, Any]] = None, log=print) -> Dict[str, Any]:
@@ -115,7 +126,8 @@ def run_batch(run_id: str, *, settings: Dict[str, Any], provider=None, stages=No
     root = Path(artifacts_root) if artifacts_root else DEFAULT_ARTIFACTS
     batch_dir = root / run_id
     all_targets = targets if targets is not None else load_targets(include_variants=True)
-    todo = enumerate_targets(all_targets, kinds)
+    todo = enumerate_targets(all_targets, kinds, accepted_only)
+    skipped = skipped_unaccepted(all_targets, kinds, accepted_only)
     summary_path = batch_dir / SUMMARY_NAME
 
     prior: Dict[str, Any] = {}
@@ -127,6 +139,9 @@ def run_batch(run_id: str, *, settings: Dict[str, Any], provider=None, stages=No
     entries: Dict[str, Dict[str, Any]] = {e["target"]: e for e in prior.get("entries", [])}
     summary: Dict[str, Any] = {"schema": BATCH_SCHEMA, "run_id": run_id, "settings": settings,
                                "started_at": prior.get("started_at") or _now(), "targets": counts(todo),
+                               "accepted_only": accepted_only,
+                               "skipped_unaccepted": {**counts(skipped),
+                                                      "targets": [target_name(t) for t in skipped]},
                                "entries": [], "labels": prior.get("labels")}
 
     def save() -> None:
@@ -216,6 +231,11 @@ def build_parser() -> argparse.ArgumentParser:
     ap.add_argument("--time-s", type=float, default=DEFAULT_BUDGET["time_s"])
     ap.add_argument("--max-tokens", type=int, default=DEFAULT_BUDGET["max_tokens"])
     ap.add_argument("--kinds", default="fixture,case,variant")
+    sel = ap.add_mutually_exclusive_group()
+    sel.add_argument("--accepted-only", dest="all_targets", action="store_false", default=False,
+                     help="default: run only targets whose recipe review is accepted")
+    sel.add_argument("--all-targets", dest="all_targets", action="store_true",
+                     help="also run targets with an unaccepted (UNREVIEWED) recipe")
     ap.add_argument("--artifacts-root", type=Path, default=None)
     ap.add_argument("--labels-root", type=Path, default=None)
     ap.add_argument("--no-labels", action="store_true")
@@ -230,28 +250,37 @@ def main(argv=None, *, targets: Optional[List[Target]] = None) -> int:
     kinds = [k.strip() for k in a.kinds.split(",") if k.strip()]
     root = a.artifacts_root or DEFAULT_ARTIFACTS
     all_targets = targets if targets is not None else load_targets(include_variants=True)
-    todo = enumerate_targets(all_targets, kinds)
+    accepted_only = not a.all_targets
+    todo = enumerate_targets(all_targets, kinds, accepted_only)
+    skipped = skipped_unaccepted(all_targets, kinds, accepted_only)
     if a.dry_run:
         done = [t for t in todo if has_export(root / a.run_id / target_name(t))]
         for t in todo:
             mark = "done" if t in done else "todo"
             print(f"{mark}  {t.kind:8s} {t.variant:8s} {target_name(t):48s} {t.review_status or '-':15s} {_rel(t.source_path)}")
+        for t in skipped:
+            print(f"skip  {t.kind:8s} {t.variant:8s} {target_name(t):48s} {t.review_status or '-':15s} (recipe review not accepted)")
         c = counts(todo)
-        print(json.dumps({**c, "already_exported": len(done), "would_run": len(todo) - len(done)
-                          if a.limit is None else min(a.limit, len(todo) - len(done))}, indent=2))
+        print(json.dumps({**c, "accepted_only": accepted_only, "selected": c,
+                          "skipped_unaccepted": counts(skipped), "already_exported": len(done),
+                          "would_run": len(todo) - len(done) if a.limit is None
+                          else min(a.limit, len(todo) - len(done))}, indent=2))
         return 0
     from agent.providers import make_provider
     from pipeline.stages import RealStages
     provider = (make_provider(a.provider, a.model, seed=a.seed) if a.provider == "ollama"
                 else make_provider(a.provider, a.model))
     settings = {"provider": a.provider, "model": a.model, "seed": a.seed, "top_k": a.top_k,
-                "max_tries": a.max_tries, "time_s": a.time_s, "max_tokens": a.max_tokens, "kinds": kinds}
+                "max_tries": a.max_tries, "time_s": a.time_s, "max_tokens": a.max_tokens, "kinds": kinds,
+                "accepted_only": accepted_only}
     summary = run_batch(a.run_id, settings=settings, provider=provider,
                         stages=RealStages(None, DEFAULT_ARTIFACTS / "models"), targets=all_targets, kinds=kinds,
-                        limit=a.limit, artifacts_root=a.artifacts_root, labels_root=a.labels_root,
+                        accepted_only=accepted_only, limit=a.limit, artifacts_root=a.artifacts_root, labels_root=a.labels_root,
                         build_labels=not a.no_labels, top_k=a.top_k,
                         budget={"max_tries": a.max_tries, "time_s": a.time_s, "max_tokens": a.max_tokens})
-    print(json.dumps({"run_id": a.run_id, "status_counts": summary.get("status_counts"),
+    print(json.dumps({"run_id": a.run_id, "selected": summary["targets"],
+                      "skipped_unaccepted": {k: v for k, v in summary["skipped_unaccepted"].items() if k != "targets"},
+                      "status_counts": summary.get("status_counts"),
                       "labels": summary.get("labels")}, indent=2))
     return 0 if not any(e["status"] == "crashed" for e in summary["entries"]) else 1
 
