@@ -65,6 +65,9 @@ Registry `C:/MajorProject/AMASCA/artifacts/models/registry.json`, 2 entries, fro
   promotion-v1 promoted C1 and C2 (delta +0.0000). Synthetic numbers only, not results.
 
 ## Limitations
+
+- **C2 promotion margin (owner decision: rule kept as written).** The C2 baseline validation PR-AUC is 1.000, so a C2 candidate is promoted only at 0.990 or higher. `promotion-v1` leaves C2 almost no margin; this is accepted, not a defect.
+- **Verifier labels are test-only (owner decision).** Verifier labels come from case and fixture contracts, which are not rows of the benchmark findings table, and the positives so far sit in test-split families. They contribute 0 training rows by design (no leakage). Next upgrade: generated recipes for scanned train-split corpus contracts (reentrancy and access-control property families), so the verifier can produce train-split labels.
 - C2 baseline validation PR-AUC is 1.000 (optimistic, selection on validation), so a C2 candidate needs >= 0.990.
 - Verifier labels change the validation label set; the decision compares seed-mean validation PR-AUC on each run's
   own validation labels (same family split). Label counts of both are stored in the decision record.
