@@ -109,3 +109,7 @@ When the run ends: funnel counts (compiled / scanned / findings per split and pe
 Get-ScheduledTask AMASCA-P4-Scan | Get-ScheduledTaskInfo
 ```
 Never stop the scan by killing python processes by name; use `stop`.
+
+### Tests (real output)
+- `tests.data.test_p4_scan`: Ran 15 tests, OK (6 new: task-run launch / HOLD / DONE / live supervisor / stale pid / stop writes HOLD, plus the DONE marker).
+- `tests/data`: Ran 169 tests, OK (skipped=1).
