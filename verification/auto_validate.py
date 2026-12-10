@@ -227,8 +227,10 @@ def rerun(run_id: str, artifacts_root: Optional[Path] = None) -> List[Dict[str, 
 def main(argv: List[str]) -> int:
     ap = argparse.ArgumentParser(prog="python -m verification.auto_validate")
     sub = ap.add_subparsers(dest="cmd", required=True)
-    sub.add_parser("check")
-    sub.add_parser("apply")
+    for name in ("check", "apply"):
+        sp = sub.add_parser(name)
+        sp.add_argument("--seed-runs", default=",".join(SEED_RUNS),
+                        help="comma-separated agent run ids used for the all_seeds criterion")
     rr = sub.add_parser("rerun")
     rr.add_argument("--run-id", required=True)
     a = ap.parse_args(argv)
@@ -239,7 +241,7 @@ def main(argv: List[str]) -> int:
         write_canonical(out, {"run_id": a.run_id, "policy": POLICY, "attempts": rows})
         print(out.relative_to(REPO_ROOT).as_posix())
         return 0
-    report = check()
+    report = check(runs=[r for r in a.seed_runs.split(",") if r])
     for c in report["cases"]:
         print(f"{c['case_id']:32s} {'QUALIFIES' if c['qualifies'] else 'no':9s} failed: {','.join(c['failed']) or '-'}")
     if a.cmd == "apply":

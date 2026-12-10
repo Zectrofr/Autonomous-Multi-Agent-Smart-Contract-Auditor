@@ -122,11 +122,19 @@ def record_untested(run_dir: Path, run_id: str, plan: Dict[str, Any], targets, a
 
 def run_pipeline(run_id: str, provider: Provider, *, artifacts_root: Optional[Path] = None,
                  max_jobs: int = 4, budget: Optional[Dict[str, Any]] = None, max_retries: int = 2,
-                 use_scanner: bool = True, use_seeds: bool = True, use_cases: bool = True) -> Dict[str, Any]:
+                 use_scanner: bool = True, use_seeds: bool = True, use_cases: bool = True,
+                 only_cases: Optional[List[str]] = None) -> Dict[str, Any]:
     root = Path(artifacts_root) if artifacts_root else DEFAULT_ARTIFACTS
     run_dir = root / run_id
     budget = {**DEFAULT_BUDGET, **(budget or {})}
     targets = load_targets() if use_cases else load_targets(cases_dir=None)
+    if only_cases is not None:
+        # restrict to the named base cases (both sides); fixtures and other cases are left out
+        keep = set(only_cases)
+        targets = [t for t in targets if t.kind == "case" and t.case_id.rsplit(".", 1)[0] in keep]
+        missing = keep - {t.case_id.rsplit(".", 1)[0] for t in targets}
+        if missing:
+            raise ValueError(f"unknown case ids: {sorted(missing)}")
     findings = scan_stage(run_dir, targets, use_scanner=use_scanner, use_seeds=use_seeds)
     plan = plan_stage(run_dir, run_id, findings, targets, max_jobs=max_jobs, budget=budget)
     store = J.JobStore(run_dir)
