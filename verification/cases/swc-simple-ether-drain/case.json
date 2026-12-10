@@ -39,9 +39,17 @@
     "sha256": "144f34b61dfce096402c11c5a9312e398cead65a53c8a25dafb43f88847a7812"
   },
   "review": {
-    "date": null,
-    "reviewer": null,
-    "status": "UNREVIEWED"
+    "checked": [
+      "automated: legitimate_both",
+      "automated: faulty_replays_violated",
+      "automated: patched_no_violation",
+      "automated: small_patch",
+      "automated: all_seeds"
+    ],
+    "date": "2026-12-11",
+    "note": "automated validation, not a manual review; case manifest run p6-cases-20261208, seed runs av14b2-s1, av14b2-s2, av14b2-s3",
+    "reviewer": "automated-validation-v1",
+    "status": "AUTO_VALIDATED"
   },
   "schema": "amasca.case/v1",
   "setup": [

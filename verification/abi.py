@@ -48,7 +48,13 @@ def encode_word(abi_type: str, value) -> str:
             raise AbiError(f"bad address {value!r}")
         return value[2:].lower().rjust(64, "0")
     if abi_type == "uint256":
-        number = int(value)
+        if isinstance(value, bool):
+            raise AbiError(f"bad uint256 {value!r}")
+        try:
+            number = int(value)
+        except (TypeError, ValueError):
+            # a malformed argument is a rejected step, never a crash of the attempt
+            raise AbiError(f"bad uint256 {value!r}") from None
         if number < 0 or number >= 2 ** 256:
             raise AbiError(f"uint256 out of range: {value!r}")
         return format(number, "064x")

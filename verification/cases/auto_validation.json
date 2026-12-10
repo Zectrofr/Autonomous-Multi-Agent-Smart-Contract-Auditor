@@ -1,15 +1,31 @@
 {
   "applied": {
-    "sb-multiowned": {
-      "case_id": "sb-multiowned",
+    "eth-telephone": {
+      "case_id": "eth-telephone",
       "pinned": [
         "v1",
         "v2"
       ],
       "unpinned": {}
     },
-    "sb-unprotected0": {
-      "case_id": "sb-unprotected0",
+    "sb-simple-dao": {
+      "case_id": "sb-simple-dao",
+      "pinned": [
+        "v1",
+        "v2"
+      ],
+      "unpinned": {}
+    },
+    "sbe-delegatecall-1": {
+      "case_id": "sbe-delegatecall-1",
+      "pinned": [
+        "v1",
+        "v2"
+      ],
+      "unpinned": {}
+    },
+    "swc-simple-ether-drain": {
+      "case_id": "swc-simple-ether-drain",
       "pinned": [
         "v1",
         "v2"
@@ -25,36 +41,36 @@
       "criteria": {
         "all_seeds": {
           "detail": {
-            "demo-p5-fix-14b": {
+            "av14b2-s1": {
               "faulty": {
-                "detail": "no job",
+                "detail": "job-344-eth-fallback.faulty.t3: no verdict (REJECTED / POLICY_REJECTED)",
                 "replays_violated": false
               },
               "pass": false,
               "patched": {
-                "detail": "no job",
+                "detail": "job-345-eth-fallback.patched.t3: no verdict (REJECTED / POLICY_REJECTED)",
                 "replays_violated": false
               }
             },
-            "demo-p5-seed2-14b": {
+            "av14b2-s2": {
               "faulty": {
-                "detail": "no job",
+                "detail": "job-344-eth-fallback.faulty.t3: no verdict (REJECTED / POLICY_REJECTED)",
                 "replays_violated": false
               },
               "pass": false,
               "patched": {
-                "detail": "no job",
+                "detail": "job-345-eth-fallback.patched.t2: UNCONFIRMED / NO_VIOLATION_ESTABLISHED",
                 "replays_violated": false
               }
             },
-            "demo-p5-seed3-14b": {
+            "av14b2-s3": {
               "faulty": {
-                "detail": "no job",
+                "detail": "job-344-eth-fallback.faulty.t3: no verdict (REJECTED / POLICY_REJECTED)",
                 "replays_violated": false
               },
               "pass": false,
               "patched": {
-                "detail": "no job",
+                "detail": "job-345-eth-fallback.patched.t1: UNCONFIRMED / NO_VIOLATION_ESTABLISHED",
                 "replays_violated": false
               }
             }
@@ -106,41 +122,41 @@
       "criteria": {
         "all_seeds": {
           "detail": {
-            "demo-p5-fix-14b": {
+            "av14b2-s1": {
               "faulty": {
-                "detail": "no job",
-                "replays_violated": false
+                "detail": "job-346-eth-telephone.faulty.t1: replays violated, pending review",
+                "replays_violated": true
               },
-              "pass": false,
+              "pass": true,
               "patched": {
-                "detail": "no job",
+                "detail": "job-347-eth-telephone.patched.t3: UNCONFIRMED / NO_VIOLATION_ESTABLISHED",
                 "replays_violated": false
               }
             },
-            "demo-p5-seed2-14b": {
+            "av14b2-s2": {
               "faulty": {
-                "detail": "no job",
-                "replays_violated": false
+                "detail": "job-346-eth-telephone.faulty.t1: replays violated, pending review",
+                "replays_violated": true
               },
-              "pass": false,
+              "pass": true,
               "patched": {
-                "detail": "no job",
+                "detail": "job-347-eth-telephone.patched.t3: UNCONFIRMED / NO_VIOLATION_ESTABLISHED",
                 "replays_violated": false
               }
             },
-            "demo-p5-seed3-14b": {
+            "av14b2-s3": {
               "faulty": {
-                "detail": "no job",
-                "replays_violated": false
+                "detail": "job-346-eth-telephone.faulty.t1: replays violated, pending review",
+                "replays_violated": true
               },
-              "pass": false,
+              "pass": true,
               "patched": {
-                "detail": "no job",
+                "detail": "job-347-eth-telephone.patched.t3: UNCONFIRMED / NO_VIOLATION_ESTABLISHED",
                 "replays_violated": false
               }
             }
           },
-          "pass": false
+          "pass": true
         },
         "faulty_replays_violated": {
           "detail": {
@@ -176,10 +192,8 @@
         }
       },
       "current_status": "UNREVIEWED",
-      "failed": [
-        "all_seeds"
-      ],
-      "qualifies": false
+      "failed": [],
+      "qualifies": true
     },
     {
       "case_id": "sb-arbitrary-location-write",
@@ -187,36 +201,36 @@
       "criteria": {
         "all_seeds": {
           "detail": {
-            "demo-p5-fix-14b": {
+            "av14b2-s1": {
               "faulty": {
-                "detail": "job-285-sb-arbitrary-location-write.faulty.t3: UNCONFIRMED / NO_VIOLATION_ESTABLISHED",
+                "detail": "job-348-sb-arbitrary-location-write.faulty.t3: UNCONFIRMED / NO_VIOLATION_ESTABLISHED",
                 "replays_violated": false
               },
               "pass": false,
               "patched": {
-                "detail": "job-286-sb-arbitrary-location-write.patched.t3: UNCONFIRMED / NO_VIOLATION_ESTABLISHED",
+                "detail": "job-349-sb-arbitrary-location-write.patched.t3: UNCONFIRMED / NO_VIOLATION_ESTABLISHED",
                 "replays_violated": false
               }
             },
-            "demo-p5-seed2-14b": {
+            "av14b2-s2": {
               "faulty": {
-                "detail": "job-285-sb-arbitrary-location-write.faulty.t3: UNCONFIRMED / NO_VIOLATION_ESTABLISHED",
+                "detail": "job-348-sb-arbitrary-location-write.faulty.t3: UNCONFIRMED / NO_VIOLATION_ESTABLISHED",
                 "replays_violated": false
               },
               "pass": false,
               "patched": {
-                "detail": "job-286-sb-arbitrary-location-write.patched.t3: UNCONFIRMED / NO_VIOLATION_ESTABLISHED",
+                "detail": "job-349-sb-arbitrary-location-write.patched.t3: UNCONFIRMED / NO_VIOLATION_ESTABLISHED",
                 "replays_violated": false
               }
             },
-            "demo-p5-seed3-14b": {
+            "av14b2-s3": {
               "faulty": {
-                "detail": "job-285-sb-arbitrary-location-write.faulty.t3: UNCONFIRMED / NO_VIOLATION_ESTABLISHED",
+                "detail": "job-348-sb-arbitrary-location-write.faulty.t3: UNCONFIRMED / NO_VIOLATION_ESTABLISHED",
                 "replays_violated": false
               },
               "pass": false,
               "patched": {
-                "detail": "job-286-sb-arbitrary-location-write.patched.t3: UNCONFIRMED / NO_VIOLATION_ESTABLISHED",
+                "detail": "job-349-sb-arbitrary-location-write.patched.t3: UNCONFIRMED / NO_VIOLATION_ESTABLISHED",
                 "replays_violated": false
               }
             }
@@ -268,36 +282,36 @@
       "criteria": {
         "all_seeds": {
           "detail": {
-            "demo-p5-fix-14b": {
+            "av14b2-s1": {
               "faulty": {
-                "detail": "no job",
+                "detail": "job-006-sb-etherstore.faulty.t3: UNCONFIRMED / NO_VIOLATION_ESTABLISHED",
                 "replays_violated": false
               },
               "pass": false,
               "patched": {
-                "detail": "job-304-sb-etherstore.patched.t3: UNCONFIRMED / NO_VIOLATION_ESTABLISHED",
+                "detail": "job-369-sb-etherstore.patched.t3: UNCONFIRMED / NO_VIOLATION_ESTABLISHED",
                 "replays_violated": false
               }
             },
-            "demo-p5-seed2-14b": {
+            "av14b2-s2": {
               "faulty": {
-                "detail": "no job",
+                "detail": "job-006-sb-etherstore.faulty.t3: UNCONFIRMED / NO_VIOLATION_ESTABLISHED",
                 "replays_violated": false
               },
               "pass": false,
               "patched": {
-                "detail": "job-304-sb-etherstore.patched.t3: UNCONFIRMED / NO_VIOLATION_ESTABLISHED",
+                "detail": "job-369-sb-etherstore.patched.t1: UNCONFIRMED / NO_VIOLATION_ESTABLISHED",
                 "replays_violated": false
               }
             },
-            "demo-p5-seed3-14b": {
+            "av14b2-s3": {
               "faulty": {
-                "detail": "no job",
+                "detail": "job-006-sb-etherstore.faulty.t3: UNCONFIRMED / NO_VIOLATION_ESTABLISHED",
                 "replays_violated": false
               },
               "pass": false,
               "patched": {
-                "detail": "job-304-sb-etherstore.patched.t2: UNCONFIRMED / NO_VIOLATION_ESTABLISHED",
+                "detail": "job-369-sb-etherstore.patched.t3: UNCONFIRMED / NO_VIOLATION_ESTABLISHED",
                 "replays_violated": false
               }
             }
@@ -349,36 +363,36 @@
       "criteria": {
         "all_seeds": {
           "detail": {
-            "demo-p5-fix-14b": {
+            "av14b2-s1": {
               "faulty": {
-                "detail": "job-287-sb-incorrect-constructor-name1.faulty.t3: UNCONFIRMED / NO_VIOLATION_ESTABLISHED",
+                "detail": "job-350-sb-incorrect-constructor-name1.faulty.t3: UNCONFIRMED / NO_VIOLATION_ESTABLISHED",
                 "replays_violated": false
               },
               "pass": false,
               "patched": {
-                "detail": "job-288-sb-incorrect-constructor-name1.patched.t3: UNCONFIRMED / NO_VIOLATION_ESTABLISHED",
+                "detail": "job-351-sb-incorrect-constructor-name1.patched.t3: UNCONFIRMED / NO_VIOLATION_ESTABLISHED",
                 "replays_violated": false
               }
             },
-            "demo-p5-seed2-14b": {
+            "av14b2-s2": {
               "faulty": {
-                "detail": "job-287-sb-incorrect-constructor-name1.faulty.t3: UNCONFIRMED / NO_VIOLATION_ESTABLISHED",
+                "detail": "job-350-sb-incorrect-constructor-name1.faulty.t3: UNCONFIRMED / NO_VIOLATION_ESTABLISHED",
                 "replays_violated": false
               },
               "pass": false,
               "patched": {
-                "detail": "job-288-sb-incorrect-constructor-name1.patched.t3: UNCONFIRMED / NO_VIOLATION_ESTABLISHED",
+                "detail": "job-351-sb-incorrect-constructor-name1.patched.t3: UNCONFIRMED / NO_VIOLATION_ESTABLISHED",
                 "replays_violated": false
               }
             },
-            "demo-p5-seed3-14b": {
+            "av14b2-s3": {
               "faulty": {
-                "detail": "job-287-sb-incorrect-constructor-name1.faulty.t3: UNCONFIRMED / NO_VIOLATION_ESTABLISHED",
+                "detail": "job-350-sb-incorrect-constructor-name1.faulty.t3: UNCONFIRMED / NO_VIOLATION_ESTABLISHED",
                 "replays_violated": false
               },
               "pass": false,
               "patched": {
-                "detail": "job-288-sb-incorrect-constructor-name1.patched.t3: UNCONFIRMED / NO_VIOLATION_ESTABLISHED",
+                "detail": "job-351-sb-incorrect-constructor-name1.patched.t3: UNCONFIRMED / NO_VIOLATION_ESTABLISHED",
                 "replays_violated": false
               }
             }
@@ -430,41 +444,41 @@
       "criteria": {
         "all_seeds": {
           "detail": {
-            "demo-p5-fix-14b": {
+            "av14b2-s1": {
               "faulty": {
-                "detail": "job-289-sb-multiowned.faulty.t1: replays violated, pending review",
-                "replays_violated": true
+                "detail": "no job",
+                "replays_violated": false
               },
-              "pass": true,
+              "pass": false,
               "patched": {
-                "detail": "job-290-sb-multiowned.patched.t3: UNCONFIRMED / NO_VIOLATION_ESTABLISHED",
+                "detail": "no job",
                 "replays_violated": false
               }
             },
-            "demo-p5-seed2-14b": {
+            "av14b2-s2": {
               "faulty": {
-                "detail": "job-289-sb-multiowned.faulty.t2: replays violated, pending review",
-                "replays_violated": true
+                "detail": "no job",
+                "replays_violated": false
               },
-              "pass": true,
+              "pass": false,
               "patched": {
-                "detail": "job-290-sb-multiowned.patched.t3: UNCONFIRMED / NO_VIOLATION_ESTABLISHED",
+                "detail": "no job",
                 "replays_violated": false
               }
             },
-            "demo-p5-seed3-14b": {
+            "av14b2-s3": {
               "faulty": {
-                "detail": "job-289-sb-multiowned.faulty.t1: replays violated, pending review",
-                "replays_violated": true
+                "detail": "no job",
+                "replays_violated": false
               },
-              "pass": true,
+              "pass": false,
               "patched": {
-                "detail": "job-290-sb-multiowned.patched.t2: UNCONFIRMED / NO_VIOLATION_ESTABLISHED",
+                "detail": "no job",
                 "replays_violated": false
               }
             }
           },
-          "pass": true
+          "pass": false
         },
         "faulty_replays_violated": {
           "detail": {
@@ -475,9 +489,10 @@
               true,
               true
             ],
+            "stale": "verification/cases/sb-multiowned/recipe.faulty.json: run used sha256 b5aa7057fc6b, file on disk is 192362744b5e",
             "verdict": "UNCONFIRMED"
           },
-          "pass": true
+          "pass": false
         },
         "legitimate_both": {
           "detail": {
@@ -490,18 +505,23 @@
           "detail": {
             "attempt_id": "sb-multiowned.patched.sb-multiowned.20261208T121357Z.1479fc",
             "reason_code": "NO_VIOLATION_ESTABLISHED",
+            "stale": "verification/cases/sb-multiowned/recipe.patched.json: run used sha256 9119e6383a55, file on disk is ade967b06d42",
             "verdict": "UNCONFIRMED"
           },
-          "pass": true
+          "pass": false
         },
         "small_patch": {
           "detail": "2 changed lines (limit 10)",
           "pass": true
         }
       },
-      "current_status": "UNREVIEWED",
-      "failed": [],
-      "qualifies": true
+      "current_status": "AUTO_VALIDATED",
+      "failed": [
+        "faulty_replays_violated",
+        "patched_no_violation",
+        "all_seeds"
+      ],
+      "qualifies": false
     },
     {
       "case_id": "sb-personal-bank",
@@ -509,36 +529,36 @@
       "criteria": {
         "all_seeds": {
           "detail": {
-            "demo-p5-fix-14b": {
+            "av14b2-s1": {
               "faulty": {
-                "detail": "no job",
+                "detail": "job-017-sb-personal-bank.faulty.t3: UNCONFIRMED / NO_VIOLATION_ESTABLISHED",
                 "replays_violated": false
               },
               "pass": false,
               "patched": {
-                "detail": "job-306-sb-personal-bank.patched.t3: UNCONFIRMED / NO_VIOLATION_ESTABLISHED",
+                "detail": "job-371-sb-personal-bank.patched.t3: UNCONFIRMED / NO_VIOLATION_ESTABLISHED",
                 "replays_violated": false
               }
             },
-            "demo-p5-seed2-14b": {
+            "av14b2-s2": {
               "faulty": {
-                "detail": "no job",
+                "detail": "job-017-sb-personal-bank.faulty.t3: UNCONFIRMED / NO_VIOLATION_ESTABLISHED",
                 "replays_violated": false
               },
               "pass": false,
               "patched": {
-                "detail": "job-306-sb-personal-bank.patched.t3: UNCONFIRMED / NO_VIOLATION_ESTABLISHED",
+                "detail": "job-371-sb-personal-bank.patched.t3: UNCONFIRMED / NO_VIOLATION_ESTABLISHED",
                 "replays_violated": false
               }
             },
-            "demo-p5-seed3-14b": {
+            "av14b2-s3": {
               "faulty": {
-                "detail": "no job",
+                "detail": "job-017-sb-personal-bank.faulty.t2: UNCONFIRMED / NO_VIOLATION_ESTABLISHED",
                 "replays_violated": false
               },
               "pass": false,
               "patched": {
-                "detail": "job-306-sb-personal-bank.patched.t3: UNCONFIRMED / NO_VIOLATION_ESTABLISHED",
+                "detail": "job-371-sb-personal-bank.patched.t3: UNCONFIRMED / NO_VIOLATION_ESTABLISHED",
                 "replays_violated": false
               }
             }
@@ -590,36 +610,36 @@
       "criteria": {
         "all_seeds": {
           "detail": {
-            "demo-p5-fix-14b": {
+            "av14b2-s1": {
               "faulty": {
-                "detail": "no job",
+                "detail": "job-009-sb-privatebank.faulty.t2: UNCONFIRMED / NO_VIOLATION_ESTABLISHED",
                 "replays_violated": false
               },
               "pass": false,
               "patched": {
-                "detail": "job-308-sb-privatebank.patched.t1: UNCONFIRMED / NO_VIOLATION_ESTABLISHED",
+                "detail": "job-373-sb-privatebank.patched.t1: UNCONFIRMED / NO_VIOLATION_ESTABLISHED",
                 "replays_violated": false
               }
             },
-            "demo-p5-seed2-14b": {
+            "av14b2-s2": {
               "faulty": {
-                "detail": "no job",
+                "detail": "job-009-sb-privatebank.faulty.t3: UNCONFIRMED / NO_VIOLATION_ESTABLISHED",
                 "replays_violated": false
               },
               "pass": false,
               "patched": {
-                "detail": "job-308-sb-privatebank.patched.t3: UNCONFIRMED / NO_VIOLATION_ESTABLISHED",
+                "detail": "job-373-sb-privatebank.patched.t3: no verdict (REJECTED / POLICY_REJECTED)",
                 "replays_violated": false
               }
             },
-            "demo-p5-seed3-14b": {
+            "av14b2-s3": {
               "faulty": {
-                "detail": "no job",
+                "detail": "job-009-sb-privatebank.faulty.t2: UNCONFIRMED / NO_VIOLATION_ESTABLISHED",
                 "replays_violated": false
               },
               "pass": false,
               "patched": {
-                "detail": "job-308-sb-privatebank.patched.t3: no verdict (BUILD_ERROR / COMPILATION_FAILED)",
+                "detail": "job-373-sb-privatebank.patched.t3: no verdict (BUILD_ERROR / COMPILATION_FAILED)",
                 "replays_violated": false
               }
             }
@@ -671,36 +691,36 @@
       "criteria": {
         "all_seeds": {
           "detail": {
-            "demo-p5-fix-14b": {
+            "av14b2-s1": {
               "faulty": {
-                "detail": "job-291-sb-proxy.faulty.t3: UNCONFIRMED / NO_VIOLATION_ESTABLISHED",
+                "detail": "job-352-sb-proxy.faulty.t3: UNCONFIRMED / NO_VIOLATION_ESTABLISHED",
                 "replays_violated": false
               },
               "pass": false,
               "patched": {
-                "detail": "job-292-sb-proxy.patched.t1: UNCONFIRMED / NO_VIOLATION_ESTABLISHED",
+                "detail": "job-353-sb-proxy.patched.t1: UNCONFIRMED / NO_VIOLATION_ESTABLISHED",
                 "replays_violated": false
               }
             },
-            "demo-p5-seed2-14b": {
+            "av14b2-s2": {
               "faulty": {
-                "detail": "job-291-sb-proxy.faulty.t1: replays violated, pending review",
+                "detail": "job-352-sb-proxy.faulty.t3: UNCONFIRMED / NO_VIOLATION_ESTABLISHED",
+                "replays_violated": false
+              },
+              "pass": false,
+              "patched": {
+                "detail": "job-353-sb-proxy.patched.t2: UNCONFIRMED / NO_VIOLATION_ESTABLISHED",
+                "replays_violated": false
+              }
+            },
+            "av14b2-s3": {
+              "faulty": {
+                "detail": "job-352-sb-proxy.faulty.t1: replays violated, pending review",
                 "replays_violated": true
               },
               "pass": true,
               "patched": {
-                "detail": "job-292-sb-proxy.patched.t2: UNCONFIRMED / NO_VIOLATION_ESTABLISHED",
-                "replays_violated": false
-              }
-            },
-            "demo-p5-seed3-14b": {
-              "faulty": {
-                "detail": "job-291-sb-proxy.faulty.t3: UNCONFIRMED / NO_VIOLATION_ESTABLISHED",
-                "replays_violated": false
-              },
-              "pass": false,
-              "patched": {
-                "detail": "job-292-sb-proxy.patched.t3: UNCONFIRMED / NO_VIOLATION_ESTABLISHED",
+                "detail": "job-353-sb-proxy.patched.t3: UNCONFIRMED / NO_VIOLATION_ESTABLISHED",
                 "replays_violated": false
               }
             }
@@ -752,36 +772,36 @@
       "criteria": {
         "all_seeds": {
           "detail": {
-            "demo-p5-fix-14b": {
+            "av14b2-s1": {
               "faulty": {
-                "detail": "no job",
+                "detail": "job-008-sb-reentrance.faulty.t3: UNCONFIRMED / NO_VIOLATION_ESTABLISHED",
                 "replays_violated": false
               },
               "pass": false,
               "patched": {
-                "detail": "job-310-sb-reentrance.patched.t3: UNCONFIRMED / NO_VIOLATION_ESTABLISHED",
+                "detail": "job-375-sb-reentrance.patched.t3: UNCONFIRMED / NO_VIOLATION_ESTABLISHED",
                 "replays_violated": false
               }
             },
-            "demo-p5-seed2-14b": {
+            "av14b2-s2": {
               "faulty": {
-                "detail": "no job",
-                "replays_violated": false
+                "detail": "job-008-sb-reentrance.faulty.t3: replays violated, pending review",
+                "replays_violated": true
               },
-              "pass": false,
+              "pass": true,
               "patched": {
-                "detail": "job-310-sb-reentrance.patched.t3: UNCONFIRMED / NO_VIOLATION_ESTABLISHED",
+                "detail": "job-375-sb-reentrance.patched.t3: UNCONFIRMED / NO_VIOLATION_ESTABLISHED",
                 "replays_violated": false
               }
             },
-            "demo-p5-seed3-14b": {
+            "av14b2-s3": {
               "faulty": {
-                "detail": "no job",
-                "replays_violated": false
+                "detail": "job-008-sb-reentrance.faulty.t2: replays violated, pending review",
+                "replays_violated": true
               },
-              "pass": false,
+              "pass": true,
               "patched": {
-                "detail": "job-310-sb-reentrance.patched.t3: UNCONFIRMED / NO_VIOLATION_ESTABLISHED",
+                "detail": "job-375-sb-reentrance.patched.t3: UNCONFIRMED / NO_VIOLATION_ESTABLISHED",
                 "replays_violated": false
               }
             }
@@ -833,36 +853,36 @@
       "criteria": {
         "all_seeds": {
           "detail": {
-            "demo-p5-fix-14b": {
+            "av14b2-s1": {
               "faulty": {
-                "detail": "no job",
+                "detail": "job-014-sb-reentrancy-dao.faulty.t2: UNCONFIRMED / NO_VIOLATION_ESTABLISHED",
                 "replays_violated": false
               },
               "pass": false,
               "patched": {
-                "detail": "job-312-sb-reentrancy-dao.patched.t2: UNCONFIRMED / NO_VIOLATION_ESTABLISHED",
+                "detail": "job-377-sb-reentrancy-dao.patched.t2: UNCONFIRMED / NO_VIOLATION_ESTABLISHED",
                 "replays_violated": false
               }
             },
-            "demo-p5-seed2-14b": {
+            "av14b2-s2": {
               "faulty": {
-                "detail": "no job",
+                "detail": "job-014-sb-reentrancy-dao.faulty.t2: UNCONFIRMED / NO_VIOLATION_ESTABLISHED",
                 "replays_violated": false
               },
               "pass": false,
               "patched": {
-                "detail": "job-312-sb-reentrancy-dao.patched.t3: UNCONFIRMED / NO_VIOLATION_ESTABLISHED",
+                "detail": "job-377-sb-reentrancy-dao.patched.t3: UNCONFIRMED / NO_VIOLATION_ESTABLISHED",
                 "replays_violated": false
               }
             },
-            "demo-p5-seed3-14b": {
+            "av14b2-s3": {
               "faulty": {
-                "detail": "no job",
+                "detail": "job-014-sb-reentrancy-dao.faulty.t3: UNCONFIRMED / NO_VIOLATION_ESTABLISHED",
                 "replays_violated": false
               },
               "pass": false,
               "patched": {
-                "detail": "job-312-sb-reentrancy-dao.patched.t3: UNCONFIRMED / NO_VIOLATION_ESTABLISHED",
+                "detail": "job-377-sb-reentrancy-dao.patched.t3: UNCONFIRMED / NO_VIOLATION_ESTABLISHED",
                 "replays_violated": false
               }
             }
@@ -914,36 +934,36 @@
       "criteria": {
         "all_seeds": {
           "detail": {
-            "demo-p5-fix-14b": {
+            "av14b2-s1": {
               "faulty": {
-                "detail": "no job",
+                "detail": "job-024-sb-reentrancy-simple.faulty.t3: UNCONFIRMED / NO_VIOLATION_ESTABLISHED",
                 "replays_violated": false
               },
               "pass": false,
               "patched": {
-                "detail": "job-314-sb-reentrancy-simple.patched.t3: UNCONFIRMED / NO_VIOLATION_ESTABLISHED",
+                "detail": "job-379-sb-reentrancy-simple.patched.t3: UNCONFIRMED / NO_VIOLATION_ESTABLISHED",
                 "replays_violated": false
               }
             },
-            "demo-p5-seed2-14b": {
+            "av14b2-s2": {
               "faulty": {
-                "detail": "no job",
+                "detail": "job-024-sb-reentrancy-simple.faulty.t3: UNCONFIRMED / NO_VIOLATION_ESTABLISHED",
                 "replays_violated": false
               },
               "pass": false,
               "patched": {
-                "detail": "job-314-sb-reentrancy-simple.patched.t3: UNCONFIRMED / NO_VIOLATION_ESTABLISHED",
+                "detail": "job-379-sb-reentrancy-simple.patched.t3: UNCONFIRMED / NO_VIOLATION_ESTABLISHED",
                 "replays_violated": false
               }
             },
-            "demo-p5-seed3-14b": {
+            "av14b2-s3": {
               "faulty": {
-                "detail": "no job",
+                "detail": "job-024-sb-reentrancy-simple.faulty.t3: UNCONFIRMED / NO_VIOLATION_ESTABLISHED",
                 "replays_violated": false
               },
               "pass": false,
               "patched": {
-                "detail": "job-314-sb-reentrancy-simple.patched.t3: UNCONFIRMED / NO_VIOLATION_ESTABLISHED",
+                "detail": "job-379-sb-reentrancy-simple.patched.t3: UNCONFIRMED / NO_VIOLATION_ESTABLISHED",
                 "replays_violated": false
               }
             }
@@ -995,36 +1015,36 @@
       "criteria": {
         "all_seeds": {
           "detail": {
-            "demo-p5-fix-14b": {
+            "av14b2-s1": {
               "faulty": {
-                "detail": "job-293-sb-rubixi.faulty.t3: UNCONFIRMED / NO_VIOLATION_ESTABLISHED",
+                "detail": "job-354-sb-rubixi.faulty.t2: UNCONFIRMED / NO_VIOLATION_ESTABLISHED",
                 "replays_violated": false
               },
               "pass": false,
               "patched": {
-                "detail": "job-294-sb-rubixi.patched.t3: UNCONFIRMED / NO_VIOLATION_ESTABLISHED",
+                "detail": "job-355-sb-rubixi.patched.t1: UNCONFIRMED / NO_VIOLATION_ESTABLISHED",
                 "replays_violated": false
               }
             },
-            "demo-p5-seed2-14b": {
+            "av14b2-s2": {
               "faulty": {
-                "detail": "job-293-sb-rubixi.faulty.t3: UNCONFIRMED / NO_VIOLATION_ESTABLISHED",
+                "detail": "job-354-sb-rubixi.faulty.t3: UNCONFIRMED / NO_VIOLATION_ESTABLISHED",
                 "replays_violated": false
               },
               "pass": false,
               "patched": {
-                "detail": "job-294-sb-rubixi.patched.t3: UNCONFIRMED / NO_VIOLATION_ESTABLISHED",
+                "detail": "job-355-sb-rubixi.patched.t3: UNCONFIRMED / NO_VIOLATION_ESTABLISHED",
                 "replays_violated": false
               }
             },
-            "demo-p5-seed3-14b": {
+            "av14b2-s3": {
               "faulty": {
-                "detail": "job-293-sb-rubixi.faulty.t3: UNCONFIRMED / NO_VIOLATION_ESTABLISHED",
+                "detail": "job-354-sb-rubixi.faulty.t3: UNCONFIRMED / NO_VIOLATION_ESTABLISHED",
                 "replays_violated": false
               },
               "pass": false,
               "patched": {
-                "detail": "job-294-sb-rubixi.patched.t3: UNCONFIRMED / NO_VIOLATION_ESTABLISHED",
+                "detail": "job-355-sb-rubixi.patched.t3: UNCONFIRMED / NO_VIOLATION_ESTABLISHED",
                 "replays_violated": false
               }
             }
@@ -1076,41 +1096,41 @@
       "criteria": {
         "all_seeds": {
           "detail": {
-            "demo-p5-fix-14b": {
+            "av14b2-s1": {
               "faulty": {
-                "detail": "no job",
-                "replays_violated": false
+                "detail": "job-026-sb-simple-dao.faulty.t1: replays violated, pending review",
+                "replays_violated": true
               },
-              "pass": false,
+              "pass": true,
               "patched": {
-                "detail": "job-316-sb-simple-dao.patched.t3: no verdict (BUILD_ERROR / COMPILATION_FAILED)",
+                "detail": "job-381-sb-simple-dao.patched.t3: UNCONFIRMED / NO_VIOLATION_ESTABLISHED",
                 "replays_violated": false
               }
             },
-            "demo-p5-seed2-14b": {
+            "av14b2-s2": {
               "faulty": {
-                "detail": "no job",
-                "replays_violated": false
+                "detail": "job-026-sb-simple-dao.faulty.t3: replays violated, pending review",
+                "replays_violated": true
               },
-              "pass": false,
+              "pass": true,
               "patched": {
-                "detail": "job-316-sb-simple-dao.patched.t3: UNCONFIRMED / NO_VIOLATION_ESTABLISHED",
+                "detail": "job-381-sb-simple-dao.patched.t3: UNCONFIRMED / NO_VIOLATION_ESTABLISHED",
                 "replays_violated": false
               }
             },
-            "demo-p5-seed3-14b": {
+            "av14b2-s3": {
               "faulty": {
-                "detail": "no job",
-                "replays_violated": false
+                "detail": "job-026-sb-simple-dao.faulty.t3: replays violated, pending review",
+                "replays_violated": true
               },
-              "pass": false,
+              "pass": true,
               "patched": {
-                "detail": "job-316-sb-simple-dao.patched.t3: UNCONFIRMED / NO_VIOLATION_ESTABLISHED",
+                "detail": "job-381-sb-simple-dao.patched.t3: no verdict (BUILD_ERROR / COMPILATION_FAILED)",
                 "replays_violated": false
               }
             }
           },
-          "pass": false
+          "pass": true
         },
         "faulty_replays_violated": {
           "detail": {
@@ -1146,10 +1166,8 @@
         }
       },
       "current_status": "UNREVIEWED",
-      "failed": [
-        "all_seeds"
-      ],
-      "qualifies": false
+      "failed": [],
+      "qualifies": true
     },
     {
       "case_id": "sb-unprotected0",
@@ -1157,41 +1175,41 @@
       "criteria": {
         "all_seeds": {
           "detail": {
-            "demo-p5-fix-14b": {
+            "av14b2-s1": {
               "faulty": {
-                "detail": "job-295-sb-unprotected0.faulty.t1: replays violated, pending review",
-                "replays_violated": true
+                "detail": "no job",
+                "replays_violated": false
               },
-              "pass": true,
+              "pass": false,
               "patched": {
-                "detail": "job-296-sb-unprotected0.patched.t3: UNCONFIRMED / NO_VIOLATION_ESTABLISHED",
+                "detail": "no job",
                 "replays_violated": false
               }
             },
-            "demo-p5-seed2-14b": {
+            "av14b2-s2": {
               "faulty": {
-                "detail": "job-295-sb-unprotected0.faulty.t1: replays violated, pending review",
-                "replays_violated": true
+                "detail": "no job",
+                "replays_violated": false
               },
-              "pass": true,
+              "pass": false,
               "patched": {
-                "detail": "job-296-sb-unprotected0.patched.t3: UNCONFIRMED / NO_VIOLATION_ESTABLISHED",
+                "detail": "no job",
                 "replays_violated": false
               }
             },
-            "demo-p5-seed3-14b": {
+            "av14b2-s3": {
               "faulty": {
-                "detail": "job-295-sb-unprotected0.faulty.t1: replays violated, pending review",
-                "replays_violated": true
+                "detail": "no job",
+                "replays_violated": false
               },
-              "pass": true,
+              "pass": false,
               "patched": {
-                "detail": "job-296-sb-unprotected0.patched.t3: UNCONFIRMED / NO_VIOLATION_ESTABLISHED",
+                "detail": "no job",
                 "replays_violated": false
               }
             }
           },
-          "pass": true
+          "pass": false
         },
         "faulty_replays_violated": {
           "detail": {
@@ -1202,9 +1220,10 @@
               true,
               true
             ],
+            "stale": "verification/cases/sb-unprotected0/recipe.faulty.json: run used sha256 2bb781d418f6, file on disk is 7b92632c370f",
             "verdict": "UNCONFIRMED"
           },
-          "pass": true
+          "pass": false
         },
         "legitimate_both": {
           "detail": {
@@ -1217,18 +1236,23 @@
           "detail": {
             "attempt_id": "sb-unprotected0.patched.sb-unprotected0.20261208T121319Z.53c8cd",
             "reason_code": "NO_VIOLATION_ESTABLISHED",
+            "stale": "verification/cases/sb-unprotected0/recipe.patched.json: run used sha256 50f9ab88d2e9, file on disk is f184042e0ff1",
             "verdict": "UNCONFIRMED"
           },
-          "pass": true
+          "pass": false
         },
         "small_patch": {
           "detail": "1 changed lines (limit 10)",
           "pass": true
         }
       },
-      "current_status": "UNREVIEWED",
-      "failed": [],
-      "qualifies": true
+      "current_status": "AUTO_VALIDATED",
+      "failed": [
+        "faulty_replays_violated",
+        "patched_no_violation",
+        "all_seeds"
+      ],
+      "qualifies": false
     },
     {
       "case_id": "sb-wallet-02-refund-nosub",
@@ -1236,36 +1260,36 @@
       "criteria": {
         "all_seeds": {
           "detail": {
-            "demo-p5-fix-14b": {
+            "av14b2-s1": {
               "faulty": {
-                "detail": "job-297-sb-wallet-02-refund-nosub.faulty.t3: UNCONFIRMED / NO_VIOLATION_ESTABLISHED",
+                "detail": "job-356-sb-wallet-02-refund-nosub.faulty.t3: UNCONFIRMED / NO_VIOLATION_ESTABLISHED",
                 "replays_violated": false
               },
               "pass": false,
               "patched": {
-                "detail": "job-298-sb-wallet-02-refund-nosub.patched.t3: UNCONFIRMED / NO_VIOLATION_ESTABLISHED",
+                "detail": "job-357-sb-wallet-02-refund-nosub.patched.t3: UNCONFIRMED / NO_VIOLATION_ESTABLISHED",
                 "replays_violated": false
               }
             },
-            "demo-p5-seed2-14b": {
+            "av14b2-s2": {
               "faulty": {
-                "detail": "job-297-sb-wallet-02-refund-nosub.faulty.t3: UNCONFIRMED / NO_VIOLATION_ESTABLISHED",
+                "detail": "job-356-sb-wallet-02-refund-nosub.faulty.t3: UNCONFIRMED / NO_VIOLATION_ESTABLISHED",
                 "replays_violated": false
               },
               "pass": false,
               "patched": {
-                "detail": "job-298-sb-wallet-02-refund-nosub.patched.t3: UNCONFIRMED / NO_VIOLATION_ESTABLISHED",
+                "detail": "job-357-sb-wallet-02-refund-nosub.patched.t3: UNCONFIRMED / NO_VIOLATION_ESTABLISHED",
                 "replays_violated": false
               }
             },
-            "demo-p5-seed3-14b": {
+            "av14b2-s3": {
               "faulty": {
-                "detail": "job-297-sb-wallet-02-refund-nosub.faulty.t3: UNCONFIRMED / NO_VIOLATION_ESTABLISHED",
+                "detail": "job-356-sb-wallet-02-refund-nosub.faulty.t3: UNCONFIRMED / NO_VIOLATION_ESTABLISHED",
                 "replays_violated": false
               },
               "pass": false,
               "patched": {
-                "detail": "job-298-sb-wallet-02-refund-nosub.patched.t3: UNCONFIRMED / NO_VIOLATION_ESTABLISHED",
+                "detail": "job-357-sb-wallet-02-refund-nosub.patched.t3: UNCONFIRMED / NO_VIOLATION_ESTABLISHED",
                 "replays_violated": false
               }
             }
@@ -1317,36 +1341,36 @@
       "criteria": {
         "all_seeds": {
           "detail": {
-            "demo-p5-fix-14b": {
+            "av14b2-s1": {
               "faulty": {
-                "detail": "job-299-sb-wallet-03-wrong-constructor.faulty.t3: UNCONFIRMED / NO_VIOLATION_ESTABLISHED",
+                "detail": "job-358-sb-wallet-03-wrong-constructor.faulty.t3: UNCONFIRMED / NO_VIOLATION_ESTABLISHED",
                 "replays_violated": false
               },
               "pass": false,
               "patched": {
-                "detail": "job-300-sb-wallet-03-wrong-constructor.patched.t3: UNCONFIRMED / NO_VIOLATION_ESTABLISHED",
+                "detail": "job-359-sb-wallet-03-wrong-constructor.patched.t3: UNCONFIRMED / NO_VIOLATION_ESTABLISHED",
                 "replays_violated": false
               }
             },
-            "demo-p5-seed2-14b": {
+            "av14b2-s2": {
               "faulty": {
-                "detail": "job-299-sb-wallet-03-wrong-constructor.faulty.t3: UNCONFIRMED / NO_VIOLATION_ESTABLISHED",
+                "detail": "job-358-sb-wallet-03-wrong-constructor.faulty.t3: UNCONFIRMED / NO_VIOLATION_ESTABLISHED",
                 "replays_violated": false
               },
               "pass": false,
               "patched": {
-                "detail": "job-300-sb-wallet-03-wrong-constructor.patched.t3: UNCONFIRMED / NO_VIOLATION_ESTABLISHED",
+                "detail": "job-359-sb-wallet-03-wrong-constructor.patched.t3: UNCONFIRMED / NO_VIOLATION_ESTABLISHED",
                 "replays_violated": false
               }
             },
-            "demo-p5-seed3-14b": {
+            "av14b2-s3": {
               "faulty": {
-                "detail": "job-299-sb-wallet-03-wrong-constructor.faulty.t3: UNCONFIRMED / NO_VIOLATION_ESTABLISHED",
+                "detail": "job-358-sb-wallet-03-wrong-constructor.faulty.t3: UNCONFIRMED / NO_VIOLATION_ESTABLISHED",
                 "replays_violated": false
               },
               "pass": false,
               "patched": {
-                "detail": "job-300-sb-wallet-03-wrong-constructor.patched.t3: UNCONFIRMED / NO_VIOLATION_ESTABLISHED",
+                "detail": "job-359-sb-wallet-03-wrong-constructor.patched.t3: UNCONFIRMED / NO_VIOLATION_ESTABLISHED",
                 "replays_violated": false
               }
             }
@@ -1398,36 +1422,36 @@
       "criteria": {
         "all_seeds": {
           "detail": {
-            "demo-p5-fix-14b": {
+            "av14b2-s1": {
               "faulty": {
-                "detail": "job-301-sb-wallet-04-confused-sign.faulty.t2: replays violated, pending review",
+                "detail": "job-360-sb-wallet-04-confused-sign.faulty.t1: replays violated, pending review",
                 "replays_violated": true
               },
               "pass": true,
               "patched": {
-                "detail": "job-302-sb-wallet-04-confused-sign.patched.t3: UNCONFIRMED / NO_VIOLATION_ESTABLISHED",
+                "detail": "job-361-sb-wallet-04-confused-sign.patched.t3: UNCONFIRMED / NO_VIOLATION_ESTABLISHED",
                 "replays_violated": false
               }
             },
-            "demo-p5-seed2-14b": {
+            "av14b2-s2": {
               "faulty": {
-                "detail": "job-301-sb-wallet-04-confused-sign.faulty.t3: replays violated, pending review",
+                "detail": "job-360-sb-wallet-04-confused-sign.faulty.t1: replays violated, pending review",
                 "replays_violated": true
               },
               "pass": true,
               "patched": {
-                "detail": "job-302-sb-wallet-04-confused-sign.patched.t3: UNCONFIRMED / NO_VIOLATION_ESTABLISHED",
+                "detail": "job-361-sb-wallet-04-confused-sign.patched.t3: UNCONFIRMED / NO_VIOLATION_ESTABLISHED",
                 "replays_violated": false
               }
             },
-            "demo-p5-seed3-14b": {
+            "av14b2-s3": {
               "faulty": {
-                "detail": "job-301-sb-wallet-04-confused-sign.faulty.t3: UNCONFIRMED / NO_VIOLATION_ESTABLISHED",
+                "detail": "job-360-sb-wallet-04-confused-sign.faulty.t3: UNCONFIRMED / NO_VIOLATION_ESTABLISHED",
                 "replays_violated": false
               },
               "pass": false,
               "patched": {
-                "detail": "job-302-sb-wallet-04-confused-sign.patched.t3: UNCONFIRMED / NO_VIOLATION_ESTABLISHED",
+                "detail": "job-361-sb-wallet-04-confused-sign.patched.t3: UNCONFIRMED / NO_VIOLATION_ESTABLISHED",
                 "replays_violated": false
               }
             }
@@ -1479,36 +1503,36 @@
       "criteria": {
         "all_seeds": {
           "detail": {
-            "demo-p5-fix-14b": {
+            "av14b2-s1": {
               "faulty": {
-                "detail": "no job",
+                "detail": "job-007-sb-x-wallet.faulty.t3: UNCONFIRMED / NO_VIOLATION_ESTABLISHED",
                 "replays_violated": false
               },
               "pass": false,
               "patched": {
-                "detail": "no job",
+                "detail": "job-383-sb-x-wallet.patched.t3: UNCONFIRMED / NO_VIOLATION_ESTABLISHED",
                 "replays_violated": false
               }
             },
-            "demo-p5-seed2-14b": {
+            "av14b2-s2": {
               "faulty": {
-                "detail": "no job",
+                "detail": "job-007-sb-x-wallet.faulty.t2: UNCONFIRMED / NO_VIOLATION_ESTABLISHED",
                 "replays_violated": false
               },
               "pass": false,
               "patched": {
-                "detail": "no job",
+                "detail": "job-383-sb-x-wallet.patched.t3: UNCONFIRMED / NO_VIOLATION_ESTABLISHED",
                 "replays_violated": false
               }
             },
-            "demo-p5-seed3-14b": {
+            "av14b2-s3": {
               "faulty": {
-                "detail": "no job",
+                "detail": "job-007-sb-x-wallet.faulty.t3: UNCONFIRMED / NO_VIOLATION_ESTABLISHED",
                 "replays_violated": false
               },
               "pass": false,
               "patched": {
-                "detail": "no job",
+                "detail": "job-383-sb-x-wallet.patched.t3: UNCONFIRMED / NO_VIOLATION_ESTABLISHED",
                 "replays_violated": false
               }
             }
@@ -1560,41 +1584,41 @@
       "criteria": {
         "all_seeds": {
           "detail": {
-            "demo-p5-fix-14b": {
+            "av14b2-s1": {
               "faulty": {
-                "detail": "no job",
-                "replays_violated": false
+                "detail": "job-362-sbe-delegatecall-1.faulty.t1: replays violated, pending review",
+                "replays_violated": true
               },
-              "pass": false,
+              "pass": true,
               "patched": {
-                "detail": "no job",
+                "detail": "job-363-sbe-delegatecall-1.patched.t3: UNCONFIRMED / NO_VIOLATION_ESTABLISHED",
                 "replays_violated": false
               }
             },
-            "demo-p5-seed2-14b": {
+            "av14b2-s2": {
               "faulty": {
-                "detail": "no job",
-                "replays_violated": false
+                "detail": "job-362-sbe-delegatecall-1.faulty.t1: replays violated, pending review",
+                "replays_violated": true
               },
-              "pass": false,
+              "pass": true,
               "patched": {
-                "detail": "no job",
+                "detail": "job-363-sbe-delegatecall-1.patched.t3: UNCONFIRMED / NO_VIOLATION_ESTABLISHED",
                 "replays_violated": false
               }
             },
-            "demo-p5-seed3-14b": {
+            "av14b2-s3": {
               "faulty": {
-                "detail": "no job",
-                "replays_violated": false
+                "detail": "job-362-sbe-delegatecall-1.faulty.t1: replays violated, pending review",
+                "replays_violated": true
               },
-              "pass": false,
+              "pass": true,
               "patched": {
-                "detail": "no job",
+                "detail": "job-363-sbe-delegatecall-1.patched.t3: UNCONFIRMED / NO_VIOLATION_ESTABLISHED",
                 "replays_violated": false
               }
             }
           },
-          "pass": false
+          "pass": true
         },
         "faulty_replays_violated": {
           "detail": {
@@ -1630,10 +1654,8 @@
         }
       },
       "current_status": "UNREVIEWED",
-      "failed": [
-        "all_seeds"
-      ],
-      "qualifies": false
+      "failed": [],
+      "qualifies": true
     },
     {
       "case_id": "sbe-delegatecall-2",
@@ -1641,36 +1663,36 @@
       "criteria": {
         "all_seeds": {
           "detail": {
-            "demo-p5-fix-14b": {
+            "av14b2-s1": {
               "faulty": {
-                "detail": "no job",
+                "detail": "job-364-sbe-delegatecall-2.faulty.t3: UNCONFIRMED / NO_VIOLATION_ESTABLISHED",
                 "replays_violated": false
               },
               "pass": false,
               "patched": {
-                "detail": "no job",
+                "detail": "job-365-sbe-delegatecall-2.patched.t3: UNCONFIRMED / NO_VIOLATION_ESTABLISHED",
                 "replays_violated": false
               }
             },
-            "demo-p5-seed2-14b": {
+            "av14b2-s2": {
               "faulty": {
-                "detail": "no job",
+                "detail": "job-364-sbe-delegatecall-2.faulty.t3: UNCONFIRMED / NO_VIOLATION_ESTABLISHED",
                 "replays_violated": false
               },
               "pass": false,
               "patched": {
-                "detail": "no job",
+                "detail": "job-365-sbe-delegatecall-2.patched.t3: UNCONFIRMED / NO_VIOLATION_ESTABLISHED",
                 "replays_violated": false
               }
             },
-            "demo-p5-seed3-14b": {
+            "av14b2-s3": {
               "faulty": {
-                "detail": "no job",
+                "detail": "job-364-sbe-delegatecall-2.faulty.t3: UNCONFIRMED / NO_VIOLATION_ESTABLISHED",
                 "replays_violated": false
               },
               "pass": false,
               "patched": {
-                "detail": "no job",
+                "detail": "job-365-sbe-delegatecall-2.patched.t3: UNCONFIRMED / NO_VIOLATION_ESTABLISHED",
                 "replays_violated": false
               }
             }
@@ -1722,36 +1744,36 @@
       "criteria": {
         "all_seeds": {
           "detail": {
-            "demo-p5-fix-14b": {
+            "av14b2-s1": {
               "faulty": {
-                "detail": "no job",
+                "detail": "job-023-sbe-etherstore.faulty.t3: UNCONFIRMED / NO_VIOLATION_ESTABLISHED",
                 "replays_violated": false
               },
               "pass": false,
               "patched": {
-                "detail": "no job",
+                "detail": "job-385-sbe-etherstore.patched.t3: UNCONFIRMED / NO_VIOLATION_ESTABLISHED",
                 "replays_violated": false
               }
             },
-            "demo-p5-seed2-14b": {
+            "av14b2-s2": {
               "faulty": {
-                "detail": "no job",
+                "detail": "job-023-sbe-etherstore.faulty.t2: UNCONFIRMED / NO_VIOLATION_ESTABLISHED",
                 "replays_violated": false
               },
               "pass": false,
               "patched": {
-                "detail": "no job",
+                "detail": "job-385-sbe-etherstore.patched.t3: UNCONFIRMED / NO_VIOLATION_ESTABLISHED",
                 "replays_violated": false
               }
             },
-            "demo-p5-seed3-14b": {
+            "av14b2-s3": {
               "faulty": {
-                "detail": "no job",
-                "replays_violated": false
+                "detail": "job-023-sbe-etherstore.faulty.t1: replays violated, pending review",
+                "replays_violated": true
               },
-              "pass": false,
+              "pass": true,
               "patched": {
-                "detail": "no job",
+                "detail": "job-385-sbe-etherstore.patched.t3: UNCONFIRMED / NO_VIOLATION_ESTABLISHED",
                 "replays_violated": false
               }
             }
@@ -1803,41 +1825,41 @@
       "criteria": {
         "all_seeds": {
           "detail": {
-            "demo-p5-fix-14b": {
+            "av14b2-s1": {
               "faulty": {
-                "detail": "no job",
-                "replays_violated": false
+                "detail": "job-022-swc-simple-ether-drain.faulty.t1: replays violated, pending review",
+                "replays_violated": true
               },
-              "pass": false,
+              "pass": true,
               "patched": {
-                "detail": "no job",
+                "detail": "job-367-swc-simple-ether-drain.patched.t3: UNCONFIRMED / NO_VIOLATION_ESTABLISHED",
                 "replays_violated": false
               }
             },
-            "demo-p5-seed2-14b": {
+            "av14b2-s2": {
               "faulty": {
-                "detail": "no job",
-                "replays_violated": false
+                "detail": "job-022-swc-simple-ether-drain.faulty.t1: replays violated, pending review",
+                "replays_violated": true
               },
-              "pass": false,
+              "pass": true,
               "patched": {
-                "detail": "no job",
+                "detail": "job-367-swc-simple-ether-drain.patched.t3: UNCONFIRMED / NO_VIOLATION_ESTABLISHED",
                 "replays_violated": false
               }
             },
-            "demo-p5-seed3-14b": {
+            "av14b2-s3": {
               "faulty": {
-                "detail": "no job",
-                "replays_violated": false
+                "detail": "job-022-swc-simple-ether-drain.faulty.t1: replays violated, pending review",
+                "replays_violated": true
               },
-              "pass": false,
+              "pass": true,
               "patched": {
-                "detail": "no job",
+                "detail": "job-367-swc-simple-ether-drain.patched.t3: UNCONFIRMED / NO_VIOLATION_ESTABLISHED",
                 "replays_violated": false
               }
             }
           },
-          "pass": false
+          "pass": true
         },
         "faulty_replays_violated": {
           "detail": {
@@ -1873,24 +1895,52 @@
         }
       },
       "current_status": "UNREVIEWED",
-      "failed": [
-        "all_seeds"
-      ],
-      "qualifies": false
+      "failed": [],
+      "qualifies": true
     }
   ],
-  "checked_at": "2026-12-09T07:00:25+00:00",
+  "checked_at": "2026-12-10T21:12:24+00:00",
   "max_patch_changed_lines": 10,
   "note": "automated validation, not a manual review",
   "policy": "automated-validation-v1",
   "qualifying": [
-    "sb-multiowned",
-    "sb-unprotected0"
+    "eth-telephone",
+    "sb-simple-dao",
+    "sbe-delegatecall-1",
+    "swc-simple-ether-drain"
   ],
   "schema": "amasca.auto-validation/v1",
   "seed_runs": [
-    "demo-p5-fix-14b",
-    "demo-p5-seed2-14b",
-    "demo-p5-seed3-14b"
-  ]
+    "av14b2-s1",
+    "av14b2-s2",
+    "av14b2-s3"
+  ],
+  "validated": [
+    "eth-telephone",
+    "sb-multiowned",
+    "sb-simple-dao",
+    "sb-unprotected0",
+    "sbe-delegatecall-1",
+    "swc-simple-ether-drain"
+  ],
+  "validated_earlier": {
+    "sb-multiowned": {
+      "case_manifest_run": "p6-cases-20261208",
+      "record": "PR #19 (b22a4ac)",
+      "seed_runs": [
+        "demo-p5-fix-14b",
+        "demo-p5-seed2-14b",
+        "demo-p5-seed3-14b"
+      ]
+    },
+    "sb-unprotected0": {
+      "case_manifest_run": "p6-cases-20261208",
+      "record": "PR #19 (b22a4ac)",
+      "seed_runs": [
+        "demo-p5-fix-14b",
+        "demo-p5-seed2-14b",
+        "demo-p5-seed3-14b"
+      ]
+    }
+  }
 }

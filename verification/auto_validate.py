@@ -113,6 +113,17 @@ def _reference_checks(case: Dict[str, Any], case_dir: Path, entry: Optional[Dict
     return out
 
 
+def _job_covers(job: Dict[str, Any], run_dir: Path, files: Dict[str, str]) -> bool:
+    """A job belongs to a case side when one of its attempt manifests covers that side's source and recipe
+    sha256. A scanner finding can outrank the case's seed finding on the same source and category and take the
+    job under its own finding_id; this joins such jobs by content, never by name."""
+    for t in job.get("tries") or []:
+        m = _read(run_dir / "verification" / t["attempt_id"] / "manifest.json")
+        if m and _covers(m, files) is None:
+            return True
+    return False
+
+
 def _seed_check(case: Dict[str, Any], case_dir: Path, runs: List[str], root: Path) -> Dict[str, Any]:
     from agent.outcome import PENDING_REVIEW, pick_outcome, strength, try_label
     per_run: Dict[str, Any] = {}
@@ -122,11 +133,11 @@ def _seed_check(case: Dict[str, Any], case_dir: Path, runs: List[str], root: Pat
             per_run[run_id] = {"pass": False, "detail": "run not found"}
             continue
         res: Dict[str, Any] = {}
+        all_jobs = [j for j in (_read(p) for p in sorted((run_dir / "jobs").glob("*.json"))) if j]
         for side in VARIANTS:
             fid = f"case:{case['class']}:{case['case_id']}:{side}"
             files = _case_files(case_dir, side)
-            jobs = [j for j in (_read(p) for p in sorted((run_dir / "jobs").glob("*.json")))
-                    if j and j.get("finding_id") == fid]
+            jobs = [j for j in all_jobs if j.get("finding_id") == fid or _job_covers(j, run_dir, files)]
             violated, why = False, "no job"
             for j in jobs:
                 tries = j.get("tries") or []
@@ -227,8 +238,10 @@ def rerun(run_id: str, artifacts_root: Optional[Path] = None) -> List[Dict[str, 
 def main(argv: List[str]) -> int:
     ap = argparse.ArgumentParser(prog="python -m verification.auto_validate")
     sub = ap.add_subparsers(dest="cmd", required=True)
-    sub.add_parser("check")
-    sub.add_parser("apply")
+    for name in ("check", "apply"):
+        sp = sub.add_parser(name)
+        sp.add_argument("--seed-runs", default=",".join(SEED_RUNS),
+                        help="comma-separated agent run ids used for the all_seeds criterion")
     rr = sub.add_parser("rerun")
     rr.add_argument("--run-id", required=True)
     a = ap.parse_args(argv)
@@ -239,11 +252,21 @@ def main(argv: List[str]) -> int:
         write_canonical(out, {"run_id": a.run_id, "policy": POLICY, "attempts": rows})
         print(out.relative_to(REPO_ROOT).as_posix())
         return 0
-    report = check()
+    report = check(runs=[r for r in a.seed_runs.split(",") if r])
     for c in report["cases"]:
         print(f"{c['case_id']:32s} {'QUALIFIES' if c['qualifies'] else 'no':9s} failed: {','.join(c['failed']) or '-'}")
     if a.cmd == "apply":
+        prior = _read(RESULT) or {}
         report["applied"] = apply(report)
+        # cumulative: cases validated by earlier applies (other seed runs) stay AUTO_VALIDATED
+        report["validated"] = sorted(load_case(d)["case_id"] for d in case_dirs()
+                                     if load_case(d)["review"].get("status") == "AUTO_VALIDATED")
+        report["validated_earlier"] = {c: {"seed_runs": prior.get("seed_runs"),
+                                           "case_manifest_run": prior.get("case_manifest_run")}
+                                       for c in report["validated"] if c not in report["qualifying"]}
+        if not report["applied"] and prior:
+            print("nothing new qualifies; the existing record is kept:", RESULT.name)
+            return 0
         write_canonical(RESULT, report)
         print(json.dumps(report["applied"], indent=1))
     return 0
