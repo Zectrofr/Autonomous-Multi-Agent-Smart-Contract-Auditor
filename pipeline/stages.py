@@ -1,0 +1,186 @@
+"""Real stage implementations for pipeline.run (each one can be replaced by a stub in tests).
+
+scan      Slither on one contract (agent.scan: pinned image in container mode, pinned solc), raw JSON kept,
+          detectors turned into shared Finding records (schema 0.1.0-proposal) plus the internal finding
+          form the agent and the report read. Case-seed findings are added only for approved targets whose
+          source sha256 equals the contract's (join by content hash, never by name).
+features  triage.features.base_features over each shared Finding (scanner impact / confidence as metadata).
+rank      a trained XGBoost ranker (triage.train_xgb output) when one is found, else the scanner-severity
+          baseline from triage.ml_data. The model actually used is returned and reported.
+run_job   agent.bounded.run_job: the bounded check-sequence agent, whose every try goes through the
+          independent verifier (route A + two fresh route B replays).
+evidence  agent.report: report entries, local AuditRegistry commitment (signed), re-verification.
+export    evidence.export: attempts.jsonl + index.json.
+"""
+
+from __future__ import annotations
+
+import json
+from pathlib import Path
+from typing import Any, Dict, List, Optional, Tuple
+
+from agent import records
+from agent.scan import CATEGORY, _anchor, _rel, _run_slither, build_id, scanner_record
+from evidence.canonical import canonical_sha256, write_canonical
+from verification import sandbox
+from verification.toolchain import ToolchainMissing
+
+FALLBACK_MODEL_ID = "baseline:scanner-severity (triage.ml_data.baseline_scores)"
+XGB_COMPONENT = "ranking-xgb"
+
+
+def shared_finding(*, source_id: str, build: str, path: str, function: Optional[str], lines: List[int],
+                   category: str, scanner_name: str, scanner_version: str, rule_id: str,
+                   raw_ref: str, finding_id: Optional[str] = None) -> Dict[str, Any]:
+    """A Finding with exactly the proposal schema's fields; id content-addressed unless given."""
+    body = {"source_id": source_id, "build_id": build,
+            "location": {"path": path, "function": function or None,
+                         "start_line": lines[0] if lines else None, "end_line": lines[-1] if lines else None},
+            "category": category,
+            "scanner": [{"name": scanner_name, "version": scanner_version, "rule_id": rule_id,
+                         "raw_record_ref": raw_ref}]}
+    fid = finding_id or "fd-" + canonical_sha256(body)[:16]
+    return {"schema_version": records.SCHEMA_VERSION, "finding_id": fid, **body}
+
+
+class RealStages:
+    """Default stage set. Every method may raise; the runner records the failure as an unknown."""
+
+    def __init__(self, xgb_dir: Optional[Path] = None):
+        self.xgb_dir = xgb_dir
+
+    # ---- scan ---------------------------------------------------------------------------
+    def scan(self, contract: Path, solc: str, run_dir: Path, seed_targets) -> Dict[str, Any]:
+        rec = scanner_record()
+        src_id = records_source_id(contract)
+        out_dir = run_dir / "scan"
+        out_dir.mkdir(parents=True, exist_ok=True)
+        status, error, doc = "findings", None, None
+        try:
+            proc = _run_slither(contract, solc, rec)
+            (out_dir / "slither.stdout.json").write_text(proc.stdout or "", encoding="utf-8")
+            doc = json.loads(proc.stdout)
+            if not doc.get("success"):
+                status, error = "failed", str(doc.get("error"))[:2000]
+        except TimeoutError as exc:
+            status, error = "timeout", str(exc)
+        except Exception as exc:  # noqa: BLE001 - any scanner fault is an unknown, recorded as such
+            import subprocess
+            if isinstance(exc, subprocess.TimeoutExpired):
+                status, error = "timeout", f"slither exceeded its budget: {exc}"
+            elif isinstance(exc, (ToolchainMissing, sandbox.SandboxError, json.JSONDecodeError, OSError)):
+                status, error = "failed", f"{type(exc).__name__}: {str(exc)[:2000]}"
+            else:
+                raise
+        internal, shared = [], []
+        bid = build_id(src_id, solc)
+        if status == "findings":
+            for i, det in enumerate((doc.get("results") or {}).get("detectors", [])):
+                check = det.get("check", "unknown")
+                anchor = _anchor(det.get("elements") or [])
+                cat = CATEGORY.get(check, check)
+                s = shared_finding(source_id=src_id, build=bid, path=_rel(contract), function=anchor["function"],
+                                   lines=anchor["lines"], category=cat, scanner_name="slither",
+                                   scanner_version=str(rec["version"]), rule_id=check,
+                                   raw_ref=f"scan/slither.stdout.json#/results/detectors/{i}")
+                shared.append(s)
+                internal.append(records.finding(
+                    finding_id=s["finding_id"], source_id=src_id, build_id=bid,
+                    location={"path": _rel(contract), **anchor}, category=cat,
+                    scanner={"name": "slither", "version": rec["version"], "check": check,
+                             "impact": det.get("impact"), "confidence": det.get("confidence")}))
+            if not shared:
+                status = "zero_findings"
+        # Recipe-declared seeds: only targets whose source bytes hash to this contract.
+        for t in seed_targets:
+            s = shared_finding(source_id=src_id, build=build_id(src_id, t.solc), path=_rel(contract),
+                               function=None, lines=[], category=t.category, scanner_name=f"{t.kind}-seed",
+                               scanner_version="1", rule_id=f"recipe-declared:{t.category}",
+                               raw_ref=_rel(t.recipe_path), finding_id=t.seed_finding_id)
+            shared.append(s)
+            internal.append(records.finding(
+                finding_id=t.seed_finding_id, source_id=src_id, build_id=build_id(src_id, t.solc),
+                location={"path": _rel(contract), "contract": t.contract, "function": None, "lines": []},
+                category=t.category,
+                scanner={"name": f"{t.kind}-seed", "version": "1", "check": None, "impact": None,
+                         "confidence": None, "recipe_case_id": t.case_id}))
+        return {"status": status, "error": error, "scanner": rec, "solc": solc,
+                "internal": internal, "shared": shared}
+
+    # ---- features -------------------------------------------------------------------------
+    def features(self, shared: List[Dict[str, Any]], meta: Dict[str, Dict[str, Any]]) -> Dict[str, List[float]]:
+        from triage.features import base_features
+        return {f["finding_id"]: base_features(f, meta.get(f["finding_id"])) for f in shared}
+
+    # ---- rank -----------------------------------------------------------------------------
+    def find_xgb(self) -> Optional[Path]:
+        """A trained ranker directory (report.json + model-seed0.json), or None."""
+        if self.xgb_dir is not None:
+            d = Path(self.xgb_dir)
+            return d if (d / "report.json").is_file() and (d / "model-seed0.json").is_file() else None
+        from verification.attempt import DEFAULT_ARTIFACTS
+        found = sorted(DEFAULT_ARTIFACTS.glob(f"*/{XGB_COMPONENT}/model-seed0.json"))
+        return found[-1].parent if found else None
+
+    def rank(self, shared: List[Dict[str, Any]], meta: Dict[str, Dict[str, Any]],
+             features: Optional[Dict[str, List[float]]]) -> Tuple[Dict[str, Any], Dict[str, float]]:
+        model_dir = self.find_xgb()
+        if model_dir is not None:
+            import numpy as np
+            from xgboost import XGBClassifier
+            from triage.features import FindingEncoder
+            rep = json.loads((model_dir / "report.json").read_text(encoding="utf-8"))
+            enc = FindingEncoder(rep["encoder"]["min_count"], rep["encoder"]["max_vocab"])
+            enc.rules, enc.categories = rep["encoder"]["rules"], rep["encoder"]["categories"]
+            model = XGBClassifier()
+            model.load_model(str(model_dir / "model-seed0.json"))
+            x = np.array([enc.transform(f, meta.get(f["finding_id"])) for f in shared], dtype=float)
+            scores = {f["finding_id"]: float(s) for f, s in zip(shared, model.predict_proba(x)[:, 1])} if shared else {}
+            return {"kind": "xgboost", "model_id": rep.get("model", "xgboost-ranker"),
+                    "model_path": str(model_dir / "model-seed0.json")}, scores
+        from triage.ml_data import baseline_scores
+        rows = [{"finding_id": f["finding_id"]} for f in shared]
+        return ({"kind": "fallback-baseline", "model_id": FALLBACK_MODEL_ID,
+                 "note": "no trained XGBoost ranker found; scanner-severity ordering (impact*10 + confidence), "
+                         "not a trained model, not a probability"},
+                {k: float(v) for k, v in baseline_scores(rows, meta, "scanner-severity", 0).items()})
+
+    # ---- agent + verifier -----------------------------------------------------------------
+    def run_job(self, store, job_id: str, provider, finding: Dict[str, Any], *, run_id: str,
+                artifacts_root: Path) -> Dict[str, Any]:
+        from agent.bounded import run_job
+        return run_job(store, job_id, provider, finding, run_id=run_id, artifacts_root=artifacts_root)
+
+    def untested(self, run_dir: Path, run_id: str, plan: Dict[str, Any], targets, artifacts_root: Path) -> None:
+        from agent.pipeline import record_untested
+        record_untested(run_dir, run_id, plan, targets, artifacts_root)
+
+    # ---- evidence + registry --------------------------------------------------------------
+    def evidence(self, run_dir: Path, registry_dir: Path) -> Dict[str, Any]:
+        from agent.report import build_report, commit_report, verify_run
+        report = build_report(run_dir)
+        has_evidence = any(e["evidence"] for e in report["entries"])
+        commitments = commit_report(run_dir, registry_dir) if has_evidence else []
+        verification = verify_run(run_dir, registry_dir) if has_evidence else {
+            "ok": None, "problems": ["no attempt produced evidence; nothing committed"]}
+        return {"counts": report["counts"], "commitments": commitments, "verification": verification}
+
+    # ---- export ---------------------------------------------------------------------------
+    def export(self, run_id: str, artifacts_root: Path) -> Dict[str, Any]:
+        from evidence.export import export_run
+        return export_run(run_id, artifacts_root)
+
+
+def records_source_id(path: Path) -> str:
+    from agent.targets import source_id
+    return source_id(path)
+
+
+def write_jsonl(path: Path, rows: List[Dict[str, Any]]) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with path.open("w", encoding="utf-8", newline="\n") as fh:
+        for r in rows:
+            fh.write(json.dumps(r) + "\n")
+
+
+__all__ = ["RealStages", "shared_finding", "write_jsonl", "write_canonical", "FALLBACK_MODEL_ID"]
