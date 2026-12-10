@@ -11,11 +11,14 @@ run_job   agent.bounded.run_job: the bounded check-sequence agent, whose every t
           independent verifier (route A + two fresh route B replays).
 evidence  agent.report: report entries, local AuditRegistry commitment (signed), re-verification.
 export    evidence.export: attempts.jsonl + index.json.
+warmup    (Ollama only) unload other resident models, then load the agent's model once with keep_alive,
+          retried once; every request and the resulting GPU / CPU split (/api/ps) are recorded.
 """
 
 from __future__ import annotations
 
 import json
+import time
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
 
@@ -27,6 +30,9 @@ from verification.toolchain import ToolchainMissing
 
 FALLBACK_MODEL_ID = "baseline:scanner-severity (triage.ml_data.baseline_scores)"
 XGB_COMPONENT = "ranking-xgb"
+WARMUP_KEEP_ALIVE = "30m"
+WARMUP_TIMEOUT_S = 300
+WARMUP_RETRY_WAIT_S = 5
 
 
 def shared_finding(*, source_id: str, build: str, path: str, function: Optional[str], lines: List[int],
@@ -156,6 +162,9 @@ class RealStages:
         record_untested(run_dir, run_id, plan, targets, artifacts_root)
 
     # ---- evidence + registry --------------------------------------------------------------
+    def warmup(self, provider) -> Dict[str, Any]:
+        return ollama_warmup(provider)
+
     def evidence(self, run_dir: Path, registry_dir: Path) -> Dict[str, Any]:
         from agent.report import build_report, commit_report, verify_run
         report = build_report(run_dir)
@@ -169,6 +178,63 @@ class RealStages:
     def export(self, run_id: str, artifacts_root: Path) -> Dict[str, Any]:
         from evidence.export import export_run
         return export_run(run_id, artifacts_root)
+
+
+def ollama_warmup(provider, *, keep_alive: str = WARMUP_KEEP_ALIVE, timeout_s: float = WARMUP_TIMEOUT_S,
+                  retry_wait_s: float = WARMUP_RETRY_WAIT_S, http=None) -> Dict[str, Any]:
+    """Load the agent's Ollama model before the first agent call (at most 2 load requests).
+
+    Other resident models are unloaded first (keep_alive 0), so the load does not race an eviction.
+    The load uses the provider's num_ctx, so the agent's first call does not trigger a reload. A load
+    that fails twice raises: the stage is recorded as failed and the agent's own calls decide each try
+    (an LLM failure there is INFRA_ERROR, never a negative).
+    """
+    host, model = getattr(provider, "host", None), getattr(provider, "model", None)
+    if getattr(provider, "name", None) != "ollama" or not host or not model:
+        return {"warmed": False, "note": "no Ollama provider: nothing to warm up"}
+    if http is None:
+        import requests as http
+    out: Dict[str, Any] = {"model": model, "keep_alive": keep_alive, "unloaded": [], "loads": []}
+
+    def ps() -> List[Dict[str, Any]]:
+        return http.get(f"{host}/api/ps", timeout=10).json().get("models", []) or []
+
+    for m in ps():
+        name = m.get("name") or m.get("model")
+        if name and name != model:
+            t0 = time.perf_counter()
+            resp = http.post(f"{host}/api/generate", json={"model": name, "keep_alive": 0}, timeout=60)
+            out["unloaded"].append({"model": name, "http": resp.status_code,
+                                    "ms": int((time.perf_counter() - t0) * 1000)})
+    body = {"model": model, "prompt": "", "keep_alive": keep_alive, "options": {"num_ctx": 8192}}
+    for n in (1, 2):
+        t0 = time.perf_counter()
+        rec: Dict[str, Any] = {"request": n}
+        try:
+            resp = http.post(f"{host}/api/generate", json=body, timeout=timeout_s)
+            rec["http"] = resp.status_code
+            if resp.status_code != 200:
+                rec["error"] = resp.text[:500]
+        except Exception as exc:  # noqa: BLE001 - recorded; the second request or the stage error says the rest
+            rec["error"] = f"{type(exc).__name__}: {str(exc)[:500]}"
+        rec["ms"] = int((time.perf_counter() - t0) * 1000)
+        out["loads"].append(rec)
+        if rec.get("http") == 200:
+            break
+        if n == 1:
+            time.sleep(retry_wait_s)
+    out["warmed"] = out["loads"][-1].get("http") == 200
+    out["retried"] = len(out["loads"]) > 1
+    resident = [m for m in ps() if (m.get("name") or m.get("model")) == model]
+    if resident:
+        size, vram = int(resident[0].get("size") or 0), int(resident[0].get("size_vram") or 0)
+        out["resident"] = {"size": size, "size_vram": vram, "context_length": resident[0].get("context_length"),
+                           "gpu_share": round(vram / size, 3) if size else None,
+                           "processor": ("100% GPU" if size and vram >= size else "100% CPU" if not vram
+                                         else f"{round(100 * (size - vram) / size)}%/{round(100 * vram / size)}% CPU/GPU")}
+    if not out["warmed"]:
+        raise RuntimeError(f"ollama could not load {model} in 2 requests: {json.dumps(out['loads'])[:1500]}")
+    return out
 
 
 def records_source_id(path: Path) -> str:

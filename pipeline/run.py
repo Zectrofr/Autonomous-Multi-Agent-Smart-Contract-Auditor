@@ -1,6 +1,6 @@
 """End-to-end runner for one contract.
 
-    python -m pipeline.run --contract PATH [--top-k 5] [--run-id ID] [--provider ollama] [--model M]
+    python -m pipeline.run --contract PATH [--top-k 5] [--run-id ID] [--provider ollama] [--model M (default qwen2.5-coder:14b)]
                            [--max-tries 3] [--time-s 180] [--solc 0.4.26] [--xgb-dir DIR]
 
 Stages, in order (each timed; status ok / failed / timeout / skipped):
@@ -12,6 +12,8 @@ Stages, in order (each timed; status ok / failed / timeout / skipped):
   select    top-k: the k best-ranked findings that have an approved target (source sha256 + category)
             become agent jobs; one job per target. Findings with no target are UNSUPPORTED_TARGET, the
             rest NOT_SCHEDULED. Neither is a negative.
+  warmup    (Ollama) load the agent's model once before the first job (other models unloaded first,
+            one retry); the GPU / CPU split is recorded. Skipped when there is no job.
   agent     bounded check-sequence agent; every try is judged by the independent verifier
             (route A + two fresh route B replays)
   evidence  report entries, signed local AuditRegistry commitment, re-verification
@@ -49,7 +51,8 @@ from .stages import RealStages, write_jsonl
 
 RUNNER_VERSION = "e2e-runner-v1"
 REPORT_SCHEMA = "amasca.e2e-report/v1"
-STAGES = ("source", "scan", "features", "rank", "select", "agent", "evidence", "export", "report")
+DEFAULT_OLLAMA_MODEL = "qwen2.5-coder:14b"
+STAGES = ("source", "scan", "features", "rank", "select", "warmup", "agent", "evidence", "export", "report")
 UNKNOWN_NOTE = "unknown: this stage did not finish, so nothing after it is a verdict and nothing is a negative"
 
 
@@ -209,6 +212,12 @@ def run(contract: Path, *, run_id: str, top_k: int = 5, provider=None, stages=No
         return plan
     plan = r.stage("select", _select, skip=None if ranked_out else (none_note if not have else "rank stage did not finish"))
 
+    # ---- warm-up: load the agent's model before the first job ---------------------------------
+    has_jobs = bool(plan) and any(e["decision"] == "job" for e in plan["entries"])
+    warm = r.stage("warmup", lambda: stages.warmup(provider), skip=None if has_jobs else "no agent job")
+    if warm:
+        r.get("warmup").update(warm)
+
     # ---- agent + verifier --------------------------------------------------------------------
     def _agent():
         store = J.JobStore(r.run_dir)
@@ -359,6 +368,11 @@ def render_markdown(rep: Dict[str, Any]) -> str:
         if s["stage"] == "scan" and s.get("status") == "ok":
             note = f"scanner {s.get('scanner_status')}; {s.get('findings')} findings" + \
                    (f"; {s.get('scanner_error')}" if s.get("scanner_error") else "")
+        if s["stage"] == "warmup" and s.get("status") == "ok":
+            note = s.get("note") or (f"{s.get('model')} loaded in {len(s.get('loads') or [])} request(s) "
+                                     f"({', '.join(str(x.get('http', 'error')) for x in s.get('loads') or [])}); "
+                                     f"unloaded {[u['model'] for u in s.get('unloaded') or []]}; "
+                                     f"{(s.get('resident') or {}).get('processor', 'processor unknown')}")
         if s["stage"] == "evidence" and s.get("status") == "ok":
             note = f"registry records {s.get('records')}, verify ok={s.get('registry_ok')}"
         L.append(f"| {s['stage']} | {s['status']} | {s['ms']} | {str(note).replace('|', '/')[:300]} |")
@@ -373,13 +387,13 @@ def render_markdown(rep: Dict[str, Any]) -> str:
     return "\n".join(L) + "\n"
 
 
-def main(argv=None) -> int:
+def build_parser() -> argparse.ArgumentParser:
     ap = argparse.ArgumentParser(prog="python -m pipeline.run", description=__doc__.splitlines()[0])
     ap.add_argument("--contract", required=True, type=Path)
     ap.add_argument("--top-k", type=int, default=5)
     ap.add_argument("--run-id", default=None)
     ap.add_argument("--provider", default="ollama", choices=["ollama", "anthropic"])
-    ap.add_argument("--model", default=None)
+    ap.add_argument("--model", default=None, help=f"default for ollama: {DEFAULT_OLLAMA_MODEL}")
     ap.add_argument("--seed", type=int, default=None)
     ap.add_argument("--max-tries", type=int, default=DEFAULT_BUDGET["max_tries"])
     ap.add_argument("--time-s", type=float, default=DEFAULT_BUDGET["time_s"])
@@ -387,7 +401,18 @@ def main(argv=None) -> int:
     ap.add_argument("--solc", default=None)
     ap.add_argument("--xgb-dir", type=Path, default=None)
     ap.add_argument("--artifacts-root", type=Path, default=None)
-    a = ap.parse_args(argv)
+    return ap
+
+
+def parse_args(argv=None) -> argparse.Namespace:
+    a = build_parser().parse_args(argv)
+    if a.model is None and a.provider == "ollama":
+        a.model = DEFAULT_OLLAMA_MODEL
+    return a
+
+
+def main(argv=None) -> int:
+    a = parse_args(argv)
     from agent.providers import make_provider
     run_id = a.run_id or "e2e-" + _dt.datetime.now().strftime("%Y%m%dT%H%M%S")
     provider = make_provider(a.provider, a.model, seed=a.seed) if a.provider == "ollama" else make_provider(a.provider, a.model)
