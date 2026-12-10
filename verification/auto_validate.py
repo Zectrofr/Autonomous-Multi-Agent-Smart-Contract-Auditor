@@ -256,7 +256,17 @@ def main(argv: List[str]) -> int:
     for c in report["cases"]:
         print(f"{c['case_id']:32s} {'QUALIFIES' if c['qualifies'] else 'no':9s} failed: {','.join(c['failed']) or '-'}")
     if a.cmd == "apply":
+        prior = _read(RESULT) or {}
         report["applied"] = apply(report)
+        # cumulative: cases validated by earlier applies (other seed runs) stay AUTO_VALIDATED
+        report["validated"] = sorted(load_case(d)["case_id"] for d in case_dirs()
+                                     if load_case(d)["review"].get("status") == "AUTO_VALIDATED")
+        report["validated_earlier"] = {c: {"seed_runs": prior.get("seed_runs"),
+                                           "case_manifest_run": prior.get("case_manifest_run")}
+                                       for c in report["validated"] if c not in report["qualifying"]}
+        if not report["applied"] and prior:
+            print("nothing new qualifies; the existing record is kept:", RESULT.name)
+            return 0
         write_canonical(RESULT, report)
         print(json.dumps(report["applied"], indent=1))
     return 0

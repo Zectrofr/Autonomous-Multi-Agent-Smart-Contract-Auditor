@@ -68,6 +68,21 @@ class Criteria(unittest.TestCase):
         self.assertFalse(r["pass"])
         self.assertFalse(A._seed_check(case, C.CASES / "sb-unprotected0", [], Path("."))["pass"])
 
+    def test_job_joined_by_manifest_sha(self):
+        # a scanner finding can take the case's job under its own finding_id: join by sha256 coverage
+        files = A._case_files(C.CASES / CASE, "faulty")
+        entries = [{"path": k, "sha256": v} for k, v in files.items()]
+        with tempfile.TemporaryDirectory() as tmp:
+            run = Path(tmp)
+            (run / "verification" / "a1").mkdir(parents=True)
+            (run / "verification" / "a1" / "manifest.json").write_text(
+                json.dumps({"trusted_set": {"entries": entries}}), encoding="utf-8")
+            job = {"finding_id": "fd-0000", "tries": [{"attempt_id": "a1"}]}
+            self.assertTrue(A._job_covers(job, run, files))
+            other = A._case_files(C.CASES / CASE, "patched")
+            self.assertFalse(A._job_covers(job, run, other))
+            self.assertFalse(A._job_covers({"tries": [{"attempt_id": "missing"}]}, run, files))
+
     def test_no_case_manifest_entry_fails(self):
         r = A._reference_checks({}, C.CASES / CASE, None)
         self.assertFalse(any(v["pass"] for v in r.values()))
@@ -131,7 +146,8 @@ class CommittedState(unittest.TestCase):
                     self.assertIn(f"verification/cases/{d.name}/{side}.sol", lock)
             if review["status"] == "REVIEWED":
                 self.assertNotEqual(review["reviewer"], AUTO_VALIDATOR)
-        self.assertEqual(sorted(validated), sorted(rec["qualifying"]))
+        self.assertEqual(sorted(validated), sorted(rec.get("validated", rec["qualifying"])))
+        self.assertTrue(set(rec["qualifying"]) <= set(validated))
         for c in rec["cases"]:
             self.assertEqual(c["qualifies"], not c["failed"], c["case_id"])
             self.assertEqual(c["qualifies"], all(c["criteria"][k]["pass"] for k in A.CRITERIA), c["case_id"])
