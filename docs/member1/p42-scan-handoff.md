@@ -79,3 +79,33 @@ After a reboot, run the same `start` command; it resumes. Do not `git pull` in t
 
 ## Next
 When the run ends: funnel counts (compiled / scanned / findings per split and per solc major) from `results.jsonl`, then a findings file for P4.2 labels and C1.
+
+## P4.2c: scheduled task and pool-rebuild hardening (2026-12-10)
+
+### 08:29 stop: what was found
+- progress.log: `08:29:02 POOL REBUILD 1: a worker process died; 16 in-flight sources retried one at a time`, then nothing until a manual START at 08:47:12. results.jsonl stopped at 29,642 lines. No END / EXIT line, no SUPERVISOR line.
+- runner.log after the rebuild holds only `OSError: handle is closed` feeder-thread tracebacks (30), no traceback of the runner itself, no `^C`. Runner and supervisor were both gone.
+- No command in the working session ran taskkill / Stop-Process on python or sent a console Ctrl+C (checked the session's task logs). The event logs for 08:27-08:32 show only a .NET runtime profiler message for a process (pid 129220, probably a PowerShell) starting at 08:28:34; System, Task Scheduler and PowerShell logs show nothing. What ended the supervisor is not determined.
+- Found while testing: the self-healing test failed on unchanged main 3 out of 3 times (`PermissionError: [WinError 5]`, `EOFError`, `OSError: handle is closed` raised by `pool.submit` / worker spawn while a pool is breaking). Those errors were not `BrokenProcessPool`, so they escaped the rebuild path and ended the runner. This explains a runner exit after a rebuild; it does not explain the supervisor disappearing.
+
+### Changes (`data/p4_scan.py`)
+- Pool errors during submit / spawn / rebuild (`OSError`, `EOFError`, `RuntimeError`, `BrokenProcessPool`) are all handled as a broken pool. The old pool is shut down fully before the new one starts. In isolation, a worker that fails to start is retried (3 tries) and never recorded as a result of that source; after 3 failures the run exits non-zero and is restarted.
+- Self-healing test after the change: 5 out of 5 OK.
+- `run` writes `DONE` when the whole scan set is recorded, so nothing restarts a finished scan.
+- `stop` writes `STOP` and also `HOLD`: the scheduled task does not relaunch while `HOLD` exists. `start` and `schedule` clear `HOLD`.
+- New commands: `schedule` (register and start the scheduled task), `task-run` (the task's action), `unschedule` (remove the task). `status` also prints the task state.
+
+### Scheduled task
+- Name `AMASCA-P4-Scan`, current user, logon type S4U (runs whether or not a terminal or session is open; falls back to Interactive if S4U is refused, reported by `schedule`).
+- Action: `cmd /c python -m data.p4_scan task-run --workers 16 >> runner.log 2>&1 < NUL`, working directory the main checkout.
+- Triggers: every 5 minutes (new instance ignored while one runs) and at logon. Settings: restart on failure every 1 minute up to 99 times, no time limit, runs on battery, task priority 7. Workers set themselves to BelowNormal.
+- `task-run` exits at once when `HOLD` or `DONE` exists or a supervisor / runner python process is alive; otherwise it starts the supervisor, which resumes the run.
+
+```powershell
+.venv\Scripts\python.exe -m data.p4_scan schedule --workers 16   # register + start (clears HOLD)
+.venv\Scripts\python.exe -m data.p4_scan status                  # runner, supervisor, task state, last progress lines
+.venv\Scripts\python.exe -m data.p4_scan stop                    # clean stop; HOLD keeps the task from relaunching
+.venv\Scripts\python.exe -m data.p4_scan unschedule              # remove the task
+Get-ScheduledTask AMASCA-P4-Scan | Get-ScheduledTaskInfo
+```
+Never stop the scan by killing python processes by name; use `stop`.
