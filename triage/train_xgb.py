@@ -29,17 +29,18 @@ GRID = ({"max_depth": 2, "n_estimators": 100}, {"max_depth": 4, "n_estimators": 
         {"max_depth": 2, "n_estimators": 300}, {"max_depth": 4, "n_estimators": 300})
 
 
-def _matrix(encoder, rows, findings, meta, fstats):
+def _matrix(encoder, rows, findings, meta, fstats, stats_by="family"):
     import numpy as np
+    from triage.features import stats_key
     return np.array([encoder.transform(findings[r["finding_id"]], meta.get(r["finding_id"]),
-                                       fstats.get(r["family_id"])) for r in rows], dtype=float)
+                                       fstats.get(stats_key(r, findings, stats_by))) for r in rows], dtype=float)
 
 
-def _fit(params, x, y, seed):
+def _fit(params, x, y, seed, nthread=1, subsample=1.0):
     from xgboost import XGBClassifier
     pos = int(sum(y))
     model = XGBClassifier(objective="binary:logistic", tree_method="hist", learning_rate=0.1,
-                          subsample=1.0, colsample_bytree=1.0, n_jobs=1, random_state=seed,
+                          subsample=subsample, colsample_bytree=subsample, n_jobs=nthread, random_state=seed,
                           scale_pos_weight=(len(y) - pos) / pos, eval_metric="aucpr", **params)
     model.fit(x, y)
     return model
@@ -53,25 +54,30 @@ def _scores(model, x, rows) -> Dict[str, float]:
 
 def train_and_evaluate(findings, data, meta, source_families, seeds: Sequence[int],
                        ks: Sequence[int] = ml_data.DEFAULT_KS, min_labels: int = ml_data.DEFAULT_MIN_LABELS,
-                       grid=GRID):
-    """Returns (report, {seed: (model, scores)}). Raises InsufficientLabels before any fitting."""
+                       grid=GRID, stats_by: str = "family", nthread: int = 1, subsample: float = 1.0):
+    """Returns (report, {seed: (model, scores)}). Raises InsufficientLabels before any fitting.
+
+    stats_by "family" (default) uses unlabeled family sizes; "source" uses the finding's own source only
+    (1 source, its finding count), which is what a single-contract pipeline run can compute.
+    subsample < 1 row / column subsampling makes the seeds differ (1.0: every seed fits the same model)."""
+    from triage.features import source_stats
     counts = ml_data.check_label_sufficiency(data, min_labels)
-    fstats = family_stats(findings, source_families)
+    fstats = family_stats(findings, source_families) if stats_by == "family" else source_stats(findings)
     train_labeled = [r for r in data["train"] if r["label"] is not None]
     val_labeled = [r for r in data["validation"] if r["label"] is not None]
     # Vocabulary from training findings only (labeled or not: no label is read here).
     encoder = FindingEncoder().fit([findings[r["finding_id"]] for r in data["train"]])
-    x_train = _matrix(encoder, train_labeled, findings, meta, fstats)
+    x_train = _matrix(encoder, train_labeled, findings, meta, fstats, stats_by)
     y_train = [r["label"] for r in train_labeled]
-    x_val = _matrix(encoder, val_labeled, findings, meta, fstats)
+    x_val = _matrix(encoder, val_labeled, findings, meta, fstats, stats_by)
     y_val = [r["label"] for r in val_labeled]
-    pools = {s: (rows, _matrix(encoder, rows, findings, meta, fstats)) for s, rows in data.items()}
+    pools = {s: (rows, _matrix(encoder, rows, findings, meta, fstats, stats_by)) for s, rows in data.items()}
 
     per_seed, fitted = {}, {}
     for seed in seeds:
         tried = []
         for params in grid:
-            model = _fit(params, x_train, y_train, seed)
+            model = _fit(params, x_train, y_train, seed, nthread, subsample)
             val_scores = model.predict_proba(x_val)[:, 1]
             tried.append((ml_data.average_precision(y_val, list(val_scores)) or -1.0, params, model))
         best_ap, best_params, best_model = max(tried, key=lambda t: t[0])
@@ -95,7 +101,7 @@ def train_and_evaluate(findings, data, meta, source_families, seeds: Sequence[in
         [per_seed[str(s)]["metrics"][split]["pr_auc_labeled"] for s in seeds])} for split in ml_data.SPLITS}
     report = {"model": f"xgboost-ranker:v{MODEL_VERSION}", "score_semantics": ml_data.SCORE_SEMANTICS,
               "seeds": list(seeds), "ks": list(ks), "min_labels": min_labels, "label_counts": counts,
-              "features": encoder.feature_names(), "encoder": encoder.to_dict(),
+              "stats_by": stats_by, "subsample": subsample, "features": encoder.feature_names(), "encoder": encoder.to_dict(),
               "per_seed": per_seed, "summary": summary, "baselines": baselines}
     return report, fitted
 

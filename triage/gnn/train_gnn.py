@@ -44,18 +44,27 @@ def coverage(data, graphs) -> Dict[str, dict]:
 
 def train_and_evaluate(findings, data, meta, source_families, graphs, seeds: Sequence[int],
                        ks: Sequence[int] = ml_data.DEFAULT_KS, min_labels: int = ml_data.DEFAULT_MIN_LABELS,
-                       epochs: int = 60, hidden: int = 32, batch_size: int = 32, lr: float = 0.005):
+                       epochs: int = 60, hidden: int = 32, batch_size: int = 32, lr: float = 0.005,
+                       stats_by: str = "family", threads: int = 1, meta_features: str = "base"):
+    """meta_features "base": base_features only; "encoder": the C1 feature vector (base features plus the
+    scanner-rule / category one-hot, vocabulary fit on train findings), so C2 = C1 inputs + slice graph.
+    stats_by as in train_xgb (family sizes, or the finding's own source only)."""
+    from triage.features import FindingEncoder, source_stats, stats_key
     counts = ml_data.check_label_sufficiency(data, min_labels)
     import numpy as np
     import torch
     from torch_geometric.loader import DataLoader
     from triage.gnn.model import SliceGNN, graph_to_data
     from triage.gnn.slice_graph import failed_graph
-    torch.set_num_threads(1)
+    torch.set_num_threads(threads)
 
-    fstats = family_stats(findings, source_families)
-    raw = {r["finding_id"]: base_features(findings[r["finding_id"]], meta.get(r["finding_id"]),
-                                          fstats.get(r["family_id"])) for rows in data.values() for r in rows}
+    fstats = family_stats(findings, source_families) if stats_by == "family" else source_stats(findings)
+    encoder = FindingEncoder().fit([findings[r["finding_id"]] for r in data["train"]])
+    featurise = encoder.transform if meta_features == "encoder" else base_features
+    meta_names = encoder.feature_names() if meta_features == "encoder" else BASE_FEATURE_NAMES
+    raw = {r["finding_id"]: featurise(findings[r["finding_id"]], meta.get(r["finding_id"]),
+                                      fstats.get(stats_key(r, findings, stats_by)))
+           for rows in data.values() for r in rows}
     train_meta = np.array([raw[r["finding_id"]] for r in data["train"]], dtype=float)
     mu, sd = train_meta.mean(axis=0), train_meta.std(axis=0)  # fit on train only
     sd[sd == 0] = 1.0
@@ -84,7 +93,7 @@ def train_and_evaluate(findings, data, meta, source_families, graphs, seeds: Seq
         random.seed(seed)
         np.random.seed(seed)
         torch.manual_seed(seed)
-        model = SliceGNN(meta_dim=len(BASE_FEATURE_NAMES), hidden=hidden)
+        model = SliceGNN(meta_dim=len(meta_names), hidden=hidden)
         opt = torch.optim.Adam(model.parameters(), lr=lr, weight_decay=1e-4)
         loss_fn = torch.nn.BCEWithLogitsLoss(pos_weight=pos_weight)
         gen = torch.Generator().manual_seed(seed)
@@ -116,7 +125,9 @@ def train_and_evaluate(findings, data, meta, source_families, graphs, seeds: Seq
               "seeds": list(seeds), "ks": list(ks), "min_labels": min_labels, "label_counts": counts,
               "graph_coverage": coverage(data, graphs),
               "hyperparameters": {"epochs": epochs, "hidden": hidden, "batch_size": batch_size, "lr": lr},
-              "meta_features": BASE_FEATURE_NAMES, "per_seed": per_seed, "summary": summary,
+              "meta_features": meta_names, "meta_mode": meta_features, "stats_by": stats_by,
+              "encoder": encoder.to_dict(), "meta_norm": {"mean": [float(v) for v in mu], "std": [float(v) for v in sd]},
+              "per_seed": per_seed, "summary": summary,
               "fallback": "findings without an extracted slice are scored from metadata features "
                           "through the same head (single empty node, extraction_failed=1)"}
     return report, fitted
