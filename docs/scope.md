@@ -20,17 +20,23 @@ Pipeline: scan -> rank -> generate check sequence -> verify -> learn, for two de
 - Robustness on validated paired variants (clean / transformed), challenge stratum.
 - Locked evaluation protocol, frozen runs, report, minimal application and reproduction bundle.
 
-**Out of scope for this delivery:**
+**Planned after P7** (required for the full delivery, not excluded):
+
+| package | what | state on main | when |
+|---|---|---|---|
+| X1 | Bounded historical fork replay | Groundwork only (PR #13, [x1-prep-handoff.md](member1/x1-prep-handoff.md)): 10-incident shortlist, recipe schema, harness that refuses without an archive RPC | After P7; needs an archive RPC; reference replay and blind run not implemented yet |
+| X2 | Sepolia registry with AuditGate demo | PR #12 open, not merged | After P7; needs testnet access (faucet funding of the verifier-held keys) |
+
+**Out of scope:**
 
 | package | what | state on main | why out |
 |---|---|---|---|
-| X1 | Bounded historical fork replay | Groundwork only (PR #13, [x1-prep-handoff.md](member1/x1-prep-handoff.md)): 10-incident shortlist, recipe schema, harness that refuses without an archive RPC | No archive RPC; reference replay and blind run not implemented |
-| X2 | Sepolia registry with AuditGate demo | PR #12 open, not merged | No testnet use in this delivery |
 | X3-X6 / T3 | Optional research extensions (guide p. 8: pretraining, active learning, specialists / retrieval, bandits, repair, proposed invariants, MCP) | none | Optional in the guide |
 
-The guide (p. 8) says X1 / X2 are planned commitments for the full delivery and must not be relabelled as optional
-silently; full delivery there means T1 + X1 + X2 + all P8 checks. Excluding them here is an explicit scope decision.
-It means this delivery can at most claim **T1** (section 4), not T2.
+The guide (p. 8) says X1 / X2 are planned commitments for the full delivery, to be executed after P7 and before the
+final P8 handoff; full delivery means T1 + X1 + X2 + all P8 checks. **The current claim is T1 until X1 and X2 are
+delivered** (section 5). This is consistent with Member 2's [requirements-matrix.md](member2/requirements-matrix.md),
+which lists X1 and X2 as "Required" after P7.
 
 ## 2. Assumptions
 
@@ -73,7 +79,7 @@ same unit).
 |---|---|---|---|---|
 | Inventory | source file | unique by raw sha256 across all indexed datasets (also reported unique by normalised hash) | 811,713 raw-unique; 776,201 normalised | [p4-corpus-handoff.md](member1/p4-corpus-handoff.md) |
 | Scan set | source file | 100,000 sources sampled from the inventory, at most 3 per family, from none / resolvable / flattened import status | 100,000 (80,142 families) | [p4-corpus-handoff.md](member1/p4-corpus-handoff.md) |
-| Findings | Finding record | scanner output (Slither detector results) normalized to Finding records, schema `0.1.0-proposal`, ids from `auditor.finding_records.identity`. A source with a status other than `scanned` contributes unknown, never zero findings | Corpus scan: PENDING-SCAN. Benchmark scan used for training: 43,518 findings | [p42-scan-handoff.md](member1/p42-scan-handoff.md), [p43-first-training-handoff.md](member1/p43-first-training-handoff.md) |
+| Findings | Finding record | scanner output (Slither detector results) normalized to Finding records, schema `0.1.0-proposal`, ids from `auditor.finding_records.identity`. A source with a status other than `scanned` contributes unknown, never zero findings | Corpus scan: PENDING-SCAN (final funnel). Running count at 2026-12-10 21:39:22 (`C:/MajorProject/corpus/scan/progress.log`): 89,622 / 100,000 sources done, 85,023 scanned, 3,632,125 findings. Benchmark scan used for training: 43,518 findings | [p42-scan-handoff.md](member1/p42-scan-handoff.md), [p43-first-training-handoff.md](member1/p43-first-training-handoff.md) |
 | Labels | ReviewedLabel record | two separate kinds, below | benchmark labels 43,037; verifier labels 0 records (as of PR #37) | [p43-first-training-handoff.md](member1/p43-first-training-handoff.md) |
 
 **Benchmark labels** ([p4-benchmark-labels-handoff.md](member1/p4-benchmark-labels-handoff.md)): automated match of a
@@ -91,6 +97,16 @@ exploitability.
 - **NEGATIVE_SCOPE** only from verdict VERIFIED_NEGATIVE_SCOPE, scoped to its property and environment.
 - Everything else is **UNLABELED**: UNCONFIRMED, null verdicts (timeout, build error, infra error, unsupported, not
   scheduled, rejected) and any attempt on an unaccepted recipe.
+
+**Where verifier labels can come from (no leakage).** Every case contract (`verification/cases`, the P1 fixtures and
+their variants) belongs to a family forced to TEST, and reference triggers are evaluator-only. Verifier labels on
+case contracts therefore stay **test-only**: they are used for evaluation, never as training rows. **Until the upgrade
+below lands, verifier labels contribute 0 training rows.**
+
+**Next upgrade (planned): train-split verifier labels.** Generated recipes for scanned **train-split** corpus
+contracts, in the two supported property families (re-entrancy and access control), so the verifier can run on
+train-split findings and produce train-split labels under the same rules (trusted setup, actor model, independent
+oracle, fresh replay, accepted recipe review). Tracked in [status.md](status.md).
 
 Split rule: family-level 70 / 15 / 15 with size strata, seed 20261209; SmartBugs Curated and verification/cases
 families forced to TEST; `triage.ml_data.check_no_test_leak` runs on every training input
@@ -129,8 +145,8 @@ As defined in the guide's feasibility tiers (p. 8):
 | tier | definition (guide) | in this scope |
 |---|---|---|
 | T0: integration demonstrator | Two defect classes, trusted verifier, scan -> heuristic rank -> bounded agent -> replay evidence, one reviewed feedback batch, local registry and initial paired variants. A milestone, not the finished research claim. | Target. All parts exist except the reviewed feedback batch (P5.1, PENDING-STEP2) |
-| T1: research baseline | XGBoost plus evaluated slice GNN; documented large-corpus pipeline; independent labels / splits; clean / transformed four-arm study; versioned learning loop; minimal application and reproducibility bundle. | Target of this delivery |
-| T2: planned full delivery | T1 plus bounded historical fork replay (X1) and a Sepolia registry with AuditGate demo (X2); executed after P7, before the final P8 handoff. | Not claimed: X1 / X2 are out of scope (section 1) |
+| T1: research baseline | XGBoost plus evaluated slice GNN; documented large-corpus pipeline; independent labels / splits; clean / transformed four-arm study; versioned learning loop; minimal application and reproducibility bundle. | Current claim target; remains the claim until X1 / X2 are delivered |
+| T2: planned full delivery | T1 plus bounded historical fork replay (X1) and a Sepolia registry with AuditGate demo (X2); executed after P7, before the final P8 handoff. | Not claimed yet: X1 / X2 are planned after P7 (section 1). The current claim is T1 until both are delivered |
 | T3: optional research | Pretraining, active learning, specialists / retrieval, bandits, repair, proposed invariants, MCP. | Out of scope |
 
 Note: the guide (p. 5) also uses T0-T3 for **data** tiers (T0 unlabeled scale, T1 benchmarks, T2 verified learning,
@@ -183,7 +199,7 @@ Member 1 ([docs/member1/](member1/)):
 - P6: [p6-case-growth-handoff.md](member1/p6-case-growth-handoff.md), [p6-variants-handoff.md](member1/p6-variants-handoff.md),
   [p6-variant-pinning-handoff.md](member1/p6-variant-pinning-handoff.md), [auto-validation-handoff.md](member1/auto-validation-handoff.md),
   [case-review-sheet.md](member1/case-review-sheet.md)
-- X1 (out of scope): [x1-prep-handoff.md](member1/x1-prep-handoff.md)
+- X1 (planned after P7): [x1-prep-handoff.md](member1/x1-prep-handoff.md)
 - Audit: [phase1-audit.md](member1/phase1-audit.md)
 
 Member 2 ([docs/member2/](member2/)):

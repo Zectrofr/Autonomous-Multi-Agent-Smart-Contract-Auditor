@@ -17,8 +17,11 @@ running on 2026-12-10 will change; they are replaced when that work finishes.
 **Current phase.** P1 and P3 pass their gates; P4.1 is done ([phase1-audit.md](member1/phase1-audit.md)). Work in
 progress on 2026-12-10:
 
-- P4.2a corpus scan of the 100,000-source scan set is running. Audit status read at 15:10: 58,622 / 100,000 done,
-  55,736 scanned ([phase1-audit.md](member1/phase1-audit.md)). Commands and stop rules:
+- P4.2a corpus scan of the 100,000-source scan set is running. Latest line of `C:/MajorProject/corpus/scan/progress.log`
+  (read 2026-12-10 21:45): `2026-12-10 21:39:22 done 89622/100000 (89.6%) | compiled 95.2% | scanned 85023 |
+  findings 3632125 | ... | ETA 2h12m`; statuses compile_blocked 1,245, compile_failed 3,100, scan_failed 253,
+  scan_timeout 1, scanned 85,023 (all non-`scanned` statuses are unknown, never negative). The audit's figure
+  (58,622 done, 55,736 scanned) matches the log line at 15:10:06. Commands and stop rules:
   [p42-scan-handoff.md](member1/p42-scan-handoff.md).
 - Step 1: more auto-validated cases (P6.1).
 - Step 2: verifier labels and the first label batch (P5.1).
@@ -26,6 +29,8 @@ progress on 2026-12-10:
 
 **Blocked work.**
 
+- Verifier labels on case contracts are test-only (case families are forced to TEST; no leakage), so verifier
+  labels contribute **0 training rows** until the train-split recipe upgrade below exists.
 - P5.2 (and the P4.2b retrain) cannot run with 0 verifier label records ([p43-first-training-handoff.md](member1/p43-first-training-handoff.md):
   "verifier labels: 0 records exist"). Depends on step 2.
 - P6.2 / P7.2 need a freeze record and one four-arm runner; usable paired cases are limited to the accepted
@@ -34,6 +39,8 @@ progress on 2026-12-10:
 - Schema `0.1.0-proposal` is not jointly approved; `docs/interfaces.md` does not exist; the `evidence_manifest_ref`
   object-vs-string divergence is open ([e2e-runner-handoff.md](member1/e2e-runner-handoff.md), Limitations).
 - Do not `git pull` in the main checkout while the P4.2 scan runs ([p42-scan-handoff.md](member1/p42-scan-handoff.md)).
+
+- X1 / X2 are planned after P7 (see the note below the table); the current claim is T1 until they are delivered.
 
 **Next gate.** Finish the scan and publish the P4.2a funnel; then verifier labels (P5.1) -> retrain and
 promote / reject (P4.2b, P5.2) -> freeze and the four-arm runs (P6.2 / P7.2) -> report and release (P7.3 / P8).
@@ -70,7 +77,23 @@ promote / reject (P4.2b, P5.2) -> freeze and the four-arm runs (P6.2 / P7.2) -> 
 | P8.1 | User workflow: submission, progress, ranked findings, verdict / reason, evidence download, replay, registry verification | missing | `agent/app.py` placeholder (B3-1); `dashboard/index.html` archived | Dashboard v2 (M2 open task); read API over `pipeline.run` reports, evidence and `registry verify` (M1) |
 | P8.2 | Fresh-environment reproduction, manifests, licence notes, model card, dataset card, offline demo | missing | Pieces: handoffs, `requirements*.txt` | Reproduction guide, model and dataset cards, offline demo command, clean-clone run by the other member (closes B1-7) |
 | P8.3 | Final requirement-to-evidence matrix, demo, release hashes, backlog | missing | [phase1-audit.md](member1/phase1-audit.md) (starting matrix); [backlog.md](backlog.md) | Final matrix, demo script, tagged release with hashes |
+| P5.1+ | Next upgrade: train-split verifier labels via generated recipes for scanned train-split corpus contracts (re-entrancy and access-control property families) | missing | none; label policy in [scope.md](scope.md) section 3 | Recipe generation for train-split findings under the same trust rules; verifier runs on them; train-split label batch. Until then verifier labels add 0 training rows |
 | status | `docs/status.md` with phase, gate evidence, blocked work and next gate | partial | this file (drafted 2026-12-10) | Joint agreement (shared file); update after every task |
 
-Out of scope for this table: X1, X2 and X3-X6 (see [scope.md](scope.md)). PR #12 (X2 local AuditGate) is open and
-outside this scope.
+**X1 / X2: planned after P7** (required for the full delivery; [scope.md](scope.md) section 1). X1 groundwork: PR #13,
+[x1-prep-handoff.md](member1/x1-prep-handoff.md) (needs an archive RPC). X2: PR #12 (local AuditGate) open, not merged.
+The current claim is T1 until X1 and X2 are delivered. X3-X6 / T3 are out of scope.
+
+## Corrections and figure sources
+
+- **PR count.** `gh pr list --state all --limit 200`, run 2026-12-10 21:45 IST: 38 PRs, 35 merged, 3 open
+  (#12, #23, #33), 0 closed unmerged. The audit's "37 PRs: 34 merged, 3 open" was read at `8f61608`, before PR #38
+  (the audit itself) merged; both are consistent.
+- **SmartBugs Curated families: 107 vs 104.** Both are correct for different populations (computed from
+  `C:/MajorProject/corpus/index.jsonl`, `scan/results.jsonl` + `scan-bench/results.jsonl` and
+  `scan-bench/labels/labels-meta.jsonl`, the inputs of run `p43c-first-20261210`): the corpus index holds 142
+  Curated sources in **107 families**; 4 of them were not scanned (3 scan_failed, 1 compile_blocked), and 3 families
+  consist only of those sources; the remaining 138 scanned sources form the **104 families** of the `test_curated`
+  evaluation pool. The P4.3 result on Curated (C1 / C2 intervals overlap) is over **104 families**; the "Curated
+  (107 families, test only)" wording in [p43-first-training-handoff.md](member1/p43-first-training-handoff.md),
+  Limitations, refers to the whole Curated set, not the evaluated pool. `phase1-audit.md` is unchanged.
