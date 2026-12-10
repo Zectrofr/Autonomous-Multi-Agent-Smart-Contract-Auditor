@@ -33,7 +33,7 @@ OPS = ["HighLevelCall", "LowLevelCall", "InternalCall", "InternalDynamicCall", "
        "TypeConversion", "Unary", "EventCall", "NewContract", "Delete", "OTHER"]
 EDGE_TYPES = ["control", "control_rev", "data", "data_rev", "call", "call_rev"]
 NODE_FLAGS = ["is_seed", "external_call", "low_level_call", "delegatecall", "state_write", "state_read",
-              "unresolved_call", "storage_alias"]
+              "unresolved_call", "storage_alias", "env_read"]
 GRAPH_FLAGS = ["truncated", "unresolved_call", "delegatecall", "storage_alias", "no_seed_line_match",
                "extraction_failed"]
 
@@ -155,7 +155,7 @@ def build_slice(program: dict, function_key: str, lines: Iterable[int] = (), rad
                  "low_level_call": bool(n.get("low_level_call")), "delegatecall": bool(n.get("delegatecall")),
                  "state_write": bool(n.get("state_writes")), "state_read": bool(n.get("state_reads")),
                  "unresolved_call": bool(n.get("unresolved_call")) or any(c not in functions for c in n.get("calls", [])),
-                 "storage_alias": bool(n.get("storage_alias"))}
+                 "storage_alias": bool(n.get("storage_alias")), "env_read": bool(n.get("env_read"))}
         lines_k = n.get("lines", [])
         out_nodes.append({"function": k[0], "local_id": k[1], "type": _node_type(n.get("type", "OTHER")),
                           "ops": ops, "flags": flags, "line": min(lines_k) if lines_k else None,

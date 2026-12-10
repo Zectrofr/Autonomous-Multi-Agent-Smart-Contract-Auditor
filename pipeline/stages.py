@@ -5,7 +5,8 @@ scan      Slither on one contract (agent.scan: pinned image in container mode, p
           form the agent and the report read. Case-seed findings are added only for approved targets whose
           source sha256 equals the contract's (join by content hash, never by name).
 features  triage.features.base_features over each shared Finding (scanner impact / confidence as metadata).
-rank      a trained XGBoost ranker (triage.train_xgb output) when one is found, else the scanner-severity
+rank      a trained XGBoost ranker when one is found (rule: triage.p43_train.find_pipeline_model, the latest
+          artifacts/models/*/manifest.json with a pipeline_model; or --xgb-dir), else the scanner-severity
           baseline from triage.ml_data. The model actually used is returned and reported.
 run_job   agent.bounded.run_job: the bounded check-sequence agent, whose every try goes through the
           independent verifier (route A + two fresh route B replays).
@@ -52,8 +53,9 @@ def shared_finding(*, source_id: str, build: str, path: str, function: Optional[
 class RealStages:
     """Default stage set. Every method may raise; the runner records the failure as an unknown."""
 
-    def __init__(self, xgb_dir: Optional[Path] = None):
+    def __init__(self, xgb_dir: Optional[Path] = None, models_root: Optional[Path] = None):
         self.xgb_dir = xgb_dir
+        self.models_root = models_root   # default: <DEFAULT_ARTIFACTS>/models
 
     # ---- scan ---------------------------------------------------------------------------
     def scan(self, contract: Path, solc: str, run_dir: Path, seed_targets) -> Dict[str, Any]:
@@ -80,6 +82,9 @@ class RealStages:
                 raise
         internal, shared = [], []
         bid = build_id(src_id, solc)
+        # kept for the trained ranker's features (same Finding derivation as training)
+        self._scan_ctx = {"doc": doc, "source_id": src_id, "build_id": bid, "version": str(rec["version"]),
+                          "target": contract, "solc": solc} if status == "findings" else None
         if status == "findings":
             for i, det in enumerate((doc.get("results") or {}).get("detectors", [])):
                 check = det.get("check", "unknown")
@@ -120,30 +125,23 @@ class RealStages:
 
     # ---- rank -----------------------------------------------------------------------------
     def find_xgb(self) -> Optional[Path]:
-        """A trained ranker directory (report.json + model-seed0.json), or None."""
+        """The trained-ranker manifest: --xgb-dir (a manifest.json or the directory holding it), else
+        triage.p43_train.find_pipeline_model over artifacts/models/ (latest created_utc with a pipeline_model whose
+        model file exists). None -> severity fallback."""
         if self.xgb_dir is not None:
-            d = Path(self.xgb_dir)
-            return d if (d / "report.json").is_file() and (d / "model-seed0.json").is_file() else None
+            p = Path(self.xgb_dir)
+            p = p / "manifest.json" if p.is_dir() else p
+            return p if p.is_file() else None
+        from triage.p43_train import find_pipeline_model
         from verification.attempt import DEFAULT_ARTIFACTS
-        found = sorted(DEFAULT_ARTIFACTS.glob(f"*/{XGB_COMPONENT}/model-seed0.json"))
-        return found[-1].parent if found else None
+        return find_pipeline_model(Path(self.models_root) if self.models_root else DEFAULT_ARTIFACTS / "models")
 
     def rank(self, shared: List[Dict[str, Any]], meta: Dict[str, Dict[str, Any]],
              features: Optional[Dict[str, List[float]]]) -> Tuple[Dict[str, Any], Dict[str, float]]:
-        model_dir = self.find_xgb()
-        if model_dir is not None:
-            import numpy as np
-            from xgboost import XGBClassifier
-            from triage.features import FindingEncoder
-            rep = json.loads((model_dir / "report.json").read_text(encoding="utf-8"))
-            enc = FindingEncoder(rep["encoder"]["min_count"], rep["encoder"]["max_vocab"])
-            enc.rules, enc.categories = rep["encoder"]["rules"], rep["encoder"]["categories"]
-            model = XGBClassifier()
-            model.load_model(str(model_dir / "model-seed0.json"))
-            x = np.array([enc.transform(f, meta.get(f["finding_id"])) for f in shared], dtype=float)
-            scores = {f["finding_id"]: float(s) for f, s in zip(shared, model.predict_proba(x)[:, 1])} if shared else {}
-            return {"kind": "xgboost", "model_id": rep.get("model", "xgboost-ranker"),
-                    "model_path": str(model_dir / "model-seed0.json")}, scores
+        manifest = self.find_xgb()
+        if manifest is not None:
+            from triage.p43_train import score_with_manifest
+            return score_with_manifest(manifest, shared, getattr(self, "_scan_ctx", None))
         from triage.ml_data import baseline_scores
         rows = [{"finding_id": f["finding_id"]} for f in shared]
         return ({"kind": "fallback-baseline", "model_id": FALLBACK_MODEL_ID,

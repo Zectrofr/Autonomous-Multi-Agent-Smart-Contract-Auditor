@@ -159,6 +159,17 @@ def family_stats(findings: Dict[str, dict], source_families: Dict[str, str]) -> 
     return {f: {"sources": len(s), "findings": counts[f]} for f, s in sources.items()}
 
 
+def source_stats(findings: Dict[str, dict]) -> Dict[str, Dict[str, int]]:
+    """Per-source sizes (1 source, its finding count): the stats a single-contract run can compute."""
+    counts = Counter(f["source_id"] for f in findings.values())
+    return {sid: {"sources": 1, "findings": n} for sid, n in counts.items()}
+
+
+def stats_key(row: dict, findings: Dict[str, dict], stats_by: str) -> str:
+    """Lookup key into family_stats (family_id) or source_stats (source_id) for one split row."""
+    return row["family_id"] if stats_by == "family" else findings[row["finding_id"]]["source_id"]
+
+
 def _rules(finding: dict) -> List[str]:
     return sorted({s["rule_id"] for s in finding["scanner"]})
 

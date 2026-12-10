@@ -193,3 +193,10 @@ not a one-line change. Left as a next step.
 - Switch the scan stage to `data/p4_scan` helpers (single-contract entry point needed).
 - Once verified labels exist, train the C1 ranker and re-run with `--xgb-dir`.
 - More seeds per contract for 7B vs 14B rates.
+
+## Note (P4.3c, trained ranker)
+`rank` now uses the trained C1 model from the latest `artifacts/models/*/manifest.json` with a `pipeline_model`
+(rule and features in `docs/member1/p43-first-training-handoff.md`). With no manifest, the severity baseline is used.
+`--xgb-dir` takes a manifest or its directory. One demo run, `e2e-multiowned-faulty-14b-xgb` (14B, container), was
+ranked by `xgboost-ranker:v1 (p43c-first-20261210/unmatched_as_0/seed0)`. The case seed was rank 1. Result: CONFIRMED /
+PROPERTY_VIOLATION_REPLAYED in 1 try.
