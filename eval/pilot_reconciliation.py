@@ -53,7 +53,7 @@ def reconcile(root):
             "SmartBugs plan membership/order mismatch")
     audits = unique(read(root / AUDIT)["records"], "unit_id")
     builds = unique(read(root / BUILD / "report.json")["records"], "sha256")
-    dev_ids = {v["source_id"]: k for k, v in read(root / IDS).items()}
+    dev_ids = unique([dict(source_id=v["source_id"], build_id=k) for k, v in read(root / IDS).items()], "source_id")
     groups = defaultdict(list)
     for units, directory, key in ((smart, SMART, "entry_sha256"), (dev, DEV, "source_sha256")):
         records = unique(read(root / directory / "manifest.json")["records"], "source_sha256")
@@ -96,10 +96,10 @@ def reconcile(root):
                 last = attempts[-1]
                 build_path = BUILD / last["artifact_directory"]
                 build_sha = last["artifact_hashes"]["stdout.json"]
-                build_id = dev_ids[unit["source_id"]]
+                build_id = dev_ids[unit["source_id"]]["build_id"]
             record.update(build_id=build_id, build_output_sha256=build_sha, build_evidence=build_path.as_posix(),
                           build_attempts=[a["status"] for a in attempts], scan_status=row["status"],
-                          findings=count, duration_seconds=row["duration_seconds"], evidence=evidence.as_posix(),
+                          findings=count if row["status"].startswith("success") else None, duration_seconds=row["duration_seconds"], evidence=evidence.as_posix(),
                           findings_sha256=row["artifact_hashes"]["findings.json"])
         require(not records, "Scan records outside selection")
     return [dict(origin_key=None if k.startswith("sha256:") else k, qualifies=False,
