@@ -15,12 +15,20 @@
     },
     "recipe.faulty": {
       "path": "verification/cases/eth-telephone/variants/v2/recipe.faulty.json",
-      "sha256": "ec1f8053f17829f7b969134b7689a5aecfe376514a522ac1afbcbbba0509d6ce"
+      "sha256": "e9994f272ca0cb43227631ae2e9fb67c3e17273d794925078578c7423d85e5f4",
+      "validated_sha256": "ec1f8053f17829f7b969134b7689a5aecfe376514a522ac1afbcbbba0509d6ce"
     },
     "recipe.patched": {
       "path": "verification/cases/eth-telephone/variants/v2/recipe.patched.json",
-      "sha256": "0268abf8d7e5538afeefb6176077a24251ce20af9ae7fe869d27088b5f7429e6"
+      "sha256": "688a67fe534431a90222c982715127d20c9d848491d4ce8b0483d1b1923a10b1",
+      "validated_sha256": "0268abf8d7e5538afeefb6176077a24251ce20af9ae7fe869d27088b5f7429e6"
     }
+  },
+  "pinned_via": {
+    "base_case_id": "eth-telephone",
+    "date": "2026-12-11",
+    "reviewer": "automated-validation-v1",
+    "status": "AUTO_VALIDATED"
   },
   "rewrites": [
     {

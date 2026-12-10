@@ -15,12 +15,20 @@
     },
     "recipe.faulty": {
       "path": "verification/cases/swc-simple-ether-drain/variants/v2/recipe.faulty.json",
-      "sha256": "b515b91f166a3010c8ace61c3e8b48d8741fba1a95078cf30a07de15c2111b8f"
+      "sha256": "686d3d9bb93d321ff6965bd166a1b26be3b694191b3880a7aaf0eee886782e75",
+      "validated_sha256": "b515b91f166a3010c8ace61c3e8b48d8741fba1a95078cf30a07de15c2111b8f"
     },
     "recipe.patched": {
       "path": "verification/cases/swc-simple-ether-drain/variants/v2/recipe.patched.json",
-      "sha256": "14942837edbf23e9c2b48ab568bc11664933ead9052308bf8e8d6c1c2d841a35"
+      "sha256": "3f1720a932a3a3e94b528fb5cbe249c1760eb500c389bbde472d7ff459d0a4ff",
+      "validated_sha256": "14942837edbf23e9c2b48ab568bc11664933ead9052308bf8e8d6c1c2d841a35"
     }
+  },
+  "pinned_via": {
+    "base_case_id": "swc-simple-ether-drain",
+    "date": "2026-12-11",
+    "reviewer": "automated-validation-v1",
+    "status": "AUTO_VALIDATED"
   },
   "rewrites": [
     {

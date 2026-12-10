@@ -113,6 +113,17 @@ def _reference_checks(case: Dict[str, Any], case_dir: Path, entry: Optional[Dict
     return out
 
 
+def _job_covers(job: Dict[str, Any], run_dir: Path, files: Dict[str, str]) -> bool:
+    """A job belongs to a case side when one of its attempt manifests covers that side's source and recipe
+    sha256. A scanner finding can outrank the case's seed finding on the same source and category and take the
+    job under its own finding_id; this joins such jobs by content, never by name."""
+    for t in job.get("tries") or []:
+        m = _read(run_dir / "verification" / t["attempt_id"] / "manifest.json")
+        if m and _covers(m, files) is None:
+            return True
+    return False
+
+
 def _seed_check(case: Dict[str, Any], case_dir: Path, runs: List[str], root: Path) -> Dict[str, Any]:
     from agent.outcome import PENDING_REVIEW, pick_outcome, strength, try_label
     per_run: Dict[str, Any] = {}
@@ -122,11 +133,11 @@ def _seed_check(case: Dict[str, Any], case_dir: Path, runs: List[str], root: Pat
             per_run[run_id] = {"pass": False, "detail": "run not found"}
             continue
         res: Dict[str, Any] = {}
+        all_jobs = [j for j in (_read(p) for p in sorted((run_dir / "jobs").glob("*.json"))) if j]
         for side in VARIANTS:
             fid = f"case:{case['class']}:{case['case_id']}:{side}"
             files = _case_files(case_dir, side)
-            jobs = [j for j in (_read(p) for p in sorted((run_dir / "jobs").glob("*.json")))
-                    if j and j.get("finding_id") == fid]
+            jobs = [j for j in all_jobs if j.get("finding_id") == fid or _job_covers(j, run_dir, files)]
             violated, why = False, "no job"
             for j in jobs:
                 tries = j.get("tries") or []

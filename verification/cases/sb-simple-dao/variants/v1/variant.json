@@ -15,12 +15,20 @@
     },
     "recipe.faulty": {
       "path": "verification/cases/sb-simple-dao/variants/v1/recipe.faulty.json",
-      "sha256": "cb1e38444abc448d05f2a354fa9e42cd25251127b5142c8de12a740912777892"
+      "sha256": "85cd33a83867e80981a7b04644d9774c5490f401efa84917dca66e450cc2699d",
+      "validated_sha256": "cb1e38444abc448d05f2a354fa9e42cd25251127b5142c8de12a740912777892"
     },
     "recipe.patched": {
       "path": "verification/cases/sb-simple-dao/variants/v1/recipe.patched.json",
-      "sha256": "c88f163b90910e73ac6b0f08ae1f05fd8dababbc18bf65b3a245ef532f09bef9"
+      "sha256": "639c9eeeef3212f7c84b5c26f93c071c960f5327817f8a38f4a141a2b9ad3ee0",
+      "validated_sha256": "c88f163b90910e73ac6b0f08ae1f05fd8dababbc18bf65b3a245ef532f09bef9"
     }
+  },
+  "pinned_via": {
+    "base_case_id": "sb-simple-dao",
+    "date": "2026-12-11",
+    "reviewer": "automated-validation-v1",
+    "status": "AUTO_VALIDATED"
   },
   "rewrites": [
     {

@@ -21,6 +21,54 @@
       "sha256": "6f04599b1fa3591cfdd65d0d2119829107db0a86ce2a72de32e085dfbc602315"
     },
     {
+      "path": "verification/cases/eth-telephone/faulty.sol",
+      "sha256": "0e75050ce89c2317a5ca14434cbeead8ceca6f515afe567e0999f3dde962d9df"
+    },
+    {
+      "path": "verification/cases/eth-telephone/patched.sol",
+      "sha256": "4d1b7489fa991e57269e2892035371801d462e3bd9b62ff1c59c3ff7b0617ab2"
+    },
+    {
+      "path": "verification/cases/eth-telephone/recipe.faulty.json",
+      "sha256": "a545fe94d522450004c7c623844760c284786d567a2bb560f6e8d3ac8a9cb2bc"
+    },
+    {
+      "path": "verification/cases/eth-telephone/recipe.patched.json",
+      "sha256": "dfc21bce014a761080155dd1a32bc26a38ec60bbf611e5a287e396238bebd7eb"
+    },
+    {
+      "path": "verification/cases/eth-telephone/variants/v1/faulty.sol",
+      "sha256": "b0f40f961fc139bbd01873b87ee5dfb7d7cfe168fb00be41c426f81bde59f274"
+    },
+    {
+      "path": "verification/cases/eth-telephone/variants/v1/patched.sol",
+      "sha256": "78ce18799daaa01a29edbbb86727d2bc8b1aa8c7bb79fc24ee7f49e1dee0d030"
+    },
+    {
+      "path": "verification/cases/eth-telephone/variants/v1/recipe.faulty.json",
+      "sha256": "70d02c4867e24bd9e74a28ab1552c7b4cebf73889d761105276e45a9793cf439"
+    },
+    {
+      "path": "verification/cases/eth-telephone/variants/v1/recipe.patched.json",
+      "sha256": "10dce5d736cb0ace67772610787c1f0e764a47d0764bdab81abdd696d021afae"
+    },
+    {
+      "path": "verification/cases/eth-telephone/variants/v2/faulty.sol",
+      "sha256": "841e4c2dba7191df9eafce9d5b9a8656569492d454eb85c07c9cf353538e4d26"
+    },
+    {
+      "path": "verification/cases/eth-telephone/variants/v2/patched.sol",
+      "sha256": "3e5009a40496967ba906c1e388c57857a07f78014f91b3012129e96dc54969ef"
+    },
+    {
+      "path": "verification/cases/eth-telephone/variants/v2/recipe.faulty.json",
+      "sha256": "e9994f272ca0cb43227631ae2e9fb67c3e17273d794925078578c7423d85e5f4"
+    },
+    {
+      "path": "verification/cases/eth-telephone/variants/v2/recipe.patched.json",
+      "sha256": "688a67fe534431a90222c982715127d20c9d848491d4ce8b0483d1b1923a10b1"
+    },
+    {
       "path": "verification/cases/sb-multiowned/faulty.sol",
       "sha256": "ee0df823e630dd8fc538222bfb82ad97fd563b9f1185e3eba3d02dfefd812fc6"
     },
@@ -69,6 +117,54 @@
       "sha256": "cbfc96519816134da1bea70ed30e24b50870da950694863530a4d9a644f85744"
     },
     {
+      "path": "verification/cases/sb-simple-dao/faulty.sol",
+      "sha256": "40ffea56c722280688eba923676992d20be7623dcf724393c1c7ca1ef24e0ae5"
+    },
+    {
+      "path": "verification/cases/sb-simple-dao/patched.sol",
+      "sha256": "f93c3d51268f4b76b9a0ff21d05313a54cf2204b0a7aa970c2921390eb36fb7a"
+    },
+    {
+      "path": "verification/cases/sb-simple-dao/recipe.faulty.json",
+      "sha256": "226a8b3b369274d18d139e89ae159654f75c2f35d523954384865c631f1bf7fa"
+    },
+    {
+      "path": "verification/cases/sb-simple-dao/recipe.patched.json",
+      "sha256": "db61d2867ec2ad5d365f853ca3afac4cbde4c9aa25d8edfd738bff4663b39c31"
+    },
+    {
+      "path": "verification/cases/sb-simple-dao/variants/v1/faulty.sol",
+      "sha256": "410c9c3ff53412a198ed6be9cc7c69308a17ab0a6d776e144660a2c6a2720f4e"
+    },
+    {
+      "path": "verification/cases/sb-simple-dao/variants/v1/patched.sol",
+      "sha256": "91db750aa18df98f936ee9b1def5eafa5ef4fe0211c1922bafbc2c69ad5acb33"
+    },
+    {
+      "path": "verification/cases/sb-simple-dao/variants/v1/recipe.faulty.json",
+      "sha256": "85cd33a83867e80981a7b04644d9774c5490f401efa84917dca66e450cc2699d"
+    },
+    {
+      "path": "verification/cases/sb-simple-dao/variants/v1/recipe.patched.json",
+      "sha256": "639c9eeeef3212f7c84b5c26f93c071c960f5327817f8a38f4a141a2b9ad3ee0"
+    },
+    {
+      "path": "verification/cases/sb-simple-dao/variants/v2/faulty.sol",
+      "sha256": "5b448252975241bced1b8af242a12785a2b727dbd4630b73c3dc676ff6cd2125"
+    },
+    {
+      "path": "verification/cases/sb-simple-dao/variants/v2/patched.sol",
+      "sha256": "36b33bf69bc79c9d2d01d80883ce7a4024ad528cdf12259a20aaa0676b20d9a4"
+    },
+    {
+      "path": "verification/cases/sb-simple-dao/variants/v2/recipe.faulty.json",
+      "sha256": "b84373d11aea1f3f6389732fe5618e9631f0cad14a7670a4b8a93053d8d178c7"
+    },
+    {
+      "path": "verification/cases/sb-simple-dao/variants/v2/recipe.patched.json",
+      "sha256": "c86899e04883f37d25347b5b615958a743182ae664d7eb0c1d6f8b195e88ada4"
+    },
+    {
       "path": "verification/cases/sb-unprotected0/faulty.sol",
       "sha256": "8cfc8702a1a0afe407c2ea83e0c48e97909f66af1955ee5e1321f1dc2818a045"
     },
@@ -115,6 +211,102 @@
     {
       "path": "verification/cases/sb-unprotected0/variants/v2/recipe.patched.json",
       "sha256": "da3eec8273275074d7e0b46280d179604c05b2464e335828458afa14af18c773"
+    },
+    {
+      "path": "verification/cases/sbe-delegatecall-1/faulty.sol",
+      "sha256": "923aeb4e026b3016b8afb5395dccfff4f82b20ab640368b6d4b810061adfdfd5"
+    },
+    {
+      "path": "verification/cases/sbe-delegatecall-1/patched.sol",
+      "sha256": "ec695bfd0c82166544f14dbd4684bba6faf1de8b1cce6819f577b43ee74c5232"
+    },
+    {
+      "path": "verification/cases/sbe-delegatecall-1/recipe.faulty.json",
+      "sha256": "fdbed9838c96c5afbd985234848269a7617e92d968fbd2fc65e164110a80a018"
+    },
+    {
+      "path": "verification/cases/sbe-delegatecall-1/recipe.patched.json",
+      "sha256": "10415184b856cc54c1582363f2af14d24358687e48b455428245fd4ef8b88dc5"
+    },
+    {
+      "path": "verification/cases/sbe-delegatecall-1/variants/v1/faulty.sol",
+      "sha256": "16c0e46508e728132b94dc24a14d225858c62e8daa75637bc7656faee2f3b1c3"
+    },
+    {
+      "path": "verification/cases/sbe-delegatecall-1/variants/v1/patched.sol",
+      "sha256": "843caa9ecf226ad4119a5382f78c09a64e9167711f40b3881a29028c0517bef3"
+    },
+    {
+      "path": "verification/cases/sbe-delegatecall-1/variants/v1/recipe.faulty.json",
+      "sha256": "d8eb6bc92507725d7e857e6ef48c70953bfd2130667ac723bf44693d15984f56"
+    },
+    {
+      "path": "verification/cases/sbe-delegatecall-1/variants/v1/recipe.patched.json",
+      "sha256": "3cd4ac7ce9c1d00fa5259044ba8e7578dc3cf5355ebf18a659312bbafb66eadc"
+    },
+    {
+      "path": "verification/cases/sbe-delegatecall-1/variants/v2/faulty.sol",
+      "sha256": "d7cf076aa06ba0f0218fb7cfebc2c4d307392a385d46ddc7f98a2286ea9102fd"
+    },
+    {
+      "path": "verification/cases/sbe-delegatecall-1/variants/v2/patched.sol",
+      "sha256": "e483affbb3f0d451ea5bc78a30fabf9b932911a523cccb1c6991e97571728991"
+    },
+    {
+      "path": "verification/cases/sbe-delegatecall-1/variants/v2/recipe.faulty.json",
+      "sha256": "2d32c2ce3bedc99a5b29e21138b4ef73bc6be88333840796835991479a665436"
+    },
+    {
+      "path": "verification/cases/sbe-delegatecall-1/variants/v2/recipe.patched.json",
+      "sha256": "1b046d534ba213bde588d7c770b0eac450bf4b5a328dcc81256179bd28f34718"
+    },
+    {
+      "path": "verification/cases/swc-simple-ether-drain/faulty.sol",
+      "sha256": "3c0305787bcb4487ddbf6ee6ee8ce78d32b9f1cba910f59a87712b1fc96d5de8"
+    },
+    {
+      "path": "verification/cases/swc-simple-ether-drain/patched.sol",
+      "sha256": "91679a305a817cdfb2078d7cb8f39fb9ff15b58c64fe105106fb7836bc5cf2bf"
+    },
+    {
+      "path": "verification/cases/swc-simple-ether-drain/recipe.faulty.json",
+      "sha256": "d373ce7846b20e47e0f49fea7c619c3eb335f2fd29e62ac4ad446b572105b750"
+    },
+    {
+      "path": "verification/cases/swc-simple-ether-drain/recipe.patched.json",
+      "sha256": "bd32eb3f705218a389bf719b4b1e972072cd288c6f21c65de7fcec6bddbf115e"
+    },
+    {
+      "path": "verification/cases/swc-simple-ether-drain/variants/v1/faulty.sol",
+      "sha256": "efbcbede979478b42a9eff8b4fbfa8090a8ebcc554efa21e5e82f4c3a6eeee35"
+    },
+    {
+      "path": "verification/cases/swc-simple-ether-drain/variants/v1/patched.sol",
+      "sha256": "3f83032cd760c5c4e65f92445df0f0ad2200753e58a5bfca3f37adfbc593a105"
+    },
+    {
+      "path": "verification/cases/swc-simple-ether-drain/variants/v1/recipe.faulty.json",
+      "sha256": "3ed48e07a38073a8b081997de47b412072f0ee74f2bf7db3df053b694d36e7e0"
+    },
+    {
+      "path": "verification/cases/swc-simple-ether-drain/variants/v1/recipe.patched.json",
+      "sha256": "59fbe73d4368b68c4a74365990dfdd70e3e9fedaf595eda8e75c2d1020f5518e"
+    },
+    {
+      "path": "verification/cases/swc-simple-ether-drain/variants/v2/faulty.sol",
+      "sha256": "603b066d0507a783d3bf1083b8d7561e1957546fcfdaffc4ea31e56b757418c9"
+    },
+    {
+      "path": "verification/cases/swc-simple-ether-drain/variants/v2/patched.sol",
+      "sha256": "79ba950463304a8b597680ffaf3f0847ab516dedbfa3b465572348ef8693ddaf"
+    },
+    {
+      "path": "verification/cases/swc-simple-ether-drain/variants/v2/recipe.faulty.json",
+      "sha256": "686d3d9bb93d321ff6965bd166a1b26be3b694191b3880a7aaf0eee886782e75"
+    },
+    {
+      "path": "verification/cases/swc-simple-ether-drain/variants/v2/recipe.patched.json",
+      "sha256": "3f1720a932a3a3e94b528fb5cbe249c1760eb500c389bbde472d7ff459d0a4ff"
     },
     {
       "path": "verification/chain.py",
