@@ -14,7 +14,7 @@
     },
     {
       "path": "verification/abi.py",
-      "sha256": "e054788ca52de46acd813e0b18dd523362e01fb748f664bc622428ced91f74ab"
+      "sha256": "38426e5c1326672eb3850eb6982236cd29c6e0f9a0793b150067bd6249583e1a"
     },
     {
       "path": "verification/attempt.py",
