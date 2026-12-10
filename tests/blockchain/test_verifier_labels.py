@@ -234,12 +234,12 @@ class LabelRuleTests(unittest.TestCase):
         self.assertEqual(man["counts"]["attempts"], 1)
 
     def test_real_confirmed_attempt_with_real_validator(self):
-        run_dir = ROOT / "artifacts" / "e2e14-multiowned-faulty"
+        run_dir = ROOT / "artifacts" / "batch-20261211b" / "sb-multiowned.faulty"
         if not (run_dir / "export" / "attempts.jsonl").is_file():
-            self.skipTest("no local e2e14-multiowned-faulty export")
+            self.skipTest("no local batch-20261211b sb-multiowned.faulty export (made under the current lock)")
         rows = [json.loads(x) for x in (run_dir / "export" / "attempts.jsonl").read_text().splitlines()]
         conf = [r for r in rows if r["verdict"] == "CONFIRMED"]
-        d = L.evaluate_attempt(conf[0], run_dir, "e2e14-multiowned-faulty", L._run_findings(run_dir),
+        d = L.evaluate_attempt(conf[0], run_dir, "batch-20261211b/sb-multiowned.faulty", L._run_findings(run_dir),
                                L._default_validator)
         self.assertEqual(d["candidate"], "POSITIVE", d["reason"])
         self.assertEqual(d["family_id"], "fam:smartbugs:multiowned")
@@ -355,12 +355,15 @@ class BatchTests(unittest.TestCase):
                          fake_target(self.tmp, "u1", "case", "patched", reviewed=False),
                          fake_target(self.tmp, "u1~v1", "variant", "patched", reviewed=False)]
         s = self.batch()                                    # default: accepted only
-        self.assertEqual(sorted(self.calls), ["c1.faulty", "c1.patched", "c1~v1.faulty", "fx.faulty"])
+        self.assertEqual(sorted(self.calls), ["c1--v1.faulty", "c1.faulty", "c1.patched", "fx.faulty"])
+        import re
+        for name in self.calls:   # each target name is also a run id the verifier accepts
+            self.assertRegex(name, r"^[A-Za-z0-9][A-Za-z0-9._-]{0,99}$")
         self.assertTrue(s["accepted_only"])
         sk = s["skipped_unaccepted"]
         self.assertEqual(sk["total"], 3)
         self.assertEqual(sk["by_kind_side"], {"case/faulty": 1, "case/patched": 1, "variant/patched": 1})
-        self.assertEqual(sorted(sk["targets"]), ["u1.faulty", "u1.patched", "u1~v1.patched"])
+        self.assertEqual(sorted(sk["targets"]), ["u1--v1.patched", "u1.faulty", "u1.patched"])
         self.assertNotIn("u1.faulty", {e["target"] for e in s["entries"]})
         saved = json.loads((self.root / "b1" / "batch-summary.json").read_text(encoding="utf-8"))
         self.assertEqual(saved["skipped_unaccepted"]["total"], 3)

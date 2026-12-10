@@ -60,7 +60,8 @@ def _rel(path: Path) -> str:
 
 
 def target_name(t: Target) -> str:
-    return re.sub(r"[^A-Za-z0-9._~-]", "_", t.case_id)
+    # also the per-target pipeline run id, which the verifier restricts to [A-Za-z0-9._-]; variant ids carry "~"
+    return re.sub(r"[^A-Za-z0-9._-]", "-", t.case_id.replace("~", "--"))
 
 
 def enumerate_targets(targets: Optional[List[Target]] = None, kinds: Optional[List[str]] = None,
