@@ -471,6 +471,12 @@ def _stamp() -> str:
     return _dt.datetime.now().strftime("%Y-%m-%d %H:%M:%S")
 
 
+# errors raised by submit / worker spawn while a pool is breaking (pipes closing under a dead worker):
+# treated as a broken pool, never as a result of the source being submitted
+POOL_ERRORS = (BrokenProcessPool, OSError, EOFError, RuntimeError)
+SPAWN_RETRIES = 3
+
+
 def run(out: Path, corpus: Path, scan_sets: List[Path], workers: int, limit: Optional[int] = None,
         chunk: int = CHUNK, scan_fn=None, stop_after: Optional[int] = None) -> Dict:
     """Process every not-yet-recorded source. scan_fn / stop_after are for tests (a stand-in worker, and a
@@ -534,12 +540,23 @@ def run(out: Path, corpus: Path, scan_sets: List[Path], workers: int, limit: Opt
         a source whose worker dies CRASH_LIMIT times is recorded as worker_crash (an unknown)."""
         for item in suspects:
             sid = item["source_id"]
+            spawn_failures = 0
             while sid not in done:
                 if stop_file.exists():
                     return                                     # unrecorded: the next start retries it
-                iso = new_pool(1)
                 try:
-                    res = iso.submit(fn, item).result()
+                    iso = new_pool(1)
+                    fut = iso.submit(fn, item)
+                except POOL_ERRORS as exc:                     # could not start the worker: not the source
+                    spawn_failures += 1
+                    log(f"ISOLATED worker start failed for {sid} ({type(exc).__name__}: {exc}); "
+                        f"try {spawn_failures}/{SPAWN_RETRIES}")
+                    if spawn_failures >= SPAWN_RETRIES:
+                        raise BrokenProcessPool("single-worker pool could not be started") from exc
+                    time.sleep(2)
+                    continue
+                try:
+                    res = fut.result()
                 except BrokenProcessPool:
                     crashes[sid] += 1
                     log(f"ISOLATED worker died on {sid} (crash {crashes[sid]}/{CRASH_LIMIT})")
@@ -581,9 +598,9 @@ def run(out: Path, corpus: Path, scan_sets: List[Path], workers: int, limit: Opt
                             item = pending.pop(0)
                             try:
                                 inflight[pool.submit(fn, item)] = item
-                            except BrokenProcessPool:
+                            except POOL_ERRORS as exc:
                                 pending.insert(0, item)
-                                raise
+                                raise BrokenProcessPool(f"submit failed: {type(exc).__name__}: {exc}") from exc
                         if not inflight:
                             break
                         fin, _ = wait(list(inflight), timeout=30, return_when=FIRST_COMPLETED)
@@ -604,7 +621,10 @@ def run(out: Path, corpus: Path, scan_sets: List[Path], workers: int, limit: Opt
                         # is retried alone, then the pool is rebuilt and the chunk continues
                         suspects = broken + list(inflight.values())
                         inflight = {}
-                        pool.shutdown(wait=False, cancel_futures=True)
+                        try:                                   # let the broken pool finish tearing down
+                            pool.shutdown(wait=True, cancel_futures=True)
+                        except POOL_ERRORS:
+                            pass
                         rebuilds += 1
                         log(f"POOL REBUILD {rebuilds}: a worker process died; {len(suspects)} in-flight sources "
                             f"retried one at a time")
@@ -612,7 +632,11 @@ def run(out: Path, corpus: Path, scan_sets: List[Path], workers: int, limit: Opt
                             pool = None
                             raise
                         isolate(rf, suspects)
-                        pool = new_pool(workers)
+                        try:
+                            pool = new_pool(workers)
+                        except POOL_ERRORS as exc:
+                            pool = None
+                            raise BrokenProcessPool(f"pool rebuild failed: {exc}") from exc
                 ok = done_in_set
                 rate = session_done / (time.monotonic() - session_t0) if session_done else None
                 eta = (total - ok) / rate if rate else None
@@ -636,6 +660,8 @@ def run(out: Path, corpus: Path, scan_sets: List[Path], workers: int, limit: Opt
             end = "STOPPED" if stopped else "END" if finished else "EXIT after an error (see runner.log)"
             pl.write(f"{_stamp()} {end} done {done_in_set}/{total} this_session {session_done} "
                      f"pool_rebuilds {rebuilds}\n")
+        if finished and not stopped and limit is None and done_in_set >= total:
+            (out / "DONE").write_text(_stamp(), encoding="utf-8")   # the scheduled task stops relaunching
         try:
             (out / "runner.pid").unlink()
         except OSError:
@@ -685,6 +711,99 @@ def supervise(cmd: List[str], out: Path, max_restarts: int = MAX_RESTARTS, delay
             pass
 
 
+TASK_NAME = "AMASCA-P4-Scan"
+TASK_REPEAT_MIN = 5
+
+
+def _pid_alive(pidfile: Path) -> bool:
+    """True when the pid in pidfile is a running python process (a reused pid of another program is not)."""
+    try:
+        pid = int(pidfile.read_text().strip())
+    except (OSError, ValueError):
+        return False
+    try:
+        import psutil
+        return psutil.pid_exists(pid) and "python" in psutil.Process(pid).name().lower()
+    except Exception:                                          # psutil missing or the process just ended
+        return False
+
+
+def task_run(fwd: List[str], out: Path, launch=None) -> int:
+    """Entry point of the scheduled task (repeats every TASK_REPEAT_MIN minutes and restarts on failure).
+    Does nothing while a stop is held (HOLD, written by `stop`), after the scan set is done (DONE), or
+    while a supervisor / runner is alive; otherwise starts the supervisor, which resumes the run."""
+    out.mkdir(parents=True, exist_ok=True)
+    if (out / "HOLD").exists() or (out / "DONE").exists():
+        return 0
+    if _pid_alive(out / "supervisor.pid") or _pid_alive(out / "runner.pid"):
+        return 0
+    with open(out / "progress.log", "a", encoding="utf-8") as pl:
+        pl.write(f"{_stamp()} TASK launch pid={os.getpid()} (scheduled task {TASK_NAME})\n")
+    if launch is not None:                                     # tests
+        return launch(fwd, out)
+    return supervise([sys.executable, "-m", "data.p4_scan", "run", *fwd], out)
+
+
+def _powershell(script: str) -> Tuple[int, str]:
+    import base64
+    enc = base64.b64encode(script.encode("utf-16-le")).decode("ascii")
+    p = subprocess.run(["powershell", "-NoProfile", "-NonInteractive", "-EncodedCommand", enc],
+                       capture_output=True, text=True)
+    out = "\n".join(l for l in (p.stdout + p.stderr).splitlines() if "CLIXML" not in l and "<Objs" not in l)
+    return p.returncode, out.strip()
+
+
+def schedule_task(fwd: List[str], out: Path) -> int:
+    """Register (or replace) the Windows scheduled task TASK_NAME for the current user and start it.
+    Action: cmd /c python -m data.p4_scan task-run <args>, output appended to runner.log. Runs whether or
+    not a terminal is open (logon type S4U: no stored password, also without an interactive session),
+    repeats every TASK_REPEAT_MIN minutes (a new instance is ignored while one runs), restarts on failure
+    every minute up to 99 times, no time limit. Clears HOLD so the task may start the run."""
+    if os.name != "nt":
+        print("schedule: Windows only; use start elsewhere")
+        return 2
+    out.mkdir(parents=True, exist_ok=True)
+    (out / "HOLD").unlink(missing_ok=True)
+    py = REPO / ".venv" / "Scripts" / "python.exe"
+    log = out / "runner.log"
+    args = " ".join(f'"{a}"' for a in fwd)
+    arg = f'/c ""{py}" -m data.p4_scan task-run {args} >> "{log}" 2>&1 < NUL"'
+    q = lambda v: "'" + str(v).replace("'", "''") + "'"
+    ps = f"""$ErrorActionPreference = 'Stop'
+$user = "$env:USERDOMAIN\$env:USERNAME"
+$a = New-ScheduledTaskAction -Execute 'cmd.exe' -Argument {q(arg)} -WorkingDirectory {q(REPO)}
+$t1 = New-ScheduledTaskTrigger -Once -At (Get-Date).AddSeconds(30) -RepetitionInterval (New-TimeSpan -Minutes {TASK_REPEAT_MIN}) -RepetitionDuration (New-TimeSpan -Days 3650)
+$t2 = New-ScheduledTaskTrigger -AtLogOn -User $user
+$s = New-ScheduledTaskSettingsSet -RestartCount 99 -RestartInterval (New-TimeSpan -Minutes 1) -MultipleInstances IgnoreNew -ExecutionTimeLimit ([TimeSpan]::Zero) -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -StartWhenAvailable -Priority 7
+try {{
+  $pr = New-ScheduledTaskPrincipal -UserId $user -LogonType S4U -RunLevel Limited
+  Register-ScheduledTask -TaskName {q(TASK_NAME)} -Action $a -Trigger $t1,$t2 -Settings $s -Principal $pr -Force | Out-Null
+  $mode = 'S4U (runs whether or not the user is logged on)'
+}} catch {{
+  Write-Output ('S4U registration refused: ' + $_.Exception.Message + ' ; falling back to Interactive')
+  $pr = New-ScheduledTaskPrincipal -UserId $user -LogonType Interactive -RunLevel Limited
+  Register-ScheduledTask -TaskName {q(TASK_NAME)} -Action $a -Trigger $t1,$t2 -Settings $s -Principal $pr -Force | Out-Null
+  $mode = 'Interactive (runs while the user is logged on)'
+}}
+Start-ScheduledTask -TaskName {q(TASK_NAME)}
+Write-Output ('registered ' + {q(TASK_NAME)} + ' logon=' + $mode)
+"""
+    rc, text = _powershell(ps)
+    print(text)
+    return rc
+
+
+def task_info() -> str:
+    if os.name != "nt":
+        return "scheduled task: n/a"
+    rc, text = _powershell(
+        f"$t = Get-ScheduledTask -TaskName '{TASK_NAME}' -ErrorAction SilentlyContinue; "
+        "if (-not $t) { 'scheduled task: not registered' } else { $i = $t | Get-ScheduledTaskInfo; "
+        "'scheduled task: ' + $t.TaskName + ' state=' + $t.State + ' logon=' + $t.Principal.LogonType + "
+        "' last_run=' + $i.LastRunTime + ' last_result=' + $i.LastTaskResult + ' next_run=' + $i.NextRunTime }")
+    return text
+
+
 def start_detached(argv: List[str], out: Path) -> int:
     """Start `run` as a process that does not belong to this terminal (Win32_Process.Create via CIM on
     Windows, so closing the terminal or its job does not end it; setsid + nohup elsewhere)."""
@@ -729,6 +848,10 @@ def status_report(out: Path) -> str:
         except ImportError:
             s_alive = True
         lines.append(f"supervisor: {'running, pid ' + spid if s_alive else 'not running'}")
+    for flag, what in (("HOLD", "stop held (task will not relaunch until `schedule` or `start`)"),
+                       ("DONE", "scan set complete")):
+        if (out / flag).exists():
+            lines.append(f"{flag}: {what}")
     prog = out / "progress.log"
     if prog.is_file():
         lines += prog.read_text(encoding="utf-8").splitlines()[-5:]
@@ -738,7 +861,8 @@ def status_report(out: Path) -> str:
 def main(argv=None) -> int:
     from data.p4_corpus import SCAN_SET_PATH
     ap = argparse.ArgumentParser(prog="python -m data.p4_scan")
-    ap.add_argument("cmd", choices=("run", "start", "supervise", "status", "stop"))
+    ap.add_argument("cmd", choices=("run", "start", "supervise", "status", "stop", "schedule", "task-run",
+                                    "unschedule"))
     ap.add_argument("--workers", type=int, default=16)
     ap.add_argument("--out", type=Path, default=OUT)
     ap.add_argument("--corpus", type=Path, default=CORPUS)
@@ -749,15 +873,27 @@ def main(argv=None) -> int:
     a = ap.parse_args(argv)
     if a.cmd == "status":
         print(status_report(a.out))
+        print(task_info())
         return 0
     if a.cmd == "stop":
         a.out.mkdir(parents=True, exist_ok=True)
         (a.out / "STOP").write_text(_stamp(), encoding="utf-8")
+        (a.out / "HOLD").write_text(_stamp(), encoding="utf-8")   # the scheduled task does not relaunch
         print(f"stop requested ({a.out / 'STOP'}): no new sources; in-flight ones finish (at most {BUDGET_S} s)")
         return 0
+    fwd_all = [x for x in (argv if argv is not None else sys.argv[1:]) if x not in (a.cmd,)]
     if a.cmd == "start":
-        fwd = [x for x in (argv if argv is not None else sys.argv[1:]) if x != "start"]
-        return start_detached(fwd, a.out)
+        (a.out / "HOLD").unlink(missing_ok=True)
+        return start_detached(fwd_all, a.out)
+    if a.cmd == "schedule":
+        return schedule_task(fwd_all, a.out)
+    if a.cmd == "unschedule":
+        rc, text = _powershell(f"Unregister-ScheduledTask -TaskName '{TASK_NAME}' -Confirm:$false; 'removed {TASK_NAME}'")
+        print(text)
+        return rc
+    if a.cmd == "task-run":
+        print(f"{_stamp()} task-run pid={os.getpid()} {fwd_all}", flush=True)
+        return task_run(fwd_all, a.out)
     if a.cmd == "supervise":
         fwd = [x for x in (argv if argv is not None else sys.argv[1:]) if x != "supervise"]
         print(f"{_stamp()} supervisor start pid={os.getpid()} {fwd}", flush=True)

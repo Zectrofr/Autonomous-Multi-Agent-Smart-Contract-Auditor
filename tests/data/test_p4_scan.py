@@ -183,5 +183,51 @@ class Supervisor(unittest.TestCase):
         self.assertEqual(self.count.read_text(), "x")
 
 
+class ScheduledTask(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.out = Path(self.tmp.name)
+        self.calls = []
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def launch(self, fwd, out):
+        self.calls.append(fwd)
+        return 0
+
+    def test_launches_when_nothing_runs(self):
+        self.assertEqual(S.task_run(["--workers", "4"], self.out, launch=self.launch), 0)
+        self.assertEqual(self.calls, [["--workers", "4"]])
+        self.assertIn("TASK launch", (self.out / "progress.log").read_text(encoding="utf-8"))
+
+    def test_hold_and_done_block_relaunch(self):
+        for flag in ("HOLD", "DONE"):
+            (self.out / flag).write_text("x")
+            S.task_run([], self.out, launch=self.launch)
+            (self.out / flag).unlink()
+        self.assertEqual(self.calls, [])
+
+    def test_live_supervisor_blocks_relaunch(self):
+        (self.out / "supervisor.pid").write_text(str(os.getpid()))      # this test process is python
+        S.task_run([], self.out, launch=self.launch)
+        self.assertEqual(self.calls, [])
+
+    def test_stale_pid_file_does_not_block(self):
+        (self.out / "runner.pid").write_text("999999999")
+        S.task_run([], self.out, launch=self.launch)
+        self.assertEqual(len(self.calls), 1)
+
+    def test_stop_writes_hold(self):
+        S.main(["stop", "--out", str(self.out)])
+        self.assertTrue((self.out / "HOLD").exists() and (self.out / "STOP").exists())
+
+
+class DoneMarker(CorpusCase):
+    def test_complete_run_writes_done(self):
+        S.run(self.out, self.corpus, [self.ss], 2, scan_fn=fake_scan, chunk=10)
+        self.assertTrue((self.out / "DONE").exists())
+
+
 if __name__ == "__main__":
     unittest.main()
