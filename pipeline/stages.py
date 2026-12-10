@@ -53,8 +53,9 @@ def shared_finding(*, source_id: str, build: str, path: str, function: Optional[
 class RealStages:
     """Default stage set. Every method may raise; the runner records the failure as an unknown."""
 
-    def __init__(self, xgb_dir: Optional[Path] = None):
+    def __init__(self, xgb_dir: Optional[Path] = None, models_root: Optional[Path] = None):
         self.xgb_dir = xgb_dir
+        self.models_root = models_root   # default: <DEFAULT_ARTIFACTS>/models
 
     # ---- scan ---------------------------------------------------------------------------
     def scan(self, contract: Path, solc: str, run_dir: Path, seed_targets) -> Dict[str, Any]:
@@ -133,7 +134,7 @@ class RealStages:
             return p if p.is_file() else None
         from triage.p43_train import find_pipeline_model
         from verification.attempt import DEFAULT_ARTIFACTS
-        return find_pipeline_model(DEFAULT_ARTIFACTS / "models")
+        return find_pipeline_model(Path(self.models_root) if self.models_root else DEFAULT_ARTIFACTS / "models")
 
     def rank(self, shared: List[Dict[str, Any]], meta: Dict[str, Dict[str, Any]],
              features: Optional[Dict[str, List[float]]]) -> Tuple[Dict[str, Any], Dict[str, float]]:

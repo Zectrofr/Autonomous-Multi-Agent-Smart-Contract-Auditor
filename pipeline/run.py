@@ -419,7 +419,7 @@ def main(argv=None) -> int:
     from agent.providers import make_provider
     run_id = a.run_id or "e2e-" + _dt.datetime.now().strftime("%Y%m%dT%H%M%S")
     provider = make_provider(a.provider, a.model, seed=a.seed) if a.provider == "ollama" else make_provider(a.provider, a.model)
-    rep = run(a.contract, run_id=run_id, top_k=a.top_k, provider=provider, stages=RealStages(a.xgb_dir),
+    rep = run(a.contract, run_id=run_id, top_k=a.top_k, provider=provider, stages=RealStages(a.xgb_dir, (a.artifacts_root or DEFAULT_ARTIFACTS) / "models"),
               artifacts_root=a.artifacts_root,
               budget={"max_tries": a.max_tries, "time_s": a.time_s, "max_tokens": a.max_tokens}, solc=a.solc)
     root = a.artifacts_root or DEFAULT_ARTIFACTS
