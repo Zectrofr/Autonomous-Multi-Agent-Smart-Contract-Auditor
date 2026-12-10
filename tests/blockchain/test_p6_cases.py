@@ -28,8 +28,12 @@ class NewCasesAreWellFormed(unittest.TestCase):
         for cid in NEW:
             d = CASES / cid
             case = load_case(d)
-            self.assertEqual(case["review"]["status"], "UNREVIEWED", cid)
-            self.assertIsNone(case["review"]["reviewer"], cid)
+            # never a person's review here: unreviewed, or validated by the automated policy
+            if case["review"]["status"] == "AUTO_VALIDATED":
+                self.assertEqual(case["review"]["reviewer"], "automated-validation-v1", cid)
+            else:
+                self.assertEqual(case["review"]["status"], "UNREVIEWED", cid)
+                self.assertIsNone(case["review"]["reviewer"], cid)
             self.assertTrue(case["family_id"].startswith("fam:"), cid)
             families.add(case["family_id"])
             prov = case["provenance"]
