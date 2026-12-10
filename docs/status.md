@@ -1,0 +1,76 @@
+# AMASCA status
+
+Last updated: 2026-12-10
+
+Shared file (Member 1 and Member 2). One row per guide deliverable P0.1-P8.3, plus the `docs/status.md` requirement
+itself. Rows are taken from the Phase-1 completion audit ([phase1-audit.md](member1/phase1-audit.md), audit of `main`
+at `8f61608`, PR #38). Every number below is copied from the handoff or audit named next to it; nothing here was
+re-measured. Scope, tiers and verdict semantics: [scope.md](scope.md).
+
+Status values (as in the audit): **done** (gate evidence on main: merged PR plus handoff with real test output),
+**partial** (working code on main, part of the gate missing), **missing** (no implementation of the gate on main),
+**in progress** (running now, code merged). Placeholders `PENDING-STEP1/2/3` and `PENDING-SCAN` mark rows that work
+running on 2026-12-10 will change; they are replaced when that work finishes.
+
+## Current phase / blocked work / next gate
+
+**Current phase.** P1 and P3 pass their gates; P4.1 is done ([phase1-audit.md](member1/phase1-audit.md)). Work in
+progress on 2026-12-10:
+
+- P4.2a corpus scan of the 100,000-source scan set is running. Audit status read at 15:10: 58,622 / 100,000 done,
+  55,736 scanned ([phase1-audit.md](member1/phase1-audit.md)). Commands and stop rules:
+  [p42-scan-handoff.md](member1/p42-scan-handoff.md).
+- Step 1: more auto-validated cases (P6.1).
+- Step 2: verifier labels and the first label batch (P5.1).
+- Step 3: retrain on verifier labels, promotion rule, model registry (P4.2b, P5.2).
+
+**Blocked work.**
+
+- P5.2 (and the P4.2b retrain) cannot run with 0 verifier label records ([p43-first-training-handoff.md](member1/p43-first-training-handoff.md):
+  "verifier labels: 0 records exist"). Depends on step 2.
+- P6.2 / P7.2 need a freeze record and one four-arm runner; usable paired cases are limited to the accepted
+  (REVIEWED / AUTO_VALIDATED) cases: 2 of 23 at the time of the audit
+  ([auto-validation-handoff.md](member1/auto-validation-handoff.md)).
+- Schema `0.1.0-proposal` is not jointly approved; `docs/interfaces.md` does not exist; the `evidence_manifest_ref`
+  object-vs-string divergence is open ([e2e-runner-handoff.md](member1/e2e-runner-handoff.md), Limitations).
+- Do not `git pull` in the main checkout while the P4.2 scan runs ([p42-scan-handoff.md](member1/p42-scan-handoff.md)).
+
+**Next gate.** Finish the scan and publish the P4.2a funnel; then verifier labels (P5.1) -> retrain and
+promote / reject (P4.2b, P5.2) -> freeze and the four-arm runs (P6.2 / P7.2) -> report and release (P7.3 / P8).
+
+## Deliverables
+
+| id | deliverable | status | evidence (PR / file) | next gate |
+|---|---|---|---|---|
+| P0.1 | `docs/scope.md`, requirement-to-implementation matrix, trust-and-assumptions model, verdict semantics, T0/T1/T2 | partial | [scope.md](scope.md) (drafted 2026-12-10, joint agreement pending); [requirements-matrix.md](member2/requirements-matrix.md) (2026-12-03, out of date); trust boundary in [p1.1-handoff.md](member1/p1.1-handoff.md) | Joint agreement on `docs/scope.md`; refresh the capability -> phase -> owner -> artifact matrix from the audit |
+| P0.2 | Reproducible toolchain: pinned versions, three smoke operations, failures recorded | partial | PR #3, #6, #25; `verification/toolchain.py`, `verification/solc_pins.json`, `verification/solc_fetch.py`, `verification/sandbox.py`, `requirements.txt`, `triage/requirements-ml.txt` | One toolchain report (OS / CPU / RAM / GPU, passing versions) and one command repeating compile + forge test + scanner parse; Mythril not smoke-tested |
+| P0.3 | Versioned schemas with valid / invalid fixtures, resource limits, pilot plan, `docs/status.md`, initial protocol | partial | PR #1, #18; `schemas/proposals/0.1.0/`, `schemas/proposal_validation.py`, `tests/integration/test_schema_proposal.py` | Joint approval of `0.1.0-proposal`; write `docs/interfaces.md`; settle `evidence_manifest_ref` |
+| P1.1 | Faulty and patched fixtures per class, trusted setup and oracles, legitimate behaviour | done | PR #3; [p1.1-handoff.md](member1/p1.1-handoff.md), [p1-phase-summary.md](member1/p1-phase-summary.md) | none |
+| P1.2 | Route A forge + route B fresh Anvil replay, evidence manifests, two fresh replays | done | PR #3; [p1.2-handoff.md](member1/p1.2-handoff.md) | none (backlog B1-4, B1-6, B1-8, B1-9 non-blocking) |
+| P1.3 | Verifier integrity challenges, scoped reasons, independent manifest validation | done | PR #4; [p1.3-handoff.md](member1/p1.3-handoff.md); `verification/trusted_set.lock.json` | none (B1-7: validation from a clean clone, non-blocking) |
+| P2.1 | Compiler-aware build and scanner adapters: Slither and bounded Mythril; normalized IDs; distinct failure states | partial | PR #5, #18, #29, #31, #35; `agent/scan.py`, `data/p4_scan.py`, `auditor/smartbugs_scanner.py`, `auditor/finding_records.py` | Bounded Mythril adapter (own time budget, Finding records, timeout / error states, tests, pilot-subset run) |
+| P2.2 | SolidiFI and Curated labels with pinned revisions, matching, adjudication sheet, explicit negative universe | partial | PR #32; [p4-benchmark-labels-handoff.md](member1/p4-benchmark-labels-handoff.md); `triage/ground_truth.py`, `data/annotation_report.py` | Reviewed adjudication sample of ambiguous matches; written negative universe before any FPR |
+| P2.3 | Frozen pilot: terminal status per project, yield, warning density, p50 / p95, peak memory, exclusions, scale decision | partial | 2,000-source pilot, 94.85 % compiled ([p4-corpus-handoff.md](member1/p4-corpus-handoff.md), P4.1c); 25-source pilot ([scanner-pilot.md](member2/scanner-pilot.md)); open PR #33 (M2) | One pilot table with warning density, peak memory, exclusion reasons and a written scale decision; decide PR #33 |
+| P3.1 | Durable job state machine, named heuristic, mock + real provider | done | PR #5; [p3-handoff.md](member1/p3-handoff.md) | none |
+| P3.2 | Bounded generation, only replay confirms, resources recorded | done | PR #5, #7, #10, #11; `agent/bounded.py`; [p3-real-cases-handoff.md](member1/p3-real-cases-handoff.md) | none |
+| P3.3 | Minimal view, report, local AuditRegistry, tamper / supersession tests, single demo command | done | PR #5, #34, #36; `pipeline/run.py`, `contracts/AuditRegistry.sol`; [e2e-runner-handoff.md](member1/e2e-runner-handoff.md) (14B demo pair: both faulty CONFIRMED, both patched UNCONFIRMED) | none for the P3 gate (`agent/app.py` placeholder, B3-1; full UI is P8.1) |
+| P4.1 | Pinned corpus, provenance, dedup, family splits, funnel against targets | done | PR #22, #28, #30, #32; [p4-corpus-handoff.md](member1/p4-corpus-handoff.md): 811,713 unique raw sha256; splits 69.91 / 15.05 / 15.04 % of sources | none for the gate (DISL and Slither-Audited not obtained, documented) |
+| P4.2a | Corpus scan of the 100,000-source scan set (compiled -> scanned -> findings) | in progress (PENDING-SCAN) | PR #29, #31, #35; [p42-scan-handoff.md](member1/p42-scan-handoff.md); 58,622 / 100,000 done at 15:10 on 2026-12-10 ([phase1-audit.md](member1/phase1-audit.md)) | Run finishes; funnel from `results.jsonl` (non-`scanned` statuses stay unknown) added to the P4 handoff |
+| P4.2b | C1 XGBoost, random / severity baselines, seed labels from reviewed fixtures and execution, reproducible hashes | PENDING-STEP3 | PR #25, #37; [p43-first-training-handoff.md](member1/p43-first-training-handoff.md) (input sha256 in the models manifest, 3 seeds, family bootstrap). Audit 2026-12-10: partial (benchmark labels only) | Retrain on verifier labels; label-sufficiency / class-coverage note |
+| P4.3 | Slice GNN on the same split, extraction failures, metadata fallback, C1 / C2 comparison incl. yield and cost | partial | PR #25, #37; [p43-first-training-handoff.md](member1/p43-first-training-handoff.md): test PR-AUC C1 0.891, C2 0.969 (`unmatched_as_0`); Curated intervals overlap; 44 % metadata fallback | Live-Slither slice extractor; ranking-yield comparison under the same executor budget; wire C2 into the pipeline |
+| P5.1 | Immutable label batches, exploration fraction, selection probabilities logged, leakage checks | PENDING-STEP2 | Pieces: `evidence/export.py` (PR #7), `triage/ml_data.py` verifier label source, `selection_probability` in `triage/baselines.py`. Audit 2026-12-10: missing | Label batches from verifier exports (M2 open task); exploration reserve and logged selection probability / policy version in pipeline select (M1) |
+| P5.2 | Retrain on the new batch, preregistered promotion rule, promote or reject with rollback metadata | PENDING-STEP3 | Audit 2026-12-10: missing (models manifest has no promotion fields) | Promotion rule document; candidate-vs-prior on fixed validation data; promotion / rollback record; one full cycle |
+| P5.3 | Single-attempt vs trace-guided revision on the same tasks and budget | partial | PR #9, #10, #15; [p5-model-compare-handoff.md](member1/p5-model-compare-handoff.md), [p5-fix-losses-handoff.md](member1/p5-fix-losses-handoff.md), [p5-multiseed-handoff.md](member1/p5-multiseed-handoff.md), [p5-job-outcome-handoff.md](member1/p5-job-outcome-handoff.md) | Run max-tries 1 vs bounded revision with feedback at the same total budget |
+| P6.1 | Validated paired variants: target 30 base cases x 2 variants, evidence per variant, rejected variants disclosed | PENDING-STEP1 | PR #14, #16, #17, #19; [p6-case-growth-handoff.md](member1/p6-case-growth-handoff.md), [p6-variants-handoff.md](member1/p6-variants-handoff.md), [p6-variant-pinning-handoff.md](member1/p6-variant-pinning-handoff.md), [auto-validation-handoff.md](member1/auto-validation-handoff.md): 23 base cases / 21 families, 46 variants accepted, 2 cases AUTO_VALIDATED. Audit 2026-12-10: partial | More accepted cases (auto-validation or owner review), `lock --write`; add base cases or disclose the shortfall against 30 |
+| P6.2 | Frozen robustness run: four arms on clean / transformed pairs, stage losses reconcile | missing | none | Freeze record; four-arm runner over the paired cases; reconciled stage losses; metrics (M2 open task) |
+| P6.3 | Challenge stratum, success vs depth / transaction count, failure analysis | missing | Seeds only: `sb-proxy`, `sb-x-wallet` case recipes | Challenge stratum with depth and transaction count varied separately, fixed budgets, failure profile with denominators |
+| P7.1 | Hashed protocol lock and leakage audit before final runs | partial | [evaluation-protocol.md](member2/evaluation-protocol.md) (draft); open PR #23 (M2); `triage.ml_data.check_no_test_leak` | Write and hash the protocol file; record package / model / prompt hashes; leakage audit before final runs |
+| P7.2 | Execute the frozen test matrix, fresh replay of confirmations, tables regenerate from raw records | missing | none | Matrix run (shares the P6.2 runner), fresh replay of every CONFIRMED, table regeneration script |
+| P7.3 | Plots, C1 / C2 comparison, ablations, null results, limitations | missing | none | Evaluation report (M2 open task) |
+| P8.1 | User workflow: submission, progress, ranked findings, verdict / reason, evidence download, replay, registry verification | missing | `agent/app.py` placeholder (B3-1); `dashboard/index.html` archived | Dashboard v2 (M2 open task); read API over `pipeline.run` reports, evidence and `registry verify` (M1) |
+| P8.2 | Fresh-environment reproduction, manifests, licence notes, model card, dataset card, offline demo | missing | Pieces: handoffs, `requirements*.txt` | Reproduction guide, model and dataset cards, offline demo command, clean-clone run by the other member (closes B1-7) |
+| P8.3 | Final requirement-to-evidence matrix, demo, release hashes, backlog | missing | [phase1-audit.md](member1/phase1-audit.md) (starting matrix); [backlog.md](backlog.md) | Final matrix, demo script, tagged release with hashes |
+| status | `docs/status.md` with phase, gate evidence, blocked work and next gate | partial | this file (drafted 2026-12-10) | Joint agreement (shared file); update after every task |
+
+Out of scope for this table: X1, X2 and X3-X6 (see [scope.md](scope.md)). PR #12 (X2 local AuditGate) is open and
+outside this scope.
