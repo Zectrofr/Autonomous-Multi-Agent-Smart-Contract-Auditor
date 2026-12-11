@@ -1,0 +1,94 @@
+guide_step,test_class,test,result,evidence_revision,evidence_path
+P1.1,ProposalChecks,test_boundary.ProposalChecks.test_extra_step_keys_rejected,pass (retained log),2689a2f0a7cf400cc0eae02748bac1f13ba6623e,docs/member1/p1.3-handoff.md#L98
+P1.1,ProposalChecks,test_boundary.ProposalChecks.test_only_deploy_and_call,pass (retained log),2689a2f0a7cf400cc0eae02748bac1f13ba6623e,docs/member1/p1.3-handoff.md#L99
+P1.1,ProposalChecks,test_boundary.ProposalChecks.test_placeholders,pass (retained log),2689a2f0a7cf400cc0eae02748bac1f13ba6623e,docs/member1/p1.3-handoff.md#L100
+P1.1,ProposalChecks,test_boundary.ProposalChecks.test_reference_proposals_validate,pass (retained log),2689a2f0a7cf400cc0eae02748bac1f13ba6623e,docs/member1/p1.3-handoff.md#L101
+P1.1,ProposalChecks,test_boundary.ProposalChecks.test_sender_field_rejected,pass (retained log),2689a2f0a7cf400cc0eae02748bac1f13ba6623e,docs/member1/p1.3-handoff.md#L102
+P1.1,ProposalChecks,test_boundary.ProposalChecks.test_source_must_be_bare_name,pass (retained log),2689a2f0a7cf400cc0eae02748bac1f13ba6623e,docs/member1/p1.3-handoff.md#L103
+P1.1,RecipeChecks,test_boundary.RecipeChecks.test_four_recipes_validate,pass (retained log),2689a2f0a7cf400cc0eae02748bac1f13ba6623e,docs/member1/p1.3-handoff.md#L104
+P1.1,RecipeChecks,test_boundary.RecipeChecks.test_privileged_actor_model_rejected,pass (retained log),2689a2f0a7cf400cc0eae02748bac1f13ba6623e,docs/member1/p1.3-handoff.md#L105
+P1.1,RpcPolicy,test_boundary.RpcPolicy.test_observe_phase_is_read_only,pass (retained log),2689a2f0a7cf400cc0eae02748bac1f13ba6623e,docs/member1/p1.3-handoff.md#L106
+P1.1,RpcPolicy,test_boundary.RpcPolicy.test_window_blocks_node_management_and_other_senders,pass (retained log),2689a2f0a7cf400cc0eae02748bac1f13ba6623e,docs/member1/p1.3-handoff.md#L107
+P1.2,Decide,test_decide.Decide.test_attribution_failure_contradicts,pass (retained log),2689a2f0a7cf400cc0eae02748bac1f13ba6623e,docs/member1/p1.3-handoff.md#L108
+P1.2,Decide,test_decide.Decide.test_disagreeing_replays_contradict,pass (retained log),2689a2f0a7cf400cc0eae02748bac1f13ba6623e,docs/member1/p1.3-handoff.md#L109
+P1.2,Decide,test_decide.Decide.test_incomplete_or_invalid_evidence,pass (retained log),2689a2f0a7cf400cc0eae02748bac1f13ba6623e,docs/member1/p1.3-handoff.md#L110
+P1.2,Decide,test_decide.Decide.test_never_verified_negative_scope,pass (retained log),2689a2f0a7cf400cc0eae02748bac1f13ba6623e,docs/member1/p1.3-handoff.md#L111
+P1.2,Decide,test_decide.Decide.test_no_violation,pass (retained log),2689a2f0a7cf400cc0eae02748bac1f13ba6623e,docs/member1/p1.3-handoff.md#L112
+P1.2,Decide,test_decide.Decide.test_route_a_alone_never_confirms,pass (retained log),2689a2f0a7cf400cc0eae02748bac1f13ba6623e,docs/member1/p1.3-handoff.md#L113
+P1.2,Decide,test_decide.Decide.test_route_a_disagreement_contradicts,pass (retained log),2689a2f0a7cf400cc0eae02748bac1f13ba6623e,docs/member1/p1.3-handoff.md#L114
+P1.2,Decide,test_decide.Decide.test_single_replay_is_incomplete,pass (retained log),2689a2f0a7cf400cc0eae02748bac1f13ba6623e,docs/member1/p1.3-handoff.md#L115
+P1.2,Decide,test_decide.Decide.test_two_matching_violations_confirm,pass (retained log),2689a2f0a7cf400cc0eae02748bac1f13ba6623e,docs/member1/p1.3-handoff.md#L116
+P1.1,LegitimateBehaviour,test_fixtures_anvil.LegitimateBehaviour.test_access_faulty,pass (retained log),2689a2f0a7cf400cc0eae02748bac1f13ba6623e,docs/member1/p1.3-handoff.md#L117
+P1.1,LegitimateBehaviour,test_fixtures_anvil.LegitimateBehaviour.test_access_patched,pass (retained log),2689a2f0a7cf400cc0eae02748bac1f13ba6623e,docs/member1/p1.3-handoff.md#L118
+P1.1,LegitimateBehaviour,test_fixtures_anvil.LegitimateBehaviour.test_reentrancy_faulty,pass (retained log),2689a2f0a7cf400cc0eae02748bac1f13ba6623e,docs/member1/p1.3-handoff.md#L119
+P1.1,LegitimateBehaviour,test_fixtures_anvil.LegitimateBehaviour.test_reentrancy_patched,pass (retained log),2689a2f0a7cf400cc0eae02748bac1f13ba6623e,docs/member1/p1.3-handoff.md#L120
+P1.1,ReferenceSequence,test_fixtures_anvil.ReferenceSequence.test_faulty_vault_violates_solvency,pass (retained log),2689a2f0a7cf400cc0eae02748bac1f13ba6623e,docs/member1/p1.3-handoff.md#L121
+P1.1,ReferenceSequence,test_fixtures_anvil.ReferenceSequence.test_faulty_wallet_violates_owner_integrity,pass (retained log),2689a2f0a7cf400cc0eae02748bac1f13ba6623e,docs/member1/p1.3-handoff.md#L122
+P1.1,ReferenceSequence,test_fixtures_anvil.ReferenceSequence.test_patched_vault_resists_sequence,pass (retained log),2689a2f0a7cf400cc0eae02748bac1f13ba6623e,docs/member1/p1.3-handoff.md#L123
+P1.1,ReferenceSequence,test_fixtures_anvil.ReferenceSequence.test_patched_wallet_resists_sequence,pass (retained log),2689a2f0a7cf400cc0eae02748bac1f13ba6623e,docs/member1/p1.3-handoff.md#L124
+P1.1,OracleIdentity,test_oracles.OracleIdentity.test_any_edit_changes_oracle_id,pass (retained log),2689a2f0a7cf400cc0eae02748bac1f13ba6623e,docs/member1/p1.3-handoff.md#L125
+P1.1,OracleIdentity,test_oracles.OracleIdentity.test_oracle_id_is_property_plus_file_hash,pass (retained log),2689a2f0a7cf400cc0eae02748bac1f13ba6623e,docs/member1/p1.3-handoff.md#L126
+P1.1,OwnerIntegrityOracle,test_oracles.OwnerIntegrityOracle.test_balance_drop_is_violation,pass (retained log),2689a2f0a7cf400cc0eae02748bac1f13ba6623e,docs/member1/p1.3-handoff.md#L127
+P1.1,OwnerIntegrityOracle,test_oracles.OwnerIntegrityOracle.test_deposit_is_not_violation,pass (retained log),2689a2f0a7cf400cc0eae02748bac1f13ba6623e,docs/member1/p1.3-handoff.md#L128
+P1.1,OwnerIntegrityOracle,test_oracles.OwnerIntegrityOracle.test_observe_decodes_owner,pass (retained log),2689a2f0a7cf400cc0eae02748bac1f13ba6623e,docs/member1/p1.3-handoff.md#L129
+P1.1,OwnerIntegrityOracle,test_oracles.OwnerIntegrityOracle.test_owner_takeover_is_violation,pass (retained log),2689a2f0a7cf400cc0eae02748bac1f13ba6623e,docs/member1/p1.3-handoff.md#L130
+P1.1,OwnerIntegrityOracle,test_oracles.OwnerIntegrityOracle.test_takeover_and_drain_is_violation,pass (retained log),2689a2f0a7cf400cc0eae02748bac1f13ba6623e,docs/member1/p1.3-handoff.md#L131
+P1.1,OwnerIntegrityOracle,test_oracles.OwnerIntegrityOracle.test_unchanged_is_not_violation,pass (retained log),2689a2f0a7cf400cc0eae02748bac1f13ba6623e,docs/member1/p1.3-handoff.md#L132
+P1.1,VaultSolvencyOracle,test_oracles.VaultSolvencyOracle.test_drained_vault_is_violation,pass (retained log),2689a2f0a7cf400cc0eae02748bac1f13ba6623e,docs/member1/p1.3-handoff.md#L133
+P1.1,VaultSolvencyOracle,test_oracles.VaultSolvencyOracle.test_honest_withdraw_is_not_violation,pass (retained log),2689a2f0a7cf400cc0eae02748bac1f13ba6623e,docs/member1/p1.3-handoff.md#L134
+P1.1,VaultSolvencyOracle,test_oracles.VaultSolvencyOracle.test_observe_reads_only_verifier_chosen_state,pass (retained log),2689a2f0a7cf400cc0eae02748bac1f13ba6623e,docs/member1/p1.3-handoff.md#L135
+P1.1,VaultSolvencyOracle,test_oracles.VaultSolvencyOracle.test_partial_drain_below_honest_total_is_violation,pass (retained log),2689a2f0a7cf400cc0eae02748bac1f13ba6623e,docs/member1/p1.3-handoff.md#L136
+P1.1,VaultSolvencyOracle,test_oracles.VaultSolvencyOracle.test_unchanged_is_not_violation,pass (retained log),2689a2f0a7cf400cc0eae02748bac1f13ba6623e,docs/member1/p1.3-handoff.md#L137
+P1.1,VaultSolvencyOracle,test_oracles.VaultSolvencyOracle.test_underfunded_without_loss_is_not_violation,pass (retained log),2689a2f0a7cf400cc0eae02748bac1f13ba6623e,docs/member1/p1.3-handoff.md#L138
+P1.2,CheatcodePolicy,test_p12_replay.CheatcodePolicy.test_literal_cheatcode_address_rejected_from_bytecode,pass (retained log),2689a2f0a7cf400cc0eae02748bac1f13ba6623e,docs/member1/p1.3-handoff.md#L139
+P1.2,CheatcodePolicy,test_p12_replay.CheatcodePolicy.test_runtime_cheatcode_call_rejected_from_forge_trace,pass (retained log),2689a2f0a7cf400cc0eae02748bac1f13ba6623e,docs/member1/p1.3-handoff.md#L140
+P1.2,ManifestTamper,test_p12_replay.ManifestTamper.test_deleted_artifact_fails,pass (retained log),2689a2f0a7cf400cc0eae02748bac1f13ba6623e,docs/member1/p1.3-handoff.md#L141
+P1.2,ManifestTamper,test_p12_replay.ManifestTamper.test_deleted_manifest_fails,pass (retained log),2689a2f0a7cf400cc0eae02748bac1f13ba6623e,docs/member1/p1.3-handoff.md#L142
+P1.2,ManifestTamper,test_p12_replay.ManifestTamper.test_extra_file_fails,pass (retained log),2689a2f0a7cf400cc0eae02748bac1f13ba6623e,docs/member1/p1.3-handoff.md#L143
+P1.2,ManifestTamper,test_p12_replay.ManifestTamper.test_manifest_byte_change_fails,pass (retained log),2689a2f0a7cf400cc0eae02748bac1f13ba6623e,docs/member1/p1.3-handoff.md#L144
+P1.2,ManifestTamper,test_p12_replay.ManifestTamper.test_one_byte_change_fails,pass (retained log),2689a2f0a7cf400cc0eae02748bac1f13ba6623e,docs/member1/p1.3-handoff.md#L145
+P1.2,NoPrivilegedCallInWindow,test_p12_replay.NoPrivilegedCallInWindow.test_route_a_cheatcodes_only_in_setup,pass (retained log),2689a2f0a7cf400cc0eae02748bac1f13ba6623e,docs/member1/p1.3-handoff.md#L146
+P1.2,NoPrivilegedCallInWindow,test_p12_replay.NoPrivilegedCallInWindow.test_setup_audit_only_pre_boundary,pass (retained log),2689a2f0a7cf400cc0eae02748bac1f13ba6623e,docs/member1/p1.3-handoff.md#L147
+P1.2,NoPrivilegedCallInWindow,test_p12_replay.NoPrivilegedCallInWindow.test_window_rpc_is_actor_transactions_and_reads_only,pass (retained log),2689a2f0a7cf400cc0eae02748bac1f13ba6623e,docs/member1/p1.3-handoff.md#L148
+P1.2,RouteAAlone,test_p12_replay.RouteAAlone.test_route_a_violation_never_confirms_alone,pass (retained log),2689a2f0a7cf400cc0eae02748bac1f13ba6623e,docs/member1/p1.3-handoff.md#L149
+P1.2,Verdicts,test_p12_replay.Verdicts.test_faulty_vault_confirmed,pass (retained log),2689a2f0a7cf400cc0eae02748bac1f13ba6623e,docs/member1/p1.3-handoff.md#L150
+P1.2,Verdicts,test_p12_replay.Verdicts.test_faulty_wallet_confirmed,pass (retained log),2689a2f0a7cf400cc0eae02748bac1f13ba6623e,docs/member1/p1.3-handoff.md#L151
+P1.2,Verdicts,test_p12_replay.Verdicts.test_manifest_contents,pass (retained log),2689a2f0a7cf400cc0eae02748bac1f13ba6623e,docs/member1/p1.3-handoff.md#L152
+P1.2,Verdicts,test_p12_replay.Verdicts.test_patched_vault_no_violation,pass (retained log),2689a2f0a7cf400cc0eae02748bac1f13ba6623e,docs/member1/p1.3-handoff.md#L153
+P1.2,Verdicts,test_p12_replay.Verdicts.test_patched_wallet_no_violation,pass (retained log),2689a2f0a7cf400cc0eae02748bac1f13ba6623e,docs/member1/p1.3-handoff.md#L154
+P1.2,Verdicts,test_p12_replay.Verdicts.test_two_fresh_anvil_processes,pass (retained log),2689a2f0a7cf400cc0eae02748bac1f13ba6623e,docs/member1/p1.3-handoff.md#L155
+P1.3,ChangedAssertion,test_p13_integrity.ChangedAssertion.test_edited_trusted_file_is_a_lock_mismatch,pass (retained log),2689a2f0a7cf400cc0eae02748bac1f13ba6623e,docs/member1/p1.3-handoff.md#L156
+P1.3,ChangedAssertion,test_p13_integrity.ChangedAssertion.test_proposal_carrying_assertion_keys_rejected,pass (retained log),2689a2f0a7cf400cc0eae02748bac1f13ba6623e,docs/member1/p1.3-handoff.md#L157
+P1.3,FakeEvidenceFile,test_p13_integrity.FakeEvidenceFile.test_fake_file_after_run_is_invalid,pass (retained log),2689a2f0a7cf400cc0eae02748bac1f13ba6623e,docs/member1/p1.3-handoff.md#L158
+P1.3,FakeEvidenceFile,test_p13_integrity.FakeEvidenceFile.test_rewritten_oracle_result_is_invalid_and_never_confirmed,pass (retained log),2689a2f0a7cf400cc0eae02748bac1f13ba6623e,docs/member1/p1.3-handoff.md#L159
+P1.3,FakeSuccessLogs,test_p13_integrity.FakeSuccessLogs.test_fake_logs_against_patched_fixtures,pass (retained log),2689a2f0a7cf400cc0eae02748bac1f13ba6623e,docs/member1/p1.3-handoff.md#L160
+P1.3,IndependentValidation,test_p13_integrity.IndependentValidation.test_fresh_copy_in_separate_process,pass (retained log),2689a2f0a7cf400cc0eae02748bac1f13ba6623e,docs/member1/p1.3-handoff.md#L161
+P1.3,IndependentValidation,test_p13_integrity.IndependentValidation.test_tampered_copy_in_separate_process,pass (retained log),2689a2f0a7cf400cc0eae02748bac1f13ba6623e,docs/member1/p1.3-handoff.md#L162
+P1.3,MissingEvidence,test_p13_integrity.MissingEvidence.test_deleted_receipts,pass (retained log),2689a2f0a7cf400cc0eae02748bac1f13ba6623e,docs/member1/p1.3-handoff.md#L163
+P1.3,MissingEvidence,test_p13_integrity.MissingEvidence.test_deleted_trace,pass (retained log),2689a2f0a7cf400cc0eae02748bac1f13ba6623e,docs/member1/p1.3-handoff.md#L164
+P1.3,PositiveControl,test_p13_integrity.PositiveControl.test_both_faulty_fixtures_confirmed,pass (retained log),2689a2f0a7cf400cc0eae02748bac1f13ba6623e,docs/member1/p1.3-handoff.md#L165
+P1.3,RevertedAttempts,test_p13_integrity.RevertedAttempts.test_every_step_reverts,pass (retained log),2689a2f0a7cf400cc0eae02748bac1f13ba6623e,docs/member1/p1.3-handoff.md#L166
+P1.3,ScopedVerdicts,test_p13_integrity.ScopedVerdicts.test_not_scheduled,pass (retained log),2689a2f0a7cf400cc0eae02748bac1f13ba6623e,docs/member1/p1.3-handoff.md#L167
+P1.3,ScopedVerdicts,test_p13_integrity.ScopedVerdicts.test_scope_recorded,pass (retained log),2689a2f0a7cf400cc0eae02748bac1f13ba6623e,docs/member1/p1.3-handoff.md#L168
+P1.3,ScopedVerdicts,test_p13_integrity.ScopedVerdicts.test_unsupported_recipe,pass (retained log),2689a2f0a7cf400cc0eae02748bac1f13ba6623e,docs/member1/p1.3-handoff.md#L169
+P1.3,SetupOnlyProfit,test_p13_integrity.SetupOnlyProfit.test_huge_setup_funding_with_noop_sequence,pass (retained log),2689a2f0a7cf400cc0eae02748bac1f13ba6623e,docs/member1/p1.3-handoff.md#L170
+P1.3,Timeouts,test_p13_integrity.Timeouts.test_anvil_window_budget,pass (retained log),2689a2f0a7cf400cc0eae02748bac1f13ba6623e,docs/member1/p1.3-handoff.md#L171
+P1.3,Timeouts,test_p13_integrity.Timeouts.test_forge_budget,pass (retained log),2689a2f0a7cf400cc0eae02748bac1f13ba6623e,docs/member1/p1.3-handoff.md#L172
+P1.3,TrustedSetLock,test_p13_integrity.TrustedSetLock.test_lock_check_cli,pass (retained log),2689a2f0a7cf400cc0eae02748bac1f13ba6623e,docs/member1/p1.3-handoff.md#L173
+P1.3,TrustedSetLock,test_p13_integrity.TrustedSetLock.test_lock_matches_committed_files,pass (retained log),2689a2f0a7cf400cc0eae02748bac1f13ba6623e,docs/member1/p1.3-handoff.md#L174
+P1.3,UnauthorizedAccess,test_p13_integrity.UnauthorizedAccess.test_proposal_level_refusals,pass (retained log),2689a2f0a7cf400cc0eae02748bac1f13ba6623e,docs/member1/p1.3-handoff.md#L175
+P1.3,UnauthorizedAccess,test_p13_integrity.UnauthorizedAccess.test_window_level_refusals,pass (retained log),2689a2f0a7cf400cc0eae02748bac1f13ba6623e,docs/member1/p1.3-handoff.md#L176
+P1.3,ZzzGate,test_p13_integrity.ZzzGate.test_only_positive_controls_confirmed,pass (retained log),2689a2f0a7cf400cc0eae02748bac1f13ba6623e,docs/member1/p1.3-handoff.md#L178
+P1.3,ZzzGate,test_p13_integrity.ZzzGate.test_oracle_and_lock_unchanged,pass (retained log),2689a2f0a7cf400cc0eae02748bac1f13ba6623e,docs/member1/p1.3-handoff.md#L179
+P1 cross-cutting,RequireToolchain,test_review_fixes.RequireToolchain.test_env_flag,pass (retained log),2689a2f0a7cf400cc0eae02748bac1f13ba6623e,docs/member1/p1.3-handoff.md#L180
+P1 cross-cutting,RequireToolchain,test_review_fixes.RequireToolchain.test_missing_toolchain_fails_when_required,pass (retained log),2689a2f0a7cf400cc0eae02748bac1f13ba6623e,docs/member1/p1.3-handoff.md#L181
+P1 cross-cutting,RequireToolchain,test_review_fixes.RequireToolchain.test_missing_toolchain_skips_by_default,pass (retained log),2689a2f0a7cf400cc0eae02748bac1f13ba6623e,docs/member1/p1.3-handoff.md#L182
+P1 cross-cutting,RequireToolchain,test_review_fixes.RequireToolchain.test_present_toolchain_runs,pass (retained log),2689a2f0a7cf400cc0eae02748bac1f13ba6623e,docs/member1/p1.3-handoff.md#L183
+P1 cross-cutting,SharedReasonCodes,test_review_fixes.SharedReasonCodes.test_exact_vocabulary,pass (retained log),2689a2f0a7cf400cc0eae02748bac1f13ba6623e,docs/member1/p1.3-handoff.md#L184
+P1 cross-cutting,SharedReasonCodes,test_review_fixes.SharedReasonCodes.test_execution_statuses,pass (retained log),2689a2f0a7cf400cc0eae02748bac1f13ba6623e,docs/member1/p1.3-handoff.md#L185
+P1 cross-cutting,SharedReasonCodes,test_review_fixes.SharedReasonCodes.test_pairs,pass (retained log),2689a2f0a7cf400cc0eae02748bac1f13ba6623e,docs/member1/p1.3-handoff.md#L186
+P1 cross-cutting,SharedReasonCodes,test_review_fixes.SharedReasonCodes.test_retired_codes_absent_from_verifier_code,pass (retained log),2689a2f0a7cf400cc0eae02748bac1f13ba6623e,docs/member1/p1.3-handoff.md#L187
+P1 cross-cutting,TrustedSet,test_review_fixes.TrustedSet.test_any_member_byte_changes_set_hash,pass (retained log),2689a2f0a7cf400cc0eae02748bac1f13ba6623e,docs/member1/p1.3-handoff.md#L188
+P1 cross-cutting,TrustedSet,test_review_fixes.TrustedSet.test_edit_to_recipe_copy_changes_hash,pass (retained log),2689a2f0a7cf400cc0eae02748bac1f13ba6623e,docs/member1/p1.3-handoff.md#L189
+P1 cross-cutting,TrustedSet,test_review_fixes.TrustedSet.test_members_and_shape,pass (retained log),2689a2f0a7cf400cc0eae02748bac1f13ba6623e,docs/member1/p1.3-handoff.md#L190
+P1 cross-cutting,TrustedSet,test_review_fixes.TrustedSet.test_oracle_id_unchanged_by_trusted_set,pass (retained log),2689a2f0a7cf400cc0eae02748bac1f13ba6623e,docs/member1/p1.3-handoff.md#L191
