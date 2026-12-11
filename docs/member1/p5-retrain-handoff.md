@@ -64,6 +64,47 @@ Registry `C:/MajorProject/AMASCA/artifacts/models/registry.json`, 2 entries, fro
   1 not joined (not in the findings table), overrides same 2 / changed 1 (0->1), 3 training rows contributed;
   promotion-v1 promoted C1 and C2 (delta +0.0000). Synthetic numbers only, not results.
 
+## One full cycle (real run, 2026-12-11)
+
+The promotion rule `promotion-v1` was written in this handoff and committed (`f19bae5`) before the retrain ran.
+
+1. **Labels:** snapshot `artifacts/labels/v3` (PR #42; sha256 `962837235c169e1d…`): 229 records, 15 APPROVED
+   POSITIVE, 0 NEGATIVE_SCOPE, 214 UNLABELED, 0 conflicts.
+2. **Retrain:** `python -m triage.p5_retrain --run-id p5-retrain-v3 --verifier-labels artifacts/labels/v3 --epochs 30
+   --boot 1000 --threads 4` (same splits, seeds 0 1 2, settings, metrics and report format as P4.3c; 1032 s for
+   `unmatched_as_0`). Output `artifacts/models/p5-retrain-v3/` (`manifest.json`, `report.md`).
+   - Verifier labels: 15 usable, **0 joined** to the benchmark findings table (all 15 are case / fixture findings
+     with no feature row), so **verifier labels contributed 0 training rows; the trained content is
+     benchmark-only.** By owner decision the case contracts stay test-only (no leakage).
+   - Inputs: `findings`, `labels`, `labels_meta`, `meta`, `source_families`, `splits` sha256 identical to P4.3c;
+     `graphs` sha256 differs (`592796f7…` vs `e64416e4…`) with identical extraction counts (481 sources, 24,106
+     graphs, 15,955 + 3,457 metadata fallbacks): the slice graphs were re-serialised, not re-scoped.
+   - `unmatched_excluded` was refused again (no NEGATIVE_SCOPE labels in train), as in P4.3c.
+3. **Metrics, setting `unmatched_as_0`, mean of 3 seeds (family bootstrap 95 % interval):**
+
+| model | val PR-AUC old (P4.3c) | val PR-AUC new | test PR-AUC old | test PR-AUC new | test_curated new |
+|---|---|---|---|---|---|
+| C1 XGBoost | 0.893 | 0.893 [0.830, 0.949] | 0.891 | 0.891 [0.812, 0.942] | 0.720 [0.566, 0.880] |
+| C2 slice GNN | 1.000 | 1.000 [1.000, 1.000] | 0.969 | 0.969 [0.942, 0.987] | 0.742 [0.640, 0.841] |
+| severity baseline | | 0.224 | | 0.329 | 0.281 |
+| random baseline | | 0.112 | | 0.118 | 0.060 |
+
+4. **Promotion decision** (`python -m triage.model_registry decide --candidate artifacts/models/p5-retrain-v3`):
+   C1 `p5-retrain-v3` PROMOTED (validation PR-AUC 0.8930 >= 0.8930 - 0.01, delta +0.0000); C2 `p5-retrain-v3`
+   PROMOTED (1.0000 >= 1.0000 - 0.01, delta +0.0000). Test numbers recorded, not used. Registry
+   `artifacts/models/registry.json`: 4 entries, chain verified; parents are the P4.3c baselines (rollback reference).
+   Same numbers as the parent because the training content did not change; the promotion is the rule working on a
+   no-change candidate, not an improvement.
+5. **Pipeline with the promoted model:** `AMASCA_ISOLATION=container python -m pipeline.run --contract
+   verification/cases/sb-multiowned/faulty.sol --run-id p5-cycle-multiowned-faulty --provider ollama --model
+   qwen2.5-coder:14b --seed 7 --time-s 180`. Report: ranker `xgboost-ranker:v1 (p5-retrain-v3/unmatched_as_0/seed0)`,
+   model source "registry: promoted C1 model C1:p5-retrain-v3/unmatched_as_0 (registry entry 2)". Rank 1
+   `case:access-control:sb-multiowned:faulty` -> **CONFIRMED / PROPERTY_VIOLATION_REPLAYED**, manifest VALID
+   (`evidence.validate`), registry verify ok; 4 Slither findings (solc-version, naming-convention) not tested
+   (unsupported category, no verdict). 1 LLM call, 1,564 tokens.
+
+Tests after rebase on `b4e62ed` (PR #42): `tests/ml` Ran 78 tests, OK; `tests/pipeline` Ran 19 tests, OK.
+
 ## Limitations
 
 - **C2 promotion margin (owner decision: rule kept as written).** The C2 baseline validation PR-AUC is 1.000, so a C2 candidate is promoted only at 0.990 or higher. `promotion-v1` leaves C2 almost no margin; this is accepted, not a defect.
