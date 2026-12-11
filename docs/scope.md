@@ -79,7 +79,7 @@ same unit).
 |---|---|---|---|---|
 | Inventory | source file | unique by raw sha256 across all indexed datasets (also reported unique by normalised hash) | 811,713 raw-unique; 776,201 normalised | [p4-corpus-handoff.md](member1/p4-corpus-handoff.md) |
 | Scan set | source file | 100,000 sources sampled from the inventory, at most 3 per family, from none / resolvable / flattened import status | 100,000 (80,142 families) | [p4-corpus-handoff.md](member1/p4-corpus-handoff.md) |
-| Findings | Finding record | scanner output (Slither detector results) normalized to Finding records, schema `0.1.0-proposal`, ids from `auditor.finding_records.identity`. A source with a status other than `scanned` contributes unknown, never zero findings | Corpus scan: PENDING-SCAN (final funnel). Running count at 2026-12-10 21:39:22 (`C:/MajorProject/corpus/scan/progress.log`): 89,622 / 100,000 sources done, 85,023 scanned, 3,632,125 findings. Benchmark scan used for training: 43,518 findings | [p42-scan-handoff.md](member1/p42-scan-handoff.md), [p43-first-training-handoff.md](member1/p43-first-training-handoff.md) |
+| Findings | Finding record | scanner output (Slither detector results) normalized to Finding records, schema `0.1.0-proposal`, ids from `auditor.finding_records.identity`. A source with a status other than `scanned` contributes unknown, never zero findings | Corpus scan, final (2026-12-11 00:52:27, `C:/MajorProject/corpus/scan/progress.log` END line): 100,000 / 100,000 sources; 94,875 scanned (findings counted), 3,476 compile_failed, 1,388 compile_blocked, 260 scan_failed, 1 scan_timeout (all unknown, never zero); 4,054,554 findings. Benchmark scan used for training: 43,518 findings | [p42-scan-handoff.md](member1/p42-scan-handoff.md), [p43-first-training-handoff.md](member1/p43-first-training-handoff.md) |
 | Labels | ReviewedLabel record | two separate kinds, below | benchmark labels 43,037; verifier labels 0 records (as of PR #37) | [p43-first-training-handoff.md](member1/p43-first-training-handoff.md) |
 
 **Benchmark labels** ([p4-benchmark-labels-handoff.md](member1/p4-benchmark-labels-handoff.md)): automated match of a
@@ -89,7 +89,7 @@ intersecting the annotation). POSITIVE with `label_source.kind` BENCHMARK_ADJUDI
 NEGATIVE_SCOPE is never written from a benchmark. These labels measure agreement with annotations, not
 exploitability.
 
-**Verifier labels** (policy; implementation is step 2, PENDING-STEP2):
+**Verifier labels** (rule `verifier-labels-v1`, `evidence/labels.py`, PR #42; [verifier-labels-handoff.md](member1/verifier-labels-handoff.md)):
 
 - **POSITIVE** (APPROVED) only from an attempt with verdict CONFIRMED, a valid evidence manifest
   (`python -m evidence.validate`: VALID), and a case recipe whose review is accepted: REVIEWED by a named person or
@@ -97,6 +97,8 @@ exploitability.
 - **NEGATIVE_SCOPE** only from verdict VERIFIED_NEGATIVE_SCOPE, scoped to its property and environment.
 - Everything else is **UNLABELED**: UNCONFIRMED, null verdicts (timeout, build error, infra error, unsupported, not
   scheduled, rejected) and any attempt on an unaccepted recipe.
+- Snapshots are immutable (`artifacts/labels/v<N>/`, never overwritten). Snapshot v3 (2026-12-11): 15 POSITIVE,
+  0 NEGATIVE_SCOPE, 214 UNLABELED, 0 conflicts; all on test-split or unassigned sources, so 0 training rows.
 
 **Where verifier labels can come from (no leakage).** Every case contract (`verification/cases`, the P1 fixtures and
 their variants) belongs to a family forced to TEST, and reference triggers are evaluator-only. Verifier labels on
@@ -144,7 +146,7 @@ As defined in the guide's feasibility tiers (p. 8):
 
 | tier | definition (guide) | in this scope |
 |---|---|---|
-| T0: integration demonstrator | Two defect classes, trusted verifier, scan -> heuristic rank -> bounded agent -> replay evidence, one reviewed feedback batch, local registry and initial paired variants. A milestone, not the finished research claim. | Target. All parts exist except the reviewed feedback batch (P5.1, PENDING-STEP2) |
+| T0: integration demonstrator | Two defect classes, trusted verifier, scan -> heuristic rank -> bounded agent -> replay evidence, one reviewed feedback batch, local registry and initial paired variants. A milestone, not the finished research claim. | Reached: the first feedback batch (label snapshot v3, 15 APPROVED POSITIVE from the verifier) exists and the loop ran once end to end (PR #40-#43) |
 | T1: research baseline | XGBoost plus evaluated slice GNN; documented large-corpus pipeline; independent labels / splits; clean / transformed four-arm study; versioned learning loop; minimal application and reproducibility bundle. | Current claim target; remains the claim until X1 / X2 are delivered |
 | T2: planned full delivery | T1 plus bounded historical fork replay (X1) and a Sepolia registry with AuditGate demo (X2); executed after P7, before the final P8 handoff. | Not claimed yet: X1 / X2 are planned after P7 (section 1). The current claim is T1 until both are delivered |
 | T3: optional research | Pretraining, active learning, specialists / retrieval, bandits, repair, proposed invariants, MCP. | Out of scope |
