@@ -74,3 +74,92 @@ def dataset(n_families=60, per_family=3, seed=7, label_fraction=0.8):
                 labels.append(label(fid, "POSITIVE" if positive else "NEGATIVE_SCOPE"))
     splits = {"schema": SPLIT_DOC_SCHEMA, "seed": 0, "families": families}
     return findings, labels, splits, {"source_families": source_families}, meta, graphs
+
+
+# ------------------------------------------------------------------ on-disk corpus for end-to-end training runs
+
+def _el_function(lines):
+    return {"type": "function", "name": "withdraw", "source_mapping": {"start": 100, "lines": lines},
+            "type_specific_fields": {"parent": {"type": "contract", "name": "Bank"}, "signature": "withdraw()"}}
+
+
+def _detector(rule, impact, risky):
+    fn = _el_function([10, 11, 12, 13])
+    text = "msg.sender.call.value(bal)()" if risky else "balances[msg.sender] = 0"
+    node = {"type": "node", "name": text, "source_mapping": {"start": 120, "lines": [11]},
+            "type_specific_fields": {"parent": fn}}
+    return {"check": rule, "impact": impact, "confidence": "Medium", "elements": [fn, node]}
+
+
+def write_corpus(root, n_families=40, per_family=3, seed=11):
+    """A tiny P4.3b-shaped label dir + scan dir + corpus index + split manifest under `root`, readable by
+    triage.p43_train.run (benchmark labels: POSITIVE or BENCHMARK_UNMATCHED). Returns the paths and the findings."""
+    import json
+    from pathlib import Path
+    root = Path(root)
+    labels_dir, scan_dir = root / "labels", root / "scan"
+    (scan_dir / "raw").mkdir(parents=True)
+    labels_dir.mkdir(parents=True)
+    rng = random.Random(seed)
+    findings, labels, meta_rows, results, index, source_families = [], [], [], [], [], {}
+    families = {"train": [], "validation": [], "test": []}
+    for f in range(n_families):
+        fam = f"fam{f:03d}"
+        split = "train" if f % 10 < 6 else ("validation" if f % 10 < 8 else "test")
+        families[split].append(fam)
+        for j in range(per_family):
+            sid = f"src-{f:08x}{j:08x}"
+            fid = f"fd-{f:04d}{j:04d}"
+            source_families[sid] = fam
+            positive = rng.random() < 0.35
+            signal = positive if rng.random() < 0.9 else not positive
+            rule = "reentrancy-eth" if signal else rng.choice(["reentrancy-benign", "timestamp", "naming-convention"])
+            det = _detector(rule, "High" if signal else rng.choice(["Low", "Informational"]), signal)
+            (scan_dir / "raw" / f"{sid}.json").write_text(json.dumps({"results": {"detectors": [det]}}),
+                                                          encoding="utf-8")
+            fd = finding(fid, sid, rule, start=10, end=13)
+            fd["scanner"][0]["raw_record_ref"] = f"raw/{sid}.json#/results/detectors/0"
+            findings.append(fd)
+            lab = label(fid, "POSITIVE", lid=f"b-{fid}")
+            lab["attempt_ids"] = []
+            lab["label_source"]["kind"] = "BENCHMARK_ADJUDICATION"
+            if not positive:
+                lab["label_value"] = "BENCHMARK_UNMATCHED"
+                lab["scope"]["property_id"] = "solidifi:unmatched:Re-entrancy"
+            labels.append(lab)
+            meta_rows.append({"source_id": sid, "benchmark": "solidifi" if split != "test" or j else
+                              "smartbugs-curated"})
+            results.append({"source_id": sid, "status": "scanned", "compiler": "0.4.24"})
+            index.append({"source_id": sid, "line_count": 40 + j})
+
+    def dump(path, rows, compact=False):
+        with open(path, "w", encoding="utf-8") as fh:
+            for r in rows:
+                fh.write((json.dumps(r, separators=(",", ":")) if compact else json.dumps(r)) + "\n")
+    dump(labels_dir / "findings.jsonl", findings)
+    dump(labels_dir / "labels.jsonl", labels)
+    dump(labels_dir / "labels-meta.jsonl", meta_rows)
+    (labels_dir / "source-families.json").write_text(json.dumps({"source_families": source_families}),
+                                                     encoding="utf-8")
+    dump(scan_dir / "results.jsonl", results, compact=True)
+    dump(root / "index.jsonl", index)
+    splits = root / "splits.json"
+    splits.write_text(json.dumps({"schema": SPLIT_DOC_SCHEMA, "seed": 0, "families": families}), encoding="utf-8")
+    return {"labels_dir": labels_dir, "scan_dir": scan_dir, "index": root / "index.jsonl", "splits": splits,
+            "findings": findings, "families": families, "source_families": source_families}
+
+
+def write_snapshot(snapshot_dir, records, version="v1", parent=None, declared_sha=None):
+    """A verifier label snapshot (labels.jsonl + manifest.json) in the evidence/labels.py layout."""
+    import hashlib
+    import json
+    from pathlib import Path
+    d = Path(snapshot_dir)
+    d.mkdir(parents=True)
+    body = "".join(json.dumps(r, sort_keys=True) + "\n" for r in records)
+    (d / "labels.jsonl").write_text(body, encoding="utf-8", newline="\n")
+    sha = hashlib.sha256((d / "labels.jsonl").read_bytes()).hexdigest()
+    (d / "manifest.json").write_text(json.dumps({"version": version, "parent": parent, "source_run_ids": ["syn"],
+                                                 "counts": {"records": len(records)},
+                                                 "labels_sha256": declared_sha or sha}), encoding="utf-8")
+    return d

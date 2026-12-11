@@ -298,8 +298,13 @@ def mean_std(values: List[Optional[float]]):
 
 
 def load_inputs(findings_path, labels_path, splits_path, source_families_path, meta_path=None,
-                label_sources: Sequence[str] = DEFAULT_LABEL_SOURCES, benchmark_unmatched: str = "exclude"):
-    """Read every input once and return (findings, data, meta, report, input_hashes)."""
+                label_sources: Sequence[str] = DEFAULT_LABEL_SOURCES, benchmark_unmatched: str = "exclude",
+                label_merge=None):
+    """Read every input once and return (findings, data, meta, report, input_hashes).
+
+    label_merge: optional callable (labels, findings, source_families, family_splits) -> (labels, report), applied
+    to the {finding_id: 0/1} map before the split assembly (P5 verifier-label merge); its report is returned under
+    "merge". Splits and the leak check are unchanged."""
     findings = load_findings(read_jsonl(findings_path))
     labels, label_report = load_labels(read_jsonl(labels_path), label_sources, benchmark_unmatched)
     label_report["label_sources"] = list(parse_label_sources(label_sources))
@@ -308,10 +313,14 @@ def load_inputs(findings_path, labels_path, splits_path, source_families_path, m
     source_families = load_source_families(read_json(source_families_path))
     from triage.features import load_meta
     meta = load_meta(read_jsonl(meta_path)) if meta_path else {}
+    report = {"labels": label_report}
+    if label_merge is not None:
+        labels, report["merge"] = label_merge(labels, findings, source_families, family_splits)
     data, join_report = assemble(findings, labels, source_families, family_splits)
+    report["join"] = join_report
     hashes = {name: file_sha256(p) for name, p in (("findings", findings_path), ("labels", labels_path),
               ("splits", splits_path), ("source_families", source_families_path), ("meta", meta_path)) if p}
-    return findings, data, meta, {"labels": label_report, "join": join_report}, hashes, source_families
+    return findings, data, meta, report, hashes, source_families
 
 
 def add_label_arguments(parser) -> None:

@@ -5,9 +5,11 @@ scan      Slither on one contract (agent.scan: pinned image in container mode, p
           form the agent and the report read. Case-seed findings are added only for approved targets whose
           source sha256 equals the contract's (join by content hash, never by name).
 features  triage.features.base_features over each shared Finding (scanner impact / confidence as metadata).
-rank      a trained XGBoost ranker when one is found (rule: triage.p43_train.find_pipeline_model, the latest
-          artifacts/models/*/manifest.json with a pipeline_model; or --xgb-dir), else the scanner-severity
-          baseline from triage.ml_data. The model actually used is returned and reported.
+rank      a trained XGBoost ranker: --xgb-dir if given; else the promoted C1 entry of the model registry
+          (artifacts/models/registry.json, triage.model_registry, rule promotion-v1); with no registry (or no
+          promoted C1 in it) the P4.3c rule triage.p43_train.find_pipeline_model (latest
+          artifacts/models/*/manifest.json with a pipeline_model), else the scanner-severity baseline from
+          triage.ml_data. The model actually used and where it came from are returned and reported.
 run_job   agent.bounded.run_job: the bounded check-sequence agent, whose every try goes through the
           independent verifier (route A + two fresh route B replays).
 evidence  agent.report: report entries, local AuditRegistry commitment (signed), re-verification.
@@ -125,26 +127,52 @@ class RealStages:
 
     # ---- rank -----------------------------------------------------------------------------
     def find_xgb(self) -> Optional[Path]:
-        """The trained-ranker manifest: --xgb-dir (a manifest.json or the directory holding it), else
-        triage.p43_train.find_pipeline_model over artifacts/models/ (latest created_utc with a pipeline_model whose
-        model file exists). None -> severity fallback."""
+        """The trained-ranker manifest: --xgb-dir (a manifest.json or the directory holding it), else the promoted
+        C1 entry of <models_root>/registry.json, else (no registry / no promoted C1) triage.p43_train.
+        find_pipeline_model over <models_root> (latest created_utc with a pipeline_model whose model file exists).
+        None -> severity fallback. Where the model came from is kept in self.model_source for the report."""
+        from verification.attempt import DEFAULT_ARTIFACTS
+        root = Path(self.models_root) if self.models_root else DEFAULT_ARTIFACTS / "models"
         if self.xgb_dir is not None:
             p = Path(self.xgb_dir)
             p = p / "manifest.json" if p.is_dir() else p
+            self.model_source = {"source": "--xgb-dir", "note": f"model given with --xgb-dir {self.xgb_dir}"}
             return p if p.is_file() else None
+        from triage import model_registry
+        reg = root / "registry.json"
+        entry = model_registry.promoted_c1(reg)
+        if entry is not None:
+            pm = entry.get("pipeline_model") or {}
+            self.model_source = {
+                "source": "registry", "registry": str(reg), "registry_model_id": entry["model_id"],
+                "registry_seq": entry["seq"], "registry_entry_sha256": entry["entry_sha256"],
+                "decision": {k: entry["decision"].get(k) for k in ("rule_id", "compared_against", "reason")},
+                "parent": entry["parent"],
+                "note": f"promoted C1 model {entry['model_id']} (registry entry {entry['seq']})"}
+            manifest = Path(entry["manifest"])
+            from triage.ml_data import file_sha256
+            if file_sha256(manifest) != entry["manifest_sha256"]:
+                raise ValueError(f"{manifest} differs from the sha256 in registry entry {entry['seq']}")
+            if pm.get("sha256") and file_sha256(pm["path"]) != pm["sha256"]:
+                raise ValueError(f"{pm['path']} differs from the sha256 in registry entry {entry['seq']}")
+            return manifest
         from triage.p43_train import find_pipeline_model
-        from verification.attempt import DEFAULT_ARTIFACTS
-        return find_pipeline_model(Path(self.models_root) if self.models_root else DEFAULT_ARTIFACTS / "models")
+        why = "no model registry at" if not reg.is_file() else "no promoted C1 model in the registry"
+        self.model_source = {"source": "latest-manifest", "registry": None,
+                             "note": f"{why} {reg}; P4.3c rule used (latest models manifest with a pipeline_model)"}
+        return find_pipeline_model(root)
 
     def rank(self, shared: List[Dict[str, Any]], meta: Dict[str, Dict[str, Any]],
              features: Optional[Dict[str, List[float]]]) -> Tuple[Dict[str, Any], Dict[str, float]]:
         manifest = self.find_xgb()
+        source = getattr(self, "model_source", None)
         if manifest is not None:
             from triage.p43_train import score_with_manifest
-            return score_with_manifest(manifest, shared, getattr(self, "_scan_ctx", None))
+            info, scores = score_with_manifest(manifest, shared, getattr(self, "_scan_ctx", None))
+            return {**info, "model_source": source}, scores
         from triage.ml_data import baseline_scores
         rows = [{"finding_id": f["finding_id"]} for f in shared]
-        return ({"kind": "fallback-baseline", "model_id": FALLBACK_MODEL_ID,
+        return ({"kind": "fallback-baseline", "model_id": FALLBACK_MODEL_ID, "model_source": source,
                  "note": "no trained XGBoost ranker found; scanner-severity ordering (impact*10 + confidence), "
                          "not a trained model, not a probability"},
                 {k: float(v) for k, v in baseline_scores(rows, meta, "scanner-severity", 0).items()})
