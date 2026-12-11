@@ -113,3 +113,54 @@ Never stop the scan by killing python processes by name; use `stop`.
 ### Tests (real output)
 - `tests.data.test_p4_scan`: Ran 15 tests, OK (6 new: task-run launch / HOLD / DONE / live supervisor / stale pid / stop writes HOLD, plus the DONE marker).
 - `tests/data`: Ran 169 tests, OK (skipped=1).
+
+## P4.2a funnel (2026-12-11, branch `blockchain/p42a-funnel`)
+
+Built by `data/p4_funnel.py` from `<corpus>/index.jsonl`, `data/splits/p4-scan-set.json.gz` and the finished
+`<corpus>/scan/results.jsonl` (DONE 2026-12-11 00:52). Split and solc major come from the corpus index, joined by
+`source_id` (current P4.3b split: scan set train 69,823 / validation 15,045 / test 15,132); the stale `split`
+field in results.jsonl is not used. Solc major is the pragma major (else compiler_version), `unknown` when neither
+exists.
+
+- **inventory**: unique normalised sources in the corpus index (776,201).
+- **scan set**: the 100,000 scan-set sources; all 100,000 have exactly one result (0 missing, 0 duplicates).
+- **compiled**: compile succeeded (status scanned, scan_failed or scan_timeout).
+- **scanned**: Slither finished (status scanned).
+- **findings**: Finding records from scanned sources. These are unverified scanner observations, not labels.
+- Status totals: scanned 94,875; compile_failed 3,476; compile_blocked 1,388; scan_failed 260; scan_timeout 1.
+  Every non-scanned status is an unknown, never a negative.
+
+| split | inventory | scan set | compiled | scanned | sources with findings | findings | compiled / scan set | scanned / scan set | findings / scanned |
+|---|---|---|---|---|---|---|---|---|---|
+| test | 116,741 | 15,132 | 14,361 | 14,319 | 14,319 | 603,479 | 94.9 % | 94.6 % | 42.1 |
+| train | 542,630 | 69,823 | 66,460 | 66,278 | 66,278 | 2,833,699 | 95.2 % | 94.9 % | 42.8 |
+| validation | 116,830 | 15,045 | 14,315 | 14,278 | 14,278 | 617,376 | 95.1 % | 94.9 % | 43.2 |
+| **total** | 776,201 | 100,000 | 95,136 | 94,875 | 94,875 | 4,054,554 | 95.1 % | 94.9 % | 42.7 |
+
+| solc major | inventory | scan set | compiled | scanned | sources with findings | findings | compiled / scan set | scanned / scan set | findings / scanned |
+|---|---|---|---|---|---|---|---|---|---|
+| 0.1 | 57 | 5 | 5 | 5 | 5 | 210 | 100.0 % | 100.0 % | 42.0 |
+| 0.3 | 5 | 1 | 0 | 0 | 0 | 0 | 0.0 % | 0.0 % | n/a |
+| 0.4 | 63,612 | 13,383 | 12,948 | 12,923 | 12,923 | 546,703 | 96.7 % | 96.6 % | 42.3 |
+| 0.5 | 44,684 | 5,254 | 4,828 | 4,813 | 4,813 | 208,739 | 91.9 % | 91.6 % | 43.4 |
+| 0.6 | 103,582 | 12,419 | 11,857 | 11,818 | 11,818 | 609,821 | 95.5 % | 95.2 % | 51.6 |
+| 0.7 | 37,953 | 5,067 | 4,917 | 4,907 | 4,907 | 222,283 | 97.0 % | 96.8 % | 45.3 |
+| 0.8 | 522,459 | 63,046 | 60,580 | 60,408 | 60,408 | 2,466,784 | 96.1 % | 95.8 % | 40.8 |
+| 0.9 | 10 | 1 | 1 | 1 | 1 | 14 | 100.0 % | 100.0 % | 14.0 |
+| 6.0 | 10 | 5 | 0 | 0 | 0 | 0 | 0.0 % | 0.0 % | n/a |
+| unknown | 3,825 | 819 | 0 | 0 | 0 | 0 | 0.0 % | 0.0 % | n/a |
+| **total** | 776,201 | 100,000 | 95,136 | 94,875 | 94,875 | 4,054,554 | 95.1 % | 94.9 % | 42.7 |
+Notes:
+- Every scanned source has at least one finding (Slither always reports informational detectors such as
+  `solc-version`), so "sources with findings" equals "scanned" and says nothing about vulnerabilities.
+- The 0.3 (1), 6.0 (5) and unknown (819) rows compiled 0: no supported compiler for that pragma, or no pragma
+  (compile_blocked; no default compiler is assumed).
+- Among the large majors, 0.5 has the lowest compile rate (91.9 %).
+
+Command and test (real output):
+```
+.venv\Scripts\python.exe -B -m data.p4_funnel --corpus C:/MajorProject/corpus --out artifacts/p42a-funnel
+{"total": {"inventory": 776201, "scan_set": 100000, "compiled": 95136, "scanned": 94875, "sources_with_findings": 94875, "findings": 4054554}, "statuses": {"compile_blocked": 1388, "compile_failed": 3476, "scan_failed": 260, "scan_timeout": 1, "scanned": 94875}, "scan_set_without_result": 0}
+.venv\Scripts\python.exe -B -m unittest tests.data.test_p4_funnel   ->  Ran 3 tests, OK
+```
+Next: a findings file for P4.2 labels and C1 (train-split verifier labels, P5.1+).
