@@ -195,7 +195,7 @@ def run(contract: Path, *, run_id: str, top_k: int = 5, provider=None, stages=No
                 e.update(decision="not_scheduled", note=f"outside the top-k (k={top_k})")
             else:
                 taken[t.case_id] = f["finding_id"]
-                e.update(decision="job", job_id=f"job-{rank:03d}-{t.case_id}", recipe=_rel(t.recipe_path))
+                e.update(decision="job", job_id=f"job-{rank:03d}-{t.case_id.replace('~', '--')}", recipe=_rel(t.recipe_path))
             sel = e["decision"] == "job"
             cand = records.ranked(
                 finding_id=f["finding_id"], model_id=model["model_id"], score=float(scores[f["finding_id"]]),
