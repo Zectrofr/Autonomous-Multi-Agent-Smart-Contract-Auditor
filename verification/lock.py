@@ -45,6 +45,40 @@ LOCK_SCHEMA = "amasca.trusted-set-lock/v1"
 
 
 CASES_DIR = "verification/cases/"
+GENERATED_DIR = "artifacts/generated/"
+
+
+def accepted_generated_files(root: Path = REPO_ROOT) -> List[str]:
+    """Recipe + original source of every accepted (AUTO_VALIDATED by automated-validation-v2) generated
+    recipe in the gitignored data dir (repo-relative). Empty on a fresh clone (the data dir is absent)."""
+    out = set()
+    gen = root / GENERATED_DIR
+    if not gen.is_dir():
+        return []
+    for path in sorted(gen.glob("*/recipe.json")):
+        try:
+            data = json.loads(path.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            continue
+        if not review_accepted(data.get("review"), data.get("generation")):
+            continue
+        out.add(path.relative_to(root).as_posix())
+        src = data.get("target", {}).get("source")
+        if src:
+            out.add(src)
+    return sorted(out)
+
+
+def build_generated_lock(root: Path = REPO_ROOT) -> List[Dict[str, str]]:
+    return [{"path": p, "sha256": sha256_file(root / p)} for p in accepted_generated_files(root)]
+
+
+def load_generated_lock() -> Dict[str, str]:
+    try:
+        data = json.loads(LOCK_PATH.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return {}
+    return {e["path"]: e["sha256"] for e in data.get("generated", [])}
 
 
 def reviewed_case_files(root: Path = REPO_ROOT) -> List[str]:
@@ -75,7 +109,8 @@ def lock_members() -> List[str]:
 
 def build_lock() -> Dict[str, object]:
     return {"schema": LOCK_SCHEMA, "hash_algorithm": "sha256",
-            "entries": [{"path": p, "sha256": sha256_file(REPO_ROOT / p)} for p in lock_members()]}
+            "entries": [{"path": p, "sha256": sha256_file(REPO_ROOT / p)} for p in lock_members()],
+            "generated": build_generated_lock()}
 
 
 def load_lock() -> Dict[str, str]:
@@ -94,8 +129,10 @@ def check_entries(entries: List[Dict[str, str]]) -> Tuple[List[str], bool]:
         lock = load_lock()
     except (OSError, ValueError, KeyError) as exc:
         return [f"trusted_set.lock.json unreadable: {exc}"], False
+    glock = load_generated_lock()
     problems: List[str] = []
-    recipe_pinned = not any(e["role"] == "recipe" and e["path"] not in lock for e in entries)
+    recipe_pinned = not any(e["role"] == "recipe" and e["path"] not in lock and e["path"] not in glock
+                            for e in entries)
     for e in entries:
         path = e["path"]
         live = REPO_ROOT / path
@@ -103,18 +140,36 @@ def check_entries(entries: List[Dict[str, str]]) -> Tuple[List[str], bool]:
         if path in lock:
             if live_sha != lock[path] or e["sha256"] != lock[path]:
                 problems.append(f"{path} differs from the pinned lock")
+        elif path in glock:
+            # a pinned generated recipe / source: a present file must hash to its locked value
+            if live_sha != glock[path] or e["sha256"] != glock[path]:
+                problems.append(f"{path} differs from the generated lock")
         elif e["role"] == "recipe":
             pass
-        elif e["role"] == "fixture_source" and not recipe_pinned and path.startswith(CASES_DIR):
-            pass   # the source of an unpinned case recipe: unpinned with it (never CONFIRMED)
+        elif e["role"] == "fixture_source" and not recipe_pinned and (path.startswith(CASES_DIR)
+                                                                       or path.startswith(GENERATED_DIR)):
+            pass   # source of an unpinned (case or generated) recipe: unpinned with it (never CONFIRMED)
         else:
             problems.append(f"{path} is a trusted-set member but is not in the lock")
     return problems, recipe_pinned
 
 
 def check_live() -> List[str]:
-    """Every locked file present with its locked hash, and the member list complete."""
-    problems = []
+    """Every locked repo file present with its locked hash, and the member list complete. Returns the problems
+    (an empty list is LOCK OK); notes about absent generated data come from check_live_notes()."""
+    return check_live_full()[0]
+
+
+def check_live_notes() -> List[str]:
+    return check_live_full()[1]
+
+
+def check_live_full() -> Tuple[List[str], List[str]]:
+    """Returns (problems, notes). A generated lock entry (gitignored data) that is absent is a note
+    ("absent data"), never a repo problem; a present generated file whose hash differs is a problem.
+    """
+    problems: List[str] = []
+    notes: List[str] = []
     lock = load_lock()
     for path, sha in sorted(lock.items()):
         live = REPO_ROOT / path
@@ -124,18 +179,31 @@ def check_live() -> List[str]:
             problems.append(f"{path} differs from the pinned lock")
     for path in sorted(set(lock_members()) - set(lock)):
         problems.append(f"{path} is not in the lock")
-    return problems
+    glock = load_generated_lock()
+    for path, sha in sorted(glock.items()):
+        live = REPO_ROOT / path
+        if not live.is_file():
+            notes.append(f"absent data (generated): {path} not on this clone; its recipe cannot run pinned")
+        elif sha256_file(live) != sha:
+            problems.append(f"generated file {path} differs from the generated lock")
+    for path in sorted(set(accepted_generated_files()) - set(glock)):
+        notes.append(f"accepted generated file not in the lock (run lock --write): {path}")
+    return problems, notes
 
 
 def main(argv: List[str]) -> int:
     if argv == ["--write"]:
-        write_canonical(LOCK_PATH, build_lock())
-        print(f"wrote {LOCK_PATH.relative_to(REPO_ROOT).as_posix()} ({len(lock_members())} entries)")
+        doc = build_lock()
+        write_canonical(LOCK_PATH, doc)
+        print(f"wrote {LOCK_PATH.relative_to(REPO_ROOT).as_posix()} ({len(lock_members())} entries, "
+              f"{len(doc['generated'])} generated)")
         return 0
     if argv == ["--check"]:
-        problems = check_live()
+        problems, notes = check_live_full()
         for p in problems:
             print(f"  - {p}")
+        for n in notes:
+            print(f"  . {n}")
         print("LOCK OK" if not problems else "LOCK MISMATCH")
         return 1 if problems else 0
     print("usage: python -m verification.lock --write | --check", file=sys.stderr)

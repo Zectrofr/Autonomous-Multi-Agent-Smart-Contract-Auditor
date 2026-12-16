@@ -36,14 +36,19 @@ RECIPE_DIR = Path(__file__).resolve().parent / "recipes"
 
 RECIPE_KEYS = {"schema", "case_id", "fixture", "variant", "finding_id", "property_id", "target",
                "accounts", "setup", "actor_model", "legitimate", "description", "unsupported"}
-RECIPE_V2_KEYS = RECIPE_KEYS | {"template", "family_id", "aux", "property_params", "review", "time"}
+RECIPE_V2_KEYS = RECIPE_KEYS | {"template", "family_id", "aux", "property_params", "review", "time", "generation"}
 # Per-step timestamp policy (recipe-declared, never from a proposal): every check-window step
 # runs step_delay_s seconds after the previous one, in both routes.
 MAX_STEP_DELAY_S = 365 * 24 * 3600
 TARGET_KEYS = {"source", "contract", "constructor_args", "solc", "evm_version", "value_wei"}
 REVIEW_STATUSES = ("UNREVIEWED", "REVIEWED", "AUTO_VALIDATED")
-# AUTO_VALIDATED is set only by verification.auto_validate and always names this validator, never a person.
+# AUTO_VALIDATED is set only by verification.auto_validate (case recipes) and always names this validator.
 AUTO_VALIDATOR = "automated-validation-v1"
+# AUTO_VALIDATED for a GENERATED recipe (kind "generated") is set only by verification.generated_validate and
+# always names this validator, never a person. A case recipe may never carry it; a generated one may never
+# carry AUTO_VALIDATOR (v1).
+AUTO_VALIDATOR_V2 = "automated-validation-v2"
+GENERATOR_VERSION = "generated-recipes-v1"
 ACTOR_MODEL_REQUIRED = {
     "privilege": "unprivileged_eoa",
     "impersonation": False,
@@ -102,15 +107,51 @@ def load_recipe(path: Path) -> Recipe:
     return Recipe(path=path, data=data)
 
 
-def review_accepted(review: Optional[Dict[str, Any]]) -> bool:
-    """A review block that lets a recipe confirm: REVIEWED by a named person, or AUTO_VALIDATED by
-    the automated validator."""
+def is_generated(data: Optional[Dict[str, Any]]) -> bool:
+    """True for a generated recipe (a generation block with kind "generated")."""
+    gen = (data or {}).get("generation") or {}
+    return gen.get("kind") == "generated"
+
+
+GENERATION_KEYS = {"kind", "template", "generator_version", "corpus", "inferences", "control"}
+GENERATION_CORPUS_KEYS = {"source_id", "split", "family_id", "finding_ids", "category"}
+
+
+def validate_generation(gen: Any) -> None:
+    """A generation block: kind "generated", a template id, the generator version, the corpus provenance
+    (source_id + split + family_id + finding ids, never a file or contract name) and the recorded inferences."""
+    if not isinstance(gen, dict):
+        raise RecipeError("generation must be an object")
+    unknown = set(gen) - GENERATION_KEYS
+    if unknown:
+        raise RecipeError(f"unknown generation keys: {sorted(unknown)}")
+    if gen.get("kind") != "generated":
+        raise RecipeError("generation.kind must be 'generated'")
+    if not gen.get("template"):
+        raise RecipeError("generation.template is required")
+    if not gen.get("generator_version"):
+        raise RecipeError("generation.generator_version is required")
+    corpus = gen.get("corpus")
+    if not isinstance(corpus, dict) or not {"source_id", "split", "family_id"} <= set(corpus):
+        raise RecipeError("generation.corpus needs source_id, split, family_id")
+    if set(corpus) - GENERATION_CORPUS_KEYS:
+        raise RecipeError(f"unknown generation.corpus keys: {sorted(set(corpus) - GENERATION_CORPUS_KEYS)}")
+    if not isinstance(gen.get("inferences"), dict) or not gen["inferences"]:
+        raise RecipeError("generation.inferences must record how each slot was filled")
+
+
+def review_accepted(review: Optional[Dict[str, Any]], generation: Optional[Dict[str, Any]] = None) -> bool:
+    """A review block that lets a recipe confirm: REVIEWED by a named person, or AUTO_VALIDATED by the
+    automated validator. A GENERATED recipe (generation.kind == "generated") is accepted by the v2 validator
+    (automated-validation-v2) only; a case recipe by the v1 validator only. Pass the recipe's generation block
+    so the right validator is required for each kind."""
     review = review or {}
     who = str(review.get("reviewer") or "").strip()
+    generated = (generation or {}).get("kind") == "generated"
     if review.get("status") == "REVIEWED":
-        return bool(who) and who != AUTO_VALIDATOR
+        return bool(who) and who not in (AUTO_VALIDATOR, AUTO_VALIDATOR_V2)
     if review.get("status") == "AUTO_VALIDATED":
-        return who == AUTO_VALIDATOR
+        return who == (AUTO_VALIDATOR_V2 if generated else AUTO_VALIDATOR)
     return False
 
 
@@ -118,7 +159,7 @@ def reviewed(recipe: "Recipe") -> bool:
     """v1 fixture recipes were reviewed in P1; a v2 recipe needs an accepted review block."""
     if recipe.data.get("schema") == "amasca.recipe/v1":
         return True
-    return review_accepted(recipe.data.get("review"))
+    return review_accepted(recipe.data.get("review"), recipe.data.get("generation"))
 
 
 def step_delay_s(recipe: "Recipe") -> Optional[int]:
@@ -166,18 +207,27 @@ def validate_recipe(data: Dict[str, Any]) -> None:
     else:
         if set(target) - TARGET_KEYS:
             raise RecipeError(f"unknown target keys: {sorted(set(target) - TARGET_KEYS)}")
-        if not str(data.get("finding_id", "")).startswith("case:"):
-            raise RecipeError("case finding_id must start with 'case:'")
+        gen = is_generated(data)
+        prefix = "gen:" if gen else "case:"
+        if not str(data.get("finding_id", "")).startswith(prefix):
+            raise RecipeError(f"{'generated' if gen else 'case'} finding_id must start with {prefix!r}")
         if not str(data.get("family_id", "")).startswith("fam:"):
             raise RecipeError("v2 recipes need family_id fam:<...>")
+        if gen:
+            validate_generation(data["generation"])
         review = data.get("review")
         if not isinstance(review, dict) or review.get("status") not in REVIEW_STATUSES:
             raise RecipeError(f"review.status must be one of {REVIEW_STATUSES}")
         who = str(review.get("reviewer") or "").strip()
-        if review["status"] == "AUTO_VALIDATED" and who != AUTO_VALIDATOR:
-            raise RecipeError(f"AUTO_VALIDATED needs reviewer {AUTO_VALIDATOR!r}")
-        if review["status"] == "REVIEWED" and who == AUTO_VALIDATOR:
-            raise RecipeError(f"{AUTO_VALIDATOR!r} is not a person: use status AUTO_VALIDATED")
+        want_validator = AUTO_VALIDATOR_V2 if gen else AUTO_VALIDATOR
+        other_validator = AUTO_VALIDATOR if gen else AUTO_VALIDATOR_V2
+        if review["status"] == "AUTO_VALIDATED" and who != want_validator:
+            raise RecipeError(f"AUTO_VALIDATED on a {'generated' if gen else 'case'} recipe needs reviewer "
+                              f"{want_validator!r}")
+        if review["status"] == "REVIEWED" and who in (AUTO_VALIDATOR, AUTO_VALIDATOR_V2):
+            raise RecipeError(f"{who!r} is not a person: use status AUTO_VALIDATED")
+        if not gen and other_validator == AUTO_VALIDATOR_V2 and who == AUTO_VALIDATOR_V2:
+            raise RecipeError(f"{AUTO_VALIDATOR_V2!r} validates generated recipes only")
         if "time" in data:
             tp = data["time"]
             if not isinstance(tp, dict) or set(tp) != {"step_delay_s"}                     or not isinstance(tp["step_delay_s"], int) or not 1 <= tp["step_delay_s"] <= MAX_STEP_DELAY_S:

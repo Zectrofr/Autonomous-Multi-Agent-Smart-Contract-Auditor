@@ -62,26 +62,36 @@ def _lock_errors(manifest: Dict[str, Any], entries: List[Dict[str, Any]]) -> Lis
     try:
         lock_doc = json.loads(LOCK_PATH.read_text(encoding="utf-8"))
         lock = {e["path"]: e["sha256"] for e in lock_doc["entries"]}
+        glock = {e["path"]: e["sha256"] for e in lock_doc.get("generated", [])}
     except (OSError, ValueError, KeyError, TypeError) as exc:
         return [f"trusted_set.lock.json unreadable: {exc}"]
     scope = (manifest.get("decision") or {}).get("scope") or {}
+    unpinned_ok = ("verification/cases/", "artifacts/generated/")
     for e in entries:
         path = e.get("path", "")
         if path in lock:
             if e.get("sha256") != lock[path]:
                 errors.append(f"trusted file {path} differs from the pinned lock")
+        elif path in glock:
+            if e.get("sha256") != glock[path]:
+                errors.append(f"generated file {path} differs from the generated lock")
         elif e.get("role") == "recipe":
             if scope.get("recipe_pinned") is not False:
                 errors.append(f"recipe {path} is not in the lock but the scope does not declare it unpinned")
-        elif e.get("role") == "fixture_source" and path.startswith("verification/cases/"):
+        elif e.get("role") == "fixture_source" and path.startswith(unpinned_ok):
             if scope.get("recipe_pinned") is not False:
-                errors.append(f"case source {path} is not in the lock but the scope does not declare it unpinned")
+                errors.append(f"source {path} is not in the lock but the scope does not declare it unpinned")
         else:
             errors.append(f"trusted file {path} is not in the lock")
     for path, sha in sorted(lock.items()):
         live = REPO_ROOT / path
         if not live.is_file() or sha256_file(live) != sha:
             errors.append(f"live file {path} differs from the pinned lock")
+    # a pinned generated file that is present must still match; absent generated data is not a repo error here
+    for path, sha in sorted(glock.items()):
+        live = REPO_ROOT / path
+        if live.is_file() and sha256_file(live) != sha:
+            errors.append(f"live generated file {path} differs from the generated lock")
     return errors
 
 

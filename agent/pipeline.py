@@ -166,8 +166,8 @@ def write_summary(run_dir: Path, run_id: str, provider: Optional[Provider] = Non
         f = by_id[e["finding_id"]]
         row = {"rank": e["rank"], "finding_id": e["finding_id"], "score": e["score"], "category": f["category"],
                "scanner": f["scanner"]["name"], "check": f["scanner"].get("check"),
-               "location": f["location"], "case_id": e["case_id"], "decision": e["decision"],
-               "note": e.get("note")}
+               "location": f["location"], "case_id": e["case_id"], "recipe_kind": e.get("recipe_kind"),
+               "decision": e["decision"], "note": e.get("note")}
         if e["decision"] == "job":
             j = jobs.get(e["job_id"], {})
             row.update(job_id=e["job_id"], job_state=j.get("state"), outcome=j.get("outcome"),

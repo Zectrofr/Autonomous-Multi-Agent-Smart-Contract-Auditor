@@ -10,11 +10,11 @@
     },
     {
       "path": "evidence/validate.py",
-      "sha256": "e057c0d40ed2313978d22661156085a9478d6a7f1451ac48ec695f1a9429151b"
+      "sha256": "53442be55badef730ab5e7a879b3043a184b70c68465350b95c5d49d68b0ac77"
     },
     {
       "path": "verification/abi.py",
-      "sha256": "6be0551730c368329236bfdcaa78517b37e502e659ab6fd6fc3c18f1e0d8e07e"
+      "sha256": "7d87c15d598e38b654a7a070daf54f5c4546d467df1e82910447a28c9afd7e96"
     },
     {
       "path": "verification/attempt.py",
@@ -354,7 +354,7 @@
     },
     {
       "path": "verification/lock.py",
-      "sha256": "b6a6a1ba08ccceaaef69840b55cc54f92e492407e62ce958f6b3ef267dc0877e"
+      "sha256": "6100e2efbecb14e84197de7b230e103a92cde7dcbf8a7e7b0ae9ef052ad9e579"
     },
     {
       "path": "verification/policy.py",
@@ -386,7 +386,7 @@
     },
     {
       "path": "verification/recipe.py",
-      "sha256": "bb8012783599897cbe356c5d021a4829746f697a686a999c1319f72135354f1f"
+      "sha256": "9040edfa7bd0fb79605a0e6d325adcc5b1fccd8c5e600dea484417aec12733a0"
     },
     {
       "path": "verification/recipes/access-faulty.json",
@@ -422,7 +422,7 @@
     },
     {
       "path": "verification/solc_pins.json",
-      "sha256": "088371ad503a2aaa98bb6ad5039e2bef640fa3c75f6dfe92a387654eb4f06509"
+      "sha256": "373a87c70ddd47c361f0d7ea996b7427e7e59eed152cda366df5965af0448425"
     },
     {
       "path": "verification/toolchain.py",
@@ -437,6 +437,7 @@
       "sha256": "606b5a98f03a48a1ae31e163eed41b19d3142f7a0c238b4693afb5c706b662cf"
     }
   ],
+  "generated": [],
   "hash_algorithm": "sha256",
   "schema": "amasca.trusted-set-lock/v1"
 }
