@@ -26,7 +26,7 @@ def _structure(value, spec, path="$"):
     types = [types] if isinstance(types, str) else types
     matches = {"object": type(value) is dict, "array": type(value) is list,
                "string": type(value) is str, "null": value is None,
-               "integer": type(value) is int,
+               "integer": type(value) is int, "boolean": type(value) is bool,
                "number": type(value) in (int, float) and math.isfinite(value)}
     if types and not any(matches[t] for t in types):
         raise ValueError(f"{path}: wrong type")
@@ -84,6 +84,15 @@ def validate_proposal(kind, record):
             record[k] is None for k in ("oracle_id", "environment_id", "evidence_manifest_ref")
         ):
             raise ValueError("Security verdict requires oracle, environment and evidence")
+        ref = record["evidence_manifest_ref"]
+        if ref is not None:
+            # The verifier's reference object: {path, sha256, hash_algorithm, valid, errors}.
+            if len(ref["sha256"]) != 64 or set(ref["sha256"]) - set("0123456789abcdef"):
+                raise ValueError("Manifest sha256 must be 64 lowercase hex characters")
+            if ref["valid"] != (not ref["errors"]):
+                raise ValueError("Manifest validity and validation errors disagree")
+        if verdict in ("CONFIRMED", "VERIFIED_NEGATIVE_SCOPE") and not (ref or {}).get("valid"):
+            raise ValueError("Security verdict requires a valid evidence manifest")
         if status == "NOT_TESTED" and any(record["resources"].values()):
             raise ValueError("Untested record cannot claim execution resources")
     if kind == "ReviewedLabel":

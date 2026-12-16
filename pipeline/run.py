@@ -274,12 +274,10 @@ def run(contract: Path, *, run_id: str, top_k: int = 5, provider=None, stages=No
         r.get("export").update(ex)
         for line in Path(ex["attempts_jsonl"]).read_text(encoding="utf-8").splitlines():
             rec = json.loads(line)
-            # The verifier stores evidence_manifest_ref as {path, sha256, valid, ...}; the proposal
-            # schema has a string reference, so the check uses its path.
-            ref = rec.get("evidence_manifest_ref")
-            proj = {**rec, "evidence_manifest_ref": ref.get("path") if isinstance(ref, dict) else ref}
+            # Checked as the verifier wrote it: evidence_manifest_ref is the verifier's
+            # {path, sha256, hash_algorithm, valid, errors} object (docs/interfaces.md).
             try:
-                validate_proposal("AttemptResult", proj)
+                validate_proposal("AttemptResult", rec)
                 attempt_checks.append({"attempt_id": rec["attempt_id"], "schema_ok": True})
             except ValueError as exc:
                 attempt_checks.append({"attempt_id": rec["attempt_id"], "schema_ok": False, "error": str(exc)})

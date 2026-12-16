@@ -1,0 +1,270 @@
+{
+  "note": "AttemptResult records copied unchanged (all field values; re-serialised as JSON) from attempt_result.json files written by verification/attempt.py in real runs (gitignored artifacts/ of the main checkout). Used only to check the 0.1.0-proposal schema; never measured data.",
+  "records": [
+    {
+      "copied_from": "artifacts/demo-p5-14b/verification/job-005-sb-etherstore.faulty.t1/attempt_result.json",
+      "record": {
+        "attempt_id": "job-005-sb-etherstore.faulty.t1",
+        "environment_id": null,
+        "evidence_manifest_ref": {
+          "errors": [
+            "artifact inventory is empty",
+            "route B has 0 run(s); two fresh replays are required"
+          ],
+          "hash_algorithm": "sha256",
+          "path": "artifacts/demo-p5-14b/verification/job-005-sb-etherstore.faulty.t1/manifest.json",
+          "sha256": "8ecf3f681fdbe64006e1c4dbe1dc3b586be8f2a2eac6a26af04a7008fb26d567",
+          "valid": false
+        },
+        "execution_status": "REJECTED",
+        "finding_id": "fd-16893bf34bb43ce4",
+        "oracle_id": "HONEST-DEPOSITOR-SOLVENCY-02@sha256:7ac955bd459b01996a6dad3e5fd34ff36d9bcbeccdb6b7fa652a86a1d589b823",
+        "reason_code": "POLICY_REJECTED",
+        "resources": {
+          "attempts": 1,
+          "tokens": 1211,
+          "wall_time_ms": 14
+        },
+        "schema_version": "0.1.0-proposal",
+        "verdict": null
+      }
+    },
+    {
+      "copied_from": "artifacts/demo-p5-14b/verification/job-005-sb-etherstore.faulty.t2/attempt_result.json",
+      "record": {
+        "attempt_id": "job-005-sb-etherstore.faulty.t2",
+        "environment_id": null,
+        "evidence_manifest_ref": {
+          "errors": [
+            "route B has 0 run(s); two fresh replays are required"
+          ],
+          "hash_algorithm": "sha256",
+          "path": "artifacts/demo-p5-14b/verification/job-005-sb-etherstore.faulty.t2/manifest.json",
+          "sha256": "308eba0a4a8dddf6ccafbde0488c809f7f6d97ff7d5ebdb5e836bf34df1f98ef",
+          "valid": false
+        },
+        "execution_status": "BUILD_ERROR",
+        "finding_id": "fd-16893bf34bb43ce4",
+        "oracle_id": "HONEST-DEPOSITOR-SOLVENCY-02@sha256:7ac955bd459b01996a6dad3e5fd34ff36d9bcbeccdb6b7fa652a86a1d589b823",
+        "reason_code": "COMPILATION_FAILED",
+        "resources": {
+          "attempts": 1,
+          "tokens": 1229,
+          "wall_time_ms": 2473
+        },
+        "schema_version": "0.1.0-proposal",
+        "verdict": null
+      }
+    },
+    {
+      "copied_from": "artifacts/demo-p5-14b/verification/job-005-sb-etherstore.faulty.t3/attempt_result.json",
+      "record": {
+        "attempt_id": "job-005-sb-etherstore.faulty.t3",
+        "environment_id": "env:sha256:a56e0cbd74c329c359a8e1b9bfcfd50c5ca953a272275f8ec441d84cc65429b9",
+        "evidence_manifest_ref": {
+          "errors": [],
+          "hash_algorithm": "sha256",
+          "path": "artifacts/demo-p5-14b/verification/job-005-sb-etherstore.faulty.t3/manifest.json",
+          "sha256": "5fcebc1e08264e431741bb02dd91f7e64ca62993433d698d2a29e80cbafb33f0",
+          "valid": true
+        },
+        "execution_status": "COMPLETED",
+        "finding_id": "fd-16893bf34bb43ce4",
+        "oracle_id": "HONEST-DEPOSITOR-SOLVENCY-02@sha256:7ac955bd459b01996a6dad3e5fd34ff36d9bcbeccdb6b7fa652a86a1d589b823",
+        "reason_code": "NO_VIOLATION_ESTABLISHED",
+        "resources": {
+          "attempts": 1,
+          "tokens": 1299,
+          "wall_time_ms": 13050
+        },
+        "schema_version": "0.1.0-proposal",
+        "verdict": "UNCONFIRMED"
+      }
+    },
+    {
+      "copied_from": "artifacts/demo-p5-14b/verification/job-006-sb-reentrance.faulty.t1/attempt_result.json",
+      "record": {
+        "attempt_id": "job-006-sb-reentrance.faulty.t1",
+        "environment_id": "env:sha256:5c2e6bcbe57e097be047844ac235ad302704baa52c604cc0a6898458c955f3c4",
+        "evidence_manifest_ref": {
+          "errors": [
+            "route_a/forge-test.json is not valid JSON"
+          ],
+          "hash_algorithm": "sha256",
+          "path": "artifacts/demo-p5-14b/verification/job-006-sb-reentrance.faulty.t1/manifest.json",
+          "sha256": "31a019df415b20dc7156f4915b62604be252a5da209e1458b74de6d340a37d39",
+          "valid": false
+        },
+        "execution_status": "COMPLETED",
+        "finding_id": "fd-22c78898574a4b00",
+        "oracle_id": "HONEST-DEPOSITOR-SOLVENCY-02@sha256:7ac955bd459b01996a6dad3e5fd34ff36d9bcbeccdb6b7fa652a86a1d589b823",
+        "reason_code": "EVIDENCE_INCOMPLETE",
+        "resources": {
+          "attempts": 1,
+          "tokens": 1161,
+          "wall_time_ms": 12930
+        },
+        "schema_version": "0.1.0-proposal",
+        "verdict": "UNCONFIRMED"
+      }
+    },
+    {
+      "copied_from": "artifacts/demo-p5-14b/verification/job-023-access-faulty.t1/attempt_result.json",
+      "record": {
+        "attempt_id": "job-023-access-faulty.t1",
+        "environment_id": "env:sha256:27329308a54c23bfaaec8e880f99bfd4869fc134a1820138f1d4afdf0ce02c0e",
+        "evidence_manifest_ref": {
+          "errors": [],
+          "hash_algorithm": "sha256",
+          "path": "artifacts/demo-p5-14b/verification/job-023-access-faulty.t1/manifest.json",
+          "sha256": "4307ac44fca4922b73ac8b2fc84263019f7b04d9c6e1edd6f99ff60537fd879d",
+          "valid": true
+        },
+        "execution_status": "COMPLETED",
+        "finding_id": "fixture:access-control:Wallet.setOwner",
+        "oracle_id": "OWNER-INTEGRITY-01@sha256:6c72d7a1b979432fcf697bb1900150470f55b57a865d7f1368d68fda2f3989f0",
+        "reason_code": "PROPERTY_VIOLATION_REPLAYED",
+        "resources": {
+          "attempts": 1,
+          "tokens": 936,
+          "wall_time_ms": 12294
+        },
+        "schema_version": "0.1.0-proposal",
+        "verdict": "CONFIRMED"
+      }
+    },
+    {
+      "copied_from": "artifacts/demo-p5-14b/verification/job-285-sb-arbitrary-location-write.faulty.t1/attempt_result.json",
+      "record": {
+        "attempt_id": "job-285-sb-arbitrary-location-write.faulty.t1",
+        "environment_id": "env:sha256:bf6ad1876a988d7a4ed4374ab512c8136f64a2e6cf4bdedca7c9d7c0d33c9cb1",
+        "evidence_manifest_ref": {
+          "errors": [],
+          "hash_algorithm": "sha256",
+          "path": "artifacts/demo-p5-14b/verification/job-285-sb-arbitrary-location-write.faulty.t1/manifest.json",
+          "sha256": "c3c1560b9640c4656c3f3853e822a43583307c6b47a4fc2c9d27a1f5ed60e029",
+          "valid": true
+        },
+        "execution_status": "COMPLETED",
+        "finding_id": "case:access-control:sb-arbitrary-location-write:faulty",
+        "oracle_id": "ACCESS-INTEGRITY-02@sha256:146c8432bb80263c2838b1fe8cd72e3ec842a73e82d5478bb373ae7c6dade1f5",
+        "reason_code": "EVIDENCE_CONTRADICTION",
+        "resources": {
+          "attempts": 1,
+          "tokens": 1263,
+          "wall_time_ms": 14381
+        },
+        "schema_version": "0.1.0-proposal",
+        "verdict": "UNCONFIRMED"
+      }
+    },
+    {
+      "copied_from": "artifacts/demo-p5-14b/verification/job-292-sb-proxy.patched.t1/attempt_result.json",
+      "record": {
+        "attempt_id": "job-292-sb-proxy.patched.t1",
+        "environment_id": null,
+        "evidence_manifest_ref": {
+          "errors": [
+            "artifact inventory is empty",
+            "route B has 0 run(s); two fresh replays are required"
+          ],
+          "hash_algorithm": "sha256",
+          "path": "artifacts/demo-p5-14b/verification/job-292-sb-proxy.patched.t1/manifest.json",
+          "sha256": "f7751e453c1e005b70f7fae5f8e94b701df364ea3b241b260743d15ebe41ea2f",
+          "valid": false
+        },
+        "execution_status": "TIMEOUT",
+        "finding_id": "case:access-control:sb-proxy:patched",
+        "oracle_id": "ACCESS-INTEGRITY-02@sha256:146c8432bb80263c2838b1fe8cd72e3ec842a73e82d5478bb373ae7c6dade1f5",
+        "reason_code": "TIME_BUDGET_EXCEEDED",
+        "resources": {
+          "attempts": 1,
+          "tokens": 0,
+          "wall_time_ms": 59
+        },
+        "schema_version": "0.1.0-proposal",
+        "verdict": null
+      }
+    },
+    {
+      "copied_from": "artifacts/demo-p5-14b/verification/job-293-sb-rubixi.faulty.t2/attempt_result.json",
+      "record": {
+        "attempt_id": "job-293-sb-rubixi.faulty.t2",
+        "environment_id": null,
+        "evidence_manifest_ref": {
+          "errors": [
+            "route B has 0 run(s); two fresh replays are required"
+          ],
+          "hash_algorithm": "sha256",
+          "path": "artifacts/demo-p5-14b/verification/job-293-sb-rubixi.faulty.t2/manifest.json",
+          "sha256": "a591b6f497cf30add0058599d76427664707ed4377c33cfed4bb9f88466a40bb",
+          "valid": false
+        },
+        "execution_status": "INFRA_ERROR",
+        "finding_id": "case:access-control:sb-rubixi:faulty",
+        "oracle_id": "ACCESS-INTEGRITY-02@sha256:146c8432bb80263c2838b1fe8cd72e3ec842a73e82d5478bb373ae7c6dade1f5",
+        "reason_code": "ENVIRONMENT_FAILURE",
+        "resources": {
+          "attempts": 1,
+          "tokens": 2021,
+          "wall_time_ms": 7969
+        },
+        "schema_version": "0.1.0-proposal",
+        "verdict": null
+      }
+    },
+    {
+      "copied_from": "artifacts/demo-p5-14b/verification/reentrancy-faulty.not-scheduled.20261208T015945Z.f7b3f1/attempt_result.json",
+      "record": {
+        "attempt_id": "reentrancy-faulty.not-scheduled.20261208T015945Z.f7b3f1",
+        "environment_id": null,
+        "evidence_manifest_ref": {
+          "errors": [
+            "artifact inventory is empty",
+            "route B has 0 run(s); two fresh replays are required"
+          ],
+          "hash_algorithm": "sha256",
+          "path": "artifacts/demo-p5-14b/verification/reentrancy-faulty.not-scheduled.20261208T015945Z.f7b3f1/manifest.json",
+          "sha256": "b81d4839c088f2878034736288095a581ea422e19e00ad75febb0f28e6beaa6a",
+          "valid": false
+        },
+        "execution_status": "NOT_TESTED",
+        "finding_id": "fixture:reentrancy:Vault.withdraw",
+        "oracle_id": "VAULT-HONEST-SOLVENCY-01@sha256:118a14a66cc3aa5be3f54d8b4e2526644122bdd64349af9e6b79c98803d69d7e",
+        "reason_code": "NOT_SCHEDULED",
+        "resources": {
+          "attempts": 1,
+          "tokens": 0,
+          "wall_time_ms": 30
+        },
+        "schema_version": "0.1.0-proposal",
+        "verdict": null
+      }
+    },
+    {
+      "copied_from": "artifacts/batch-20261211b/access-faulty/verification/job-001-access-faulty.t1/attempt_result.json",
+      "record": {
+        "attempt_id": "job-001-access-faulty.t1",
+        "environment_id": "env:sha256:27329308a54c23bfaaec8e880f99bfd4869fc134a1820138f1d4afdf0ce02c0e",
+        "evidence_manifest_ref": {
+          "errors": [],
+          "hash_algorithm": "sha256",
+          "path": "C:/MajorProject/AMASCA/artifacts/batch-20261211b/access-faulty/verification/job-001-access-faulty.t1/manifest.json",
+          "sha256": "c87cd2572533fa926c19d66401fcfe5d913d34f51fab26515862dda90e514475",
+          "valid": true
+        },
+        "execution_status": "COMPLETED",
+        "finding_id": "fixture:access-control:Wallet.setOwner",
+        "oracle_id": "OWNER-INTEGRITY-01@sha256:6c72d7a1b979432fcf697bb1900150470f55b57a865d7f1368d68fda2f3989f0",
+        "reason_code": "PROPERTY_VIOLATION_REPLAYED",
+        "resources": {
+          "attempts": 1,
+          "tokens": 1471,
+          "wall_time_ms": 13519
+        },
+        "schema_version": "0.1.0-proposal",
+        "verdict": "CONFIRMED"
+      }
+    }
+  ]
+}

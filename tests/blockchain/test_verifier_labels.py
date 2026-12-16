@@ -74,7 +74,8 @@ class Exports:
                                  "artifact": "inputs/x.sol", "sha256": SRC_SHA}]}}
                 msha = write_canonical(adir / "manifest.json", manifest)
                 ref = {"path": (adir / "manifest.json").as_posix(),
-                       "sha256": ("00" * 32) if a.get("bad_ref_sha") else msha, "valid": True, "errors": []}
+                       "sha256": ("00" * 32) if a.get("bad_ref_sha") else msha, "hash_algorithm": "sha256",
+                       "valid": True, "errors": []}
             rows.append({"schema_version": "0.1.0-proposal", "attempt_id": aid, "finding_id": fid,
                          "execution_status": status, "verdict": verdict, "reason_code": reason,
                          "oracle_id": "ACCESS-INTEGRITY-02@sha256:" + "22" * 32 if ref else None,

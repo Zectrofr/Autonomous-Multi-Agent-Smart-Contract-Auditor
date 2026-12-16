@@ -19,5 +19,190 @@
       }
     },
     "expected_error": "Non-completed execution cannot confirm"
+  },
+  {
+    "fixture": true,
+    "record_type": "AttemptResult",
+    "record": {
+      "schema_version": "0.1.0-proposal",
+      "attempt_id": "fixture:a1",
+      "finding_id": "fixture:f1",
+      "execution_status": "COMPLETED",
+      "verdict": "CONFIRMED",
+      "reason_code": "PROPERTY_VIOLATION_REPLAYED",
+      "oracle_id": "fixture:oracle1",
+      "environment_id": "fixture:env1",
+      "evidence_manifest_ref": "fixture:manifest",
+      "resources": {
+        "wall_time_ms": 1000,
+        "tokens": 30,
+        "attempts": 1
+      }
+    },
+    "expected_error": "wrong type"
+  },
+  {
+    "fixture": true,
+    "record_type": "AttemptResult",
+    "record": {
+      "schema_version": "0.1.0-proposal",
+      "attempt_id": "fixture:a1",
+      "finding_id": "fixture:f1",
+      "execution_status": "COMPLETED",
+      "verdict": "CONFIRMED",
+      "reason_code": "PROPERTY_VIOLATION_REPLAYED",
+      "oracle_id": "fixture:oracle1",
+      "environment_id": "fixture:env1",
+      "evidence_manifest_ref": {
+        "path": "fixture:attempt/manifest.json",
+        "sha256": "abababababababababababababababababababababababababababababababab",
+        "valid": true,
+        "errors": []
+      },
+      "resources": {
+        "wall_time_ms": 1000,
+        "tokens": 30,
+        "attempts": 1
+      }
+    },
+    "expected_error": "missing fields"
+  },
+  {
+    "fixture": true,
+    "record_type": "AttemptResult",
+    "record": {
+      "schema_version": "0.1.0-proposal",
+      "attempt_id": "fixture:a1",
+      "finding_id": "fixture:f1",
+      "execution_status": "COMPLETED",
+      "verdict": "CONFIRMED",
+      "reason_code": "PROPERTY_VIOLATION_REPLAYED",
+      "oracle_id": "fixture:oracle1",
+      "environment_id": "fixture:env1",
+      "evidence_manifest_ref": {
+        "path": "fixture:attempt/manifest.json",
+        "sha256": "abababababababababababababababababababababababababababababababab",
+        "hash_algorithm": "sha256",
+        "valid": true,
+        "errors": [],
+        "extra": 1
+      },
+      "resources": {
+        "wall_time_ms": 1000,
+        "tokens": 30,
+        "attempts": 1
+      }
+    },
+    "expected_error": "extra fields"
+  },
+  {
+    "fixture": true,
+    "record_type": "AttemptResult",
+    "record": {
+      "schema_version": "0.1.0-proposal",
+      "attempt_id": "fixture:a1",
+      "finding_id": "fixture:f1",
+      "execution_status": "COMPLETED",
+      "verdict": "CONFIRMED",
+      "reason_code": "PROPERTY_VIOLATION_REPLAYED",
+      "oracle_id": "fixture:oracle1",
+      "environment_id": "fixture:env1",
+      "evidence_manifest_ref": {
+        "path": "fixture:attempt/manifest.json",
+        "sha256": "ABABABABABABABABABABABABABABABABABABABABABABABABABABABABABABABAB",
+        "hash_algorithm": "sha256",
+        "valid": true,
+        "errors": []
+      },
+      "resources": {
+        "wall_time_ms": 1000,
+        "tokens": 30,
+        "attempts": 1
+      }
+    },
+    "expected_error": "Manifest sha256 must be 64 lowercase hex"
+  },
+  {
+    "fixture": true,
+    "record_type": "AttemptResult",
+    "record": {
+      "schema_version": "0.1.0-proposal",
+      "attempt_id": "fixture:a1",
+      "finding_id": "fixture:f1",
+      "execution_status": "COMPLETED",
+      "verdict": "CONFIRMED",
+      "reason_code": "PROPERTY_VIOLATION_REPLAYED",
+      "oracle_id": "fixture:oracle1",
+      "environment_id": "fixture:env1",
+      "evidence_manifest_ref": {
+        "path": "fixture:attempt/manifest.json",
+        "sha256": "abababababababababababababababababababababababababababababababab",
+        "hash_algorithm": "sha256",
+        "valid": false,
+        "errors": []
+      },
+      "resources": {
+        "wall_time_ms": 1000,
+        "tokens": 30,
+        "attempts": 1
+      }
+    },
+    "expected_error": "Manifest validity and validation errors disagree"
+  },
+  {
+    "fixture": true,
+    "record_type": "AttemptResult",
+    "record": {
+      "schema_version": "0.1.0-proposal",
+      "attempt_id": "fixture:a1",
+      "finding_id": "fixture:f1",
+      "execution_status": "COMPLETED",
+      "verdict": "CONFIRMED",
+      "reason_code": "PROPERTY_VIOLATION_REPLAYED",
+      "oracle_id": "fixture:oracle1",
+      "environment_id": "fixture:env1",
+      "evidence_manifest_ref": {
+        "path": "fixture:attempt/manifest.json",
+        "sha256": "abababababababababababababababababababababababababababababababab",
+        "hash_algorithm": "sha256",
+        "valid": false,
+        "errors": [
+          "route B has 0 run(s); two fresh replays are required"
+        ]
+      },
+      "resources": {
+        "wall_time_ms": 1000,
+        "tokens": 30,
+        "attempts": 1
+      }
+    },
+    "expected_error": "Security verdict requires a valid evidence manifest"
+  },
+  {
+    "fixture": true,
+    "record_type": "AttemptResult",
+    "record": {
+      "schema_version": "0.1.0-proposal",
+      "attempt_id": "fixture:a1",
+      "finding_id": "fixture:f1",
+      "execution_status": "COMPLETED",
+      "verdict": "CONFIRMED",
+      "reason_code": "PROPERTY_VIOLATION_REPLAYED",
+      "oracle_id": "fixture:oracle1",
+      "environment_id": "fixture:env1",
+      "evidence_manifest_ref": {
+        "path": "fixture:attempt/manifest.json",
+        "sha256": "abababababababababababababababababababababababababababababababab",
+        "hash_algorithm": "sha256",
+        "valid": "true",
+        "errors": []
+      },
+      "resources": {
+        "wall_time_ms": 1000,
+        "tokens": 30,
+        "attempts": 1
+      }
+    },
+    "expected_error": "wrong type"
   }
 ]
