@@ -315,3 +315,44 @@ OK
 ```
 
 (`tests/agents` includes `test_p5_job_outcome.py`, 8/8 passing under auto; see Unresolved for host mode.)
+
+---
+
+## Addendum (2026-12-17): prompt size against the model context
+
+Found in the first GPU batch run `gen-batch-20261217` (stopped after its first target). Corpus sources are
+flattened with their libraries; the first target's prompt was 47,700 characters (system 2,771 + user 44,929),
+while the Ollama provider ran with `num_ctx` 8192. Ollama truncated the prompt silently (backend-reported
+`prompt_tokens` 4,098), the format instructions were lost, and all 3 tries answered in prose:
+`REJECTED / POLICY_REJECTED` ("Expecting value: line 1 column 1"; "op must be deploy or call, got None").
+These are not negatives, but the GPU time was wasted, and 14 of the 28 generated sources are above about
+20,000 characters.
+
+Fix (branch `blockchain/prompt-fit`, agent code only, no trusted file, lock unchanged):
+
+- `agent/providers.py`: `OllamaProvider` refuses a call whose estimated prompt plus answer budget exceeds
+  `num_ctx` (`PromptTooLarge`, no request is sent). Estimate: characters / 3, conservative against the measured
+  3.6-4.5 characters per token over 431 earlier qwen2.5-coder prompts. `num_ctx` stays 8192 by default
+  (8 GB GPU), configurable with `AMASCA_OLLAMA_NUM_CTX`.
+- `agent/bounded.py`: when the full prompt does not fit, the target source is shown as an excerpt: the target
+  contract, the contracts it inherits from (transitively) and the libraries a kept declaration uses
+  (`using L for`); the prompt says it is an excerpt, that line numbers are not kept, and names the omitted
+  declarations. Prompts that fit are unchanged (same text as before). If the excerpt still does not fit, the
+  try is recorded `UNSUPPORTED / UNSUPPORTED_TARGET` ("prompt does not fit the model context") with no model
+  call and the job stops: unknown, never a negative.
+- Measured on the 28 generated recipes of `gen-sel-20261217` (limit (8192 - 2048) x 3 = 18,432 characters):
+  22 fit (8 of them only through the excerpt), 6 do not fit even as an excerpt (`gen-90acc15fab3064ce`,
+  `gen-1a00119317937205`, `gen-8793170c5e480196`, `gen-d63b8cea449ab743`, `gen-f46b6cb269dc58cc`,
+  `gen-4d1442b68ce0ed5b`) and will be recorded unsupported.
+- Tests: `tests/agents/test_prompt_fit.py` (9 tests: excerpt keeps bases and used libraries, a brace inside a
+  string literal, unknown target, unchanged prompt when it fits, excerpt when it does not, no request on an
+  over-long prompt, estimate, `num_ctx` from the environment, job outcome UNSUPPORTED with no model call).
+
+```
+tests/agents    Ran 71 tests in 227.600s  OK (skipped=1)
+tests/pipeline  Ran 28 tests in 3.207s    OK
+python -m verification.lock --check        LOCK OK
+```
+
+The batch is restarted after this merges; the two seed directories of the first target from the stopped run
+are moved aside (kept as the record of the truncated-prompt failure), so the resumable batch re-runs them.

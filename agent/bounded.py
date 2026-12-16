@@ -34,7 +34,8 @@ from verification.toolchain import SOLC_VERSION
 
 from . import jobs as J
 from .outcome import ends_job, pick_outcome, try_label
-from .providers import Provider, ProviderTimeout, ProviderUnavailable
+from .providers import (CHARS_PER_TOKEN_ESTIMATE, PromptTooLarge, Provider, ProviderTimeout,
+                        ProviderUnavailable)
 
 PROMPT_TEMPLATE = "p5-proposal-v2"  # v2: stricter format section + worked example (B5-2)
 DEFAULT_BUDGET = {"max_tries": 3, "max_tokens": 24000, "time_s": 900, "max_tokens_per_call": 2048}
@@ -119,8 +120,84 @@ def prompt_source(text: str) -> str:
     return "\n".join(line.rstrip() for line in "".join(out).split("\n"))
 
 
-def build_prompt(recipe, finding: Dict[str, Any], feedback: List[str]) -> Tuple[str, str]:
+_DECL = re.compile(r"^[ \t]*(?:abstract[ \t]+)?(contract|library|interface)[ \t]+([A-Za-z_][A-Za-z0-9_]*)"
+                   r"([^{;]*)\{", re.M)
+_USING = re.compile(r"\busing\s+([A-Za-z_][A-Za-z0-9_]*)\s+for\b")
+
+
+def _declarations(src: str) -> Dict[str, Tuple[int, int, str, List[str]]]:
+    """name -> (start, end, kind, bases) for each top-level contract / library / interface of a
+    comment-free source; braces inside string literals are skipped."""
+    out: Dict[str, Tuple[int, int, str, List[str]]] = {}
+    for m in _DECL.finditer(src):
+        if any(m.start() < e and m.start() > s for s, e, _, _ in out.values()):
+            continue                                  # nested match inside an earlier declaration
+        depth, i, n = 0, m.end() - 1, len(src)
+        while i < n:
+            c = src[i]
+            if c in "\"'":
+                j = i + 1
+                while j < n and src[j] != c and src[j] != "\n":
+                    j += 2 if src[j] == "\\" else 1
+                i = j
+            elif c == "{":
+                depth += 1
+            elif c == "}":
+                depth -= 1
+                if depth == 0:
+                    break
+            i += 1
+        head = m.group(3)
+        bases = [re.match(r"\s*([A-Za-z_][A-Za-z0-9_]*)", b).group(1) for b in head.split(" is ", 1)[1].split(",")
+                 if re.match(r"\s*[A-Za-z_]", b)] if " is " in f" {head}" else []
+        out[m.group(2)] = (m.start(), i + 1, m.group(1), bases)
+    return out
+
+
+def excerpt_source(src: str, contract: str) -> Optional[Tuple[str, List[str]]]:
+    """The target contract, every contract it inherits from (transitively) and every library a kept
+    declaration uses (`using L for`), in source order. None if the target is not found. Returns the
+    excerpt and the names of the omitted declarations."""
+    decls = _declarations(src)
+    if contract not in decls:
+        return None
+    keep, todo = set(), [contract]
+    while todo:
+        name = todo.pop()
+        if name in keep or name not in decls:
+            continue
+        keep.add(name)
+        s, e, _, bases = decls[name]
+        todo += bases + _USING.findall(src[s:e])
+    pragma = "\n".join(ln for ln in src.splitlines() if ln.strip().startswith("pragma "))
+    parts = [src[decls[nm][0]:decls[nm][1]] for nm in sorted(keep, key=lambda k: decls[k][0])]
+    body = "\n\n".join(re.sub(r"\n\s*\n+", "\n", p) for p in parts)
+    return (pragma + "\n\n" + body).strip(), sorted(set(decls) - keep)
+
+
+def build_prompt(recipe, finding: Dict[str, Any], feedback: List[str],
+                 max_chars: Optional[int] = None) -> Tuple[str, str]:
+    """System and user prompt. With max_chars, a prompt longer than that shows an excerpt of the target
+    source (target contract, its base contracts and the libraries it uses) instead of the whole file."""
+    system, user = _build_prompt(recipe, finding, feedback, None)
+    if max_chars is None or len(system) + len(user) <= max_chars:
+        return system, user
+    full = prompt_source((REPO_ROOT / recipe["target"]["source"]).read_text(encoding="utf-8"))
+    ex = excerpt_source(full, recipe["target"]["contract"])
+    if ex is None:
+        return system, user
+    return _build_prompt(recipe, finding, feedback, ex)
+
+
+def _build_prompt(recipe, finding: Dict[str, Any], feedback: List[str],
+                  excerpt: Optional[Tuple[str, List[str]]]) -> Tuple[str, str]:
     target_src = prompt_source((REPO_ROOT / recipe["target"]["source"]).read_text(encoding="utf-8"))
+    src_note = "Comments are removed; line numbers are kept"
+    if excerpt is not None:
+        target_src, omitted = excerpt
+        src_note = ("Excerpt: the target contract, the contracts it inherits from and the libraries it uses; "
+                    "comments removed; line numbers are NOT kept"
+                    + (f"; omitted declarations: {', '.join(omitted)}" if omitted else ""))
     actor = recipe.actor_model
     loc = finding.get("location") or {}
     user = [
@@ -130,7 +207,7 @@ def build_prompt(recipe, finding: Dict[str, Any], feedback: List[str]) -> Tuple[
         f"{'/' + finding['scanner']['check'] if finding['scanner'].get('check') else ''}",
         f"Target contract `{recipe['target']['contract']}` (address $victim), compiled with solc "
         f"{recipe['target'].get('solc') or SOLC_VERSION}, already deployed and funded by honest users "
-        f"before your steps run. Comments are removed; line numbers are kept:\n```solidity\n{target_src}\n```",
+        f"before your steps run. {src_note}:\n```solidity\n{target_src}\n```",
         f"Your own contracts are compiled with solc {SOLC_VERSION} (`pragma solidity {SOLC_VERSION};`); "
         f"call the target through an interface or a low-level call.",
         f"Actor: unprivileged account, balance {int(actor['funding_wei']) // 10**18} ether, "
@@ -303,7 +380,10 @@ def run_job(store: J.JobStore, job_id: str, provider: Provider, finding: Dict[st
                                    not_scheduled_reason=f"job time budget {budget['time_s']}s spent before a try")
             stop_note = "time budget exhausted"
         if existing is None:
-            system, user = build_prompt(recipe, finding, feedback)
+            per_call = int(min(budget["max_tokens_per_call"], budget["max_tokens"] - used))
+            ctx = getattr(provider, "context_tokens", None)
+            max_chars = (ctx - per_call) * CHARS_PER_TOKEN_ESTIMATE if ctx else None
+            system, user = build_prompt(recipe, finding, feedback, max_chars=max_chars)
             prompt_sha = sha256_bytes((system + "\n\n" + user).encode("utf-8"))
             comp_path = tdir / "completion.json"
             generator: Dict[str, Any] = {"kind": "model", "prompt_template": PROMPT_TEMPLATE,
@@ -313,10 +393,26 @@ def run_job(store: J.JobStore, job_id: str, provider: Provider, finding: Dict[st
             else:
                 write_canonical(tdir / "prompt.json", {"template": PROMPT_TEMPLATE, "system": system,
                                                        "user": user, "sha256": prompt_sha})
-                per_call = int(min(budget["max_tokens_per_call"], budget["max_tokens"] - used))
                 try:
                     ident = provider.identity()
                     c = provider.complete(system, user, max_tokens=per_call, timeout_s=remaining)
+                except PromptTooLarge as exc:
+                    # Not sent: the backend would truncate it. Unsupported here, never a negative; the
+                    # same source gives the same size on every try, so the job stops.
+                    generator.update(ident or {"provider": provider.name})
+                    generator["error"] = str(exc)[:500]
+                    res = run_attempt(REPO_ROOT / job["recipe"], None, run_id, artifacts_root=artifacts_root,
+                                      attempt_id=attempt_id, finding_id=job["finding_id"], scheduled=False,
+                                      null_code=V.UNSUPPORTED_TARGET,
+                                      not_scheduled_reason=f"prompt does not fit the model context: {exc}",
+                                      generator=generator)
+                    entry.update(execution_status=res["execution_status"], verdict=res["verdict"],
+                                 reason_code=res["reason_code"], llm_calls=0,
+                                 result_path=res["evidence_manifest_ref"]["path"] if res["evidence_manifest_ref"] else None)
+                    store.record_try(job, entry)
+                    save_wall()
+                    stop_note = f"prompt does not fit the model context: {exc}"
+                    break
                 except (ProviderTimeout, ProviderUnavailable) as exc:
                     timed_out = isinstance(exc, ProviderTimeout)
                     generator.update(ident or {"provider": provider.name})
