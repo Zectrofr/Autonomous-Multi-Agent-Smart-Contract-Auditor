@@ -1,5 +1,13 @@
-# P4.3 rankers (C1 XGBoost, C2 slice GNN). CPU only. Python 3.11.
-# torch CPU wheel: --index-url https://download.pytorch.org/whl/cpu
+# P4 dataset / P4.3 rankers (C1 XGBoost, C2 slice GNN). CPU only. Python 3.11.
+# Install after requirements.txt:
+#   pip install -r triage/requirements-ml.txt --extra-index-url https://download.pytorch.org/whl/cpu
+# The CPU wheel index is needed on Linux, where PyPI's default torch wheel is the CUDA build; on Windows the
+# PyPI wheel is already CPU-only. Pins match the working development venv (torch reports 2.15.0+cpu there).
+# Needed by: triage/train_xgb.py, triage/p43_train.py, triage/gnn/, pipeline/select_generated.py (xgboost),
+# tests/ml, tests/pipeline/test_p43_ranker.py.
 xgboost==3.2.0
 torch==2.15.0
 torch_geometric==2.8.1
+
+# Corpus parquet input of data/p4_corpus.py (P4.1 corpus build only; version measured in the corpus tool env).
+pyarrow==26.0.1

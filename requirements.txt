@@ -1,4 +1,11 @@
-# Module A (static scan) runtime dependencies. Python 3.11.
+# AMASCA core runtime dependencies. Python 3.11.
+# Pins match the working development venv (uv pip freeze, 2026-12-17).
+# tools/check_requirements.py (and tests/pipeline/test_requirements.py) fail if a module imports a
+# third-party package that is declared neither here nor in triage/requirements-ml.txt.
+
+# Module A (static scan): agent/scan.py, auditor/ run Slither as `python -m slither`; solc-select installs
+# host solc binaries (verification/solc_fetch.py). slither-analyzer also brings in web3, crytic-compile,
+# networkx and the eth-* packages below as its own dependencies.
 slither-analyzer==0.11.6
 solc-select==1.2.0
 
@@ -6,7 +13,24 @@ solc-select==1.2.0
 # because a full symbolic execution pass is far too slow for this corpus run.
 # To enable it later: pip install mythril  and pass --with-mythril to the scan.
 
+# Verifier: transaction signing with verifier-held keys (verification/keystore.py, verification/chain.py)
+# and keccak in the oracles (verification/properties/*, imported as Crypto).
+eth-account==0.14.0
+eth-utils==6.0.0
+pycryptodome==3.23.0
+
+# Agent / pipeline: Ollama HTTP calls (agent/providers.py, pipeline/stages.py warm-up).
+requests==2.34.2
+
+# Optional `anthropic` provider backend of the agent (agent/providers.py, agent/run_agent.py; imported
+# lazily, only when that backend is selected).
+anthropic==1.3.0
+
+# P4 scan RAM guard (data/p4_scan.py, triage/p43_train.py).
+psutil==7.2.2
+
 # Module C1 (baseline triage) and Module F (evaluation harness) dependencies.
-# A small logistic regression over static finding metadata; numpy/scipy come in
-# as scikit-learn's own dependencies.
+# A small logistic regression over static finding metadata; scipy comes in as scikit-learn's dependency.
 scikit-learn==1.9.0
+# Imported directly by data/p4_corpus.py, pipeline/select_generated.py, triage/ (P4.3).
+numpy==2.4.6
