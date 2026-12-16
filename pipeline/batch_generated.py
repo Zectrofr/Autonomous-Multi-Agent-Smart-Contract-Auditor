@@ -124,18 +124,12 @@ def _save(path: Path, entries: Dict[str, Any], run_id: str, seeds, build_labels)
     write_canonical(path, out)
 
 
-def _gen_dirs_from_selection(selection_dir: Path, corpus: Path, out_root: Path, limit: Optional[int],
-                             minutes: float, log=print) -> List[Path]:
-    """Generate recipes for the selected candidates of a selection snapshot (reads the corpus). Returns the
-    gen dirs that were built; skips (with reasons) are counted by pipeline.select_generated.dry_run_generate."""
-    from pipeline.select_generated import dry_run_generate
-    rows = [json.loads(ln) for ln in (Path(selection_dir) / "selection.jsonl").read_text(encoding="utf-8").splitlines() if ln.strip()]
-    selected = [r for r in rows if r.get("selected")]
-    from pipeline import select_generated as S
-    report = dry_run_generate(selected, S.SCAN_RESULTS, limit=limit or len(selected), minutes=minutes,
-                              out_root=out_root, log=log)
-    log(f"generation over selection: {json.dumps(report['skip_reasons'])}")
-    return sorted(p.parent for p in Path(out_root).glob("*/recipe.json"))
+def _gen_dirs_from_selection(selection_dir: Path) -> List[Path]:
+    """The generated recipes of a selection snapshot: selected rows whose stage (c) outcome is GENERATED
+    (pipeline.select_generated --generate). Skipped targets keep their logged reason there."""
+    rows = [json.loads(ln) for ln in (Path(selection_dir) / "selection.jsonl").read_text(encoding="utf-8").splitlines()
+            if ln.strip()]
+    return [Path(r["recipe"]).parent for r in rows if r.get("selected") and r.get("stage_c") == "GENERATED"]
 
 
 def main(argv=None) -> int:
@@ -143,10 +137,7 @@ def main(argv=None) -> int:
     ap = argparse.ArgumentParser(prog="python -m pipeline.batch_generated", description=__doc__.splitlines()[0])
     ap.add_argument("--run-id", required=True)
     ap.add_argument("--gen-dirs", nargs="*", type=Path, default=None)
-    ap.add_argument("--selection", type=Path, default=None, help="a selection snapshot dir (generate from it)")
-    ap.add_argument("--corpus", type=Path, default=Path("C:/MajorProject/corpus"))
-    ap.add_argument("--gen-out", type=Path, default=None, help="where generated recipes are written")
-    ap.add_argument("--gen-minutes", type=float, default=30.0)
+    ap.add_argument("--selection", type=Path, default=None, help="a selection snapshot dir (its stage-c GENERATED rows)")
     ap.add_argument("--provider", default="ollama", choices=["ollama", "anthropic"])
     ap.add_argument("--model", default=None)
     ap.add_argument("--seeds", nargs="+", type=int, default=list(AGENT_SEEDS))
@@ -157,10 +148,9 @@ def main(argv=None) -> int:
     a = ap.parse_args(argv)
     if a.model is None and a.provider == "ollama":
         a.model = DEFAULT_OLLAMA_MODEL
-    from verification.generate import GENERATED_DIR
     gen_dirs = a.gen_dirs
     if gen_dirs is None and a.selection is not None:
-        gen_dirs = _gen_dirs_from_selection(a.selection, a.corpus, a.gen_out or GENERATED_DIR, None, a.gen_minutes)
+        gen_dirs = _gen_dirs_from_selection(a.selection)
     if not gen_dirs:
         print("no generated recipes to run (pass --gen-dirs or --selection)", file=sys.stderr)
         return 2

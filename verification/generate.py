@@ -26,6 +26,7 @@ from __future__ import annotations
 
 import argparse
 import difflib
+import functools
 import hashlib
 import json
 import re
@@ -39,7 +40,7 @@ from evidence.canonical import write_canonical
 from . import abi
 from .compiler import Artifact, CompileError, compile_contract
 from .recipe import GENERATOR_VERSION, REPO_ROOT, load_recipe
-from .toolchain import SOLC_VERSION, pinned_versions
+from .toolchain import SOLC_VERSION, ToolchainMissing, pinned_versions
 
 GENERATED_DIR = REPO_ROOT / "artifacts" / "generated"
 GENERATED_REL = "artifacts/generated"
@@ -154,11 +155,11 @@ def _constructor_args(artifact: Artifact) -> List[str]:
     for t in types:
         if t == "address":
             out.append("$deployer")
-        elif t == "uint256":
+        elif t.startswith("uint"):
             out.append("1")
         elif t == "bool":
             out.append(False)
-        elif t == "bytes":
+        elif t in ("bytes", "string"):
             out.append("0x")
         else:
             raise GeneratorSkip("CONSTRUCTOR_ARGS_UNSUPPORTED", f"type {t}")
@@ -234,6 +235,32 @@ def infer_access(artifact: Artifact, flagged: str) -> Dict[str, Any]:
 
 
 # ------------------------------------------------------------------ control patch (mechanical)
+def _blank(text: str) -> str:
+    """Same-length copy with comment and string-literal contents replaced by spaces (newlines kept), so brace /
+    paren positions found in it are valid in the original text and never fooled by '{' inside a string."""
+    out = list(text)
+    i, n = 0, len(text)
+    while i < n:
+        c = text[i]
+        if c == "/" and i + 1 < n and text[i + 1] in "/*":
+            end = (text.find("\n", i) if text[i + 1] == "/" else text.find("*/", i + 2))
+            end = n if end < 0 else (end if text[i + 1] == "/" else end + 2)
+            for k in range(i, end):
+                if out[k] != "\n":
+                    out[k] = " "
+            i = end
+        elif c in "\"'":
+            j = i + 1
+            while j < n and text[j] != c and text[j] != "\n":
+                j += 2 if text[j] == "\\" else 1
+            for k in range(i + 1, min(j, n)):
+                out[k] = " "
+            i = j + 1
+        else:
+            i += 1
+    return "".join(out)
+
+
 def _contract_span(text: str, contract: str) -> Tuple[int, int]:
     """(open-brace index, matching close-brace index) of `contract <name>`'s body."""
     m = re.search(r"\bcontract\s+" + re.escape(contract) + r"\b", text)
@@ -285,11 +312,12 @@ def _match_paren(text: str, open_i: int) -> int:
 
 
 def patch_reentrancy(text: str, contract: str, flagged: str) -> str:
-    open_i, close_i = _contract_span(text, contract)
+    blank = _blank(text)
+    open_i, close_i = _contract_span(blank, contract)
     guard = ("\n    bool private _genReentryLock;\n"
              "    modifier _genNonReentrant() { require(!_genReentryLock); _genReentryLock = true; _; "
              "_genReentryLock = false; }\n")
-    after_params, _ = _function_header(text, open_i, close_i, flagged)
+    after_params, _ = _function_header(blank, open_i, close_i, flagged)
     # insert the guard right after the contract's opening brace, then the modifier on the flagged function
     new = text[:open_i + 1] + guard + text[open_i + 1:]
     shift = len(guard)
@@ -298,8 +326,9 @@ def patch_reentrancy(text: str, contract: str, flagged: str) -> str:
 
 
 def patch_access(text: str, contract: str, flagged: str, owner_sig: str) -> str:
-    open_i, close_i = _contract_span(text, contract)
-    _, body = _function_header(text, open_i, close_i, flagged)
+    blank = _blank(text)
+    open_i, close_i = _contract_span(blank, contract)
+    _, body = _function_header(blank, open_i, close_i, flagged)
     getter = owner_sig.split("(")[0]
     # this.<getter>() is an external staticcall that works for both an explicit getter and a public
     # state-variable auto-getter (unlike a bare internal owner() call).
@@ -325,9 +354,14 @@ def build_control(text: str, category: str, contract: str, flagged: str,
 
 # ------------------------------------------------------------------ recipe assembly
 def _choose_solc(scan_compiler: Optional[str], pragma: Optional[str]) -> str:
+    """The compiler for the build. A corpus contract is built with exactly the solc its scan record used, and
+    that version must be in the verifier's pinned set (else SOLC_NOT_PINNED); only a contract with no scan
+    compiler (from-file use, tests) falls back to a pinned release of the pragma's major line."""
     pins = pinned_versions()
-    if scan_compiler and scan_compiler in pins:
-        return scan_compiler
+    if scan_compiler:
+        if scan_compiler in pins:
+            return scan_compiler
+        raise GeneratorSkip("SOLC_NOT_PINNED", f"scan compiler {scan_compiler} is not in verification/solc_pins.json")
     for src in (scan_compiler, pragma):
         if not src:
             continue
@@ -397,6 +431,54 @@ def _build_recipe(category, gen_id, src_rel, variant, contract, solc, inf, ctor)
     return fn(gen_id, src_rel, variant, contract, solc, inf, ctor)
 
 
+# ------------------------------------------------------------------ static (no compiler) pre-filter
+@functools.lru_cache(maxsize=16)
+def _static_art(source_text: str, contract: str):
+    from .static_abi import static_artifact
+    return static_artifact(source_text, contract)
+
+
+def static_check(source_text: str, category: str, flagged_fn: str, contract: str) -> Dict[str, Any]:
+    """The generator's slot inference + control patch on a source-parsed ABI (verification.static_abi): no
+    compiler, no chain. Raises GeneratorSkip with the same reason codes the full generator uses (plus
+    STATIC_PARSE_FAILED / IMPORTS_UNRESOLVED). Returns the inferred slots."""
+    from .static_abi import StaticParseError
+    if category not in TEMPLATE:
+        raise GeneratorSkip("UNSUPPORTED_CATEGORY", category)
+    if re.search(r"^\s*import\s", source_text, re.M):
+        raise GeneratorSkip("IMPORTS_UNRESOLVED", "build copy still has import statements (single-file build)")
+    try:
+        art = _static_art(source_text, contract)
+    except StaticParseError as exc:
+        raise GeneratorSkip("STATIC_PARSE_FAILED", str(exc)[:200])
+    flagged = flagged_fn.split("(")[0].split(".")[-1]
+    try:
+        _constructor_args(art)
+    except abi.AbiError as exc:
+        raise GeneratorSkip("CONSTRUCTOR_ARGS_UNSUPPORTED", str(exc)[:200])
+    inf = infer_reentrancy(art, flagged) if category == "reentrancy" else infer_access(art, flagged)
+    build_control(source_text, category, contract, flagged, inf)
+    return inf
+
+
+def compile_failure_kind(detail: str) -> str:
+    """Sub-class a COMPILE_FAILED detail for the handoff breakdown (diagnostic only, never a label)."""
+    d = (detail or "").lower()
+    if "source file requires different compiler version" in d or "pragma" in d and "version" in d:
+        return "pragma_version_mismatch"
+    if "import" in d or "not found: file" in d or "file not found" in d:
+        return "imports"
+    if "evmversion" in d or "evm version" in d or "invalid evm" in d:
+        return "evm_version"
+    if "no creation bytecode" in d or "abstract" in d:
+        return "abstract_or_interface"
+    if "not found in" in d:
+        return "contract_not_in_output"
+    if "solc gave no json" in d:
+        return "solc_no_json"
+    return "other_compile_error"
+
+
 # ------------------------------------------------------------------ orchestrator
 @dataclass
 class GenResult:
@@ -413,7 +495,8 @@ class GenResult:
 def generate(source_text: str, category: str, flagged_fn: str, contract: str, *,
              source_id: str, split: str, finding_ids: List[str], scan_compiler: Optional[str] = None,
              pragma: Optional[str] = None, out_root: Path = GENERATED_DIR,
-             run_legitimate_check: bool = True) -> GenResult:
+             run_legitimate_check: bool = True, evm_version: Optional[str] = None,
+             corpus_family_id: Optional[str] = None) -> GenResult:
     """Build (and persist) a generated recipe + original + control for one contract, or raise GeneratorSkip."""
     if category not in TEMPLATE:
         raise GeneratorSkip("UNSUPPORTED_CATEGORY", category)
@@ -423,6 +506,7 @@ def generate(source_text: str, category: str, flagged_fn: str, contract: str, *,
     gen_id = "gen-" + sha[:16]
     out_dir = Path(out_root) / gen_id
     solc = _choose_solc(scan_compiler, pragma)
+    static_check(source_text, category, flagged_fn, contract)   # cheap pre-filter, same rules
 
     out_dir.mkdir(parents=True, exist_ok=True)
     original = out_dir / "original.sol"
@@ -430,7 +514,9 @@ def generate(source_text: str, category: str, flagged_fn: str, contract: str, *,
         fh.write(source_text)
     src_rel = _rel_or_abs(original)   # out_root outside the repo (tests) -> absolute posix
     try:
-        artifact = compile_contract(original, contract, solc)
+        artifact = compile_contract(original, contract, solc, evm_version)
+    except ToolchainMissing as exc:
+        raise GeneratorSkip("COMPILE_TOOLCHAIN_UNAVAILABLE", str(exc)[:300])
     except (CompileError, OSError) as exc:
         raise GeneratorSkip("COMPILE_FAILED", str(exc)[:300])
 
@@ -449,8 +535,8 @@ def generate(source_text: str, category: str, flagged_fn: str, contract: str, *,
     with open(control, "w", encoding="utf-8", newline="") as fh:
         fh.write(patched)
     try:
-        compile_contract(control, contract, solc)
-    except (CompileError, OSError) as exc:
+        compile_contract(control, contract, solc, evm_version)
+    except (CompileError, OSError, ToolchainMissing) as exc:
         raise GeneratorSkip("CONTROL_COMPILE_FAILED", str(exc)[:300])
     with open(out_dir / "control.diff", "w", encoding="utf-8", newline="\n") as fh:
         fh.write(diff)
@@ -459,21 +545,27 @@ def generate(source_text: str, category: str, flagged_fn: str, contract: str, *,
               "note": "generated recipe; unaccepted until the v2 validator accepts it"}
     generation = {
         "kind": "generated", "template": TEMPLATE[category], "generator_version": GENERATOR_VERSION,
-        "corpus": {"source_id": source_id, "split": split, "family_id": f"fam:generated:{gen_id}",
+        "corpus": {"source_id": source_id, "split": split,
+                   "family_id": corpus_family_id or f"fam:generated:{gen_id}",
                    "finding_ids": sorted(finding_ids), "category": category},
         "inferences": {**inf, "contract": contract, "flagged_function": flagged_base, "solc": solc,
+                       "evm_version": evm_version,
                        "constructor_args": ctor, "source_sha256": sha},
         "control": {"changed_lines": changed, "diff_sha256": hashlib.sha256(diff.encode()).hexdigest(),
                     "patch_kind": "nonreentrant-guard" if category == "reentrancy" else "owner-require",
                     "control_source": control_rel},
     }
     recipe = _build_recipe(category, gen_id, src_rel, "original", contract, solc, inf, ctor)
+    if evm_version:
+        recipe["target"]["evm_version"] = evm_version
     recipe["review"], recipe["generation"] = review, generation
     recipe_path = out_dir / "recipe.json"
     write_canonical(recipe_path, recipe)
     load_recipe(recipe_path)
 
     control_recipe = _build_recipe(category, gen_id, control_rel, "control", contract, solc, inf, ctor)
+    if evm_version:
+        control_recipe["target"]["evm_version"] = evm_version
     control_recipe["review"] = dict(review)
     control_recipe["generation"] = {**generation, "control": {**generation["control"], "is_control": True}}
     control_recipe_path = out_dir / "recipe.control.json"
@@ -530,7 +622,7 @@ def generate_from_scan_record(rec: Dict[str, Any], source_text: str, **kw) -> Ge
         raise GeneratorSkip("FLAGGED_FUNCTION_NOT_FOUND", f"finding location has no qualified function: {loc}")
     return generate(source_text, cat, fn, contract, source_id=rec["source_id"], split=rec.get("split") or "unassigned",
                     finding_ids=fids, scan_compiler=rec.get("compiler"), pragma=(rec.get("index") or {}).get("pragma"),
-                    **kw)
+                    evm_version=(rec.get("compile") or {}).get("evm"), corpus_family_id=rec.get("family_id"), **kw)
 
 
 def main(argv=None) -> int:

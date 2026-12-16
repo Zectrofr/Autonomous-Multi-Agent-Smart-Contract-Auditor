@@ -1,8 +1,9 @@
 """Minimal ABI encoding for the types the fixtures and cases use.
 
 Selectors come from solc's methodIdentifiers (no keccak needed here).
-Supported argument types: address, uint256, bool (static) and bytes (dynamic,
-given as a 0x-prefixed even-length hex string).
+Supported argument types: address, uint256 and the narrower uintN (N = 8..248, range-checked),
+bool (static), and bytes / string (dynamic, given as a 0x-prefixed even-length hex string; a string
+is its UTF-8 bytes, encoded exactly like bytes).
 """
 
 from __future__ import annotations
@@ -11,8 +12,9 @@ import re
 from typing import List, Sequence
 
 _SIG = re.compile(r"^([A-Za-z_][A-Za-z0-9_]*)\(([^()]*)\)$")
-SUPPORTED = {"address", "uint256", "bool", "bytes"}
-DYNAMIC = {"bytes"}
+UINT_N = {f"uint{n}" for n in range(8, 257, 8)}
+SUPPORTED = {"address", "bool", "bytes", "string"} | UINT_N
+DYNAMIC = {"bytes", "string"}
 
 
 class AbiError(ValueError):
@@ -47,16 +49,17 @@ def encode_word(abi_type: str, value) -> str:
         if not isinstance(value, str) or not re.fullmatch(r"0x[0-9a-fA-F]{40}", value):
             raise AbiError(f"bad address {value!r}")
         return value[2:].lower().rjust(64, "0")
-    if abi_type == "uint256":
+    if abi_type in UINT_N:
+        bits = int(abi_type[4:])
         if isinstance(value, bool):
-            raise AbiError(f"bad uint256 {value!r}")
+            raise AbiError(f"bad {abi_type} {value!r}")
         try:
             number = int(value)
         except (TypeError, ValueError):
             # a malformed argument is a rejected step, never a crash of the attempt
-            raise AbiError(f"bad uint256 {value!r}") from None
-        if number < 0 or number >= 2 ** 256:
-            raise AbiError(f"uint256 out of range: {value!r}")
+            raise AbiError(f"bad {abi_type} {value!r}") from None
+        if number < 0 or number >= 2 ** bits:
+            raise AbiError(f"{abi_type} out of range: {value!r}")
         return format(number, "064x")
     if abi_type == "bool":
         if value not in (True, False, "true", "false"):

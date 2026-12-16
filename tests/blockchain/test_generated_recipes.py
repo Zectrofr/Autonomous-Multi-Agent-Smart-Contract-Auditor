@@ -132,6 +132,76 @@ class CategoryMap(unittest.TestCase):
         self.assertIsNone(G.category_for("solc-version", "SWC-103"))
 
 
+INHERIT = """pragma solidity ^0.4.24;
+// a comment with { braces } and function fake() public {}
+contract Ownable {
+  address public owner;
+  function Ownable() public { owner = msg.sender; }
+  function _internal() internal {}
+}
+contract Bank is Ownable {
+  mapping(address => uint) public balances;
+  string public name = "x{";
+  function Bank(string _n, uint8 _d) public { }
+  function deposit() payable public { balances[msg.sender] += msg.value; }
+  function withdraw() public { msg.sender.call.value(balances[msg.sender])(); balances[msg.sender] = 0; }
+  function () payable public {}
+  function peek() constant returns (uint) { return 1; }
+  function hidden() private {}
+}
+"""
+
+
+class StaticAbi(unittest.TestCase):
+    def test_parsed_entries(self):
+        from verification.static_abi import static_artifact
+        art = static_artifact(INHERIT, "Bank")
+        fns = {(e.get("name"), e["type"]): e for e in art.abi}
+        self.assertEqual([i["type"] for i in fns[("balances", "function")]["inputs"]], ["address"])
+        self.assertEqual(fns[("balances", "function")]["outputs"][0]["type"], "uint256")
+        self.assertEqual(fns[("owner", "function")]["outputs"][0]["type"], "address")   # inherited getter
+        self.assertEqual(fns[("deposit", "function")]["stateMutability"], "payable")
+        self.assertEqual(fns[("peek", "function")]["stateMutability"], "view")           # 0.4 constant
+        self.assertEqual(fns[(None, "fallback")]["stateMutability"], "payable")          # 0.4 function()
+        self.assertEqual([i["type"] for i in fns[(None, "constructor")]["inputs"]], ["string", "uint8"])
+        self.assertNotIn(("hidden", "function"), fns)
+        self.assertNotIn(("_internal", "function"), fns)
+        self.assertNotIn(("fake", "function"), fns)                                      # in a comment
+
+    def test_static_check_same_rules(self):
+        inf = G.static_check(INHERIT, "reentrancy", "Bank.withdraw", "Bank")
+        self.assertEqual(inf["recorded"]["signature"], "balances(address)")
+        self.assertEqual(inf["deposit"]["signature"], "deposit()")
+        with self.assertRaises(G.GeneratorSkip) as cm:
+            G.static_check(INHERIT, "reentrancy", "Bank.hidden", "Bank")
+        self.assertEqual(cm.exception.code, "FLAGGED_FUNCTION_NOT_FOUND")
+        with self.assertRaises(G.GeneratorSkip) as cm:
+            G.static_check("import './x.sol';\n" + INHERIT, "reentrancy", "Bank.withdraw", "Bank")
+        self.assertEqual(cm.exception.code, "IMPORTS_UNRESOLVED")
+
+    def test_scan_compiler_must_be_pinned(self):
+        with self.assertRaises(G.GeneratorSkip) as cm:
+            G._choose_solc("0.3.6", None)
+        self.assertEqual(cm.exception.code, "SOLC_NOT_PINNED")
+
+    def test_compile_failure_kinds(self):
+        self.assertEqual(G.compile_failure_kind("ParserError: Source file requires different compiler version"),
+                         "pragma_version_mismatch")
+        self.assertEqual(G.compile_failure_kind("Invalid EVM version requested."), "evm_version")
+        self.assertEqual(G.compile_failure_kind("weird"), "other_compile_error")
+
+
+class AbiTypes(unittest.TestCase):
+    def test_string_and_uint_n(self):
+        from verification import abi
+        self.assertEqual(abi.encode_args(["string"], ["0x"]), abi.encode_args(["bytes"], ["0x"]))
+        self.assertEqual(abi.encode_word("uint8", 255), format(255, "064x"))
+        with self.assertRaises(abi.AbiError):
+            abi.encode_word("uint8", 256)
+        with self.assertRaises(abi.AbiError):
+            abi.constructor_types([{"type": "constructor", "inputs": [{"type": "int256"}]}])
+
+
 class LockGenerated(unittest.TestCase):
     def test_accepted_only(self):
         tmp = Path(tempfile.mkdtemp(prefix="genlock-"))
@@ -168,8 +238,9 @@ class Selection(unittest.TestCase):
         rank = [r for r in res["rows"] if r["stratum"] == "rank"]
         expl = [r for r in res["rows"] if r["stratum"] == "exploration"]
         self.assertTrue(all(r["selection_probability"] == 1.0 for r in rank))
-        self.assertTrue(all(0 < r["selection_probability"] < 1 for r in expl))
-        self.assertTrue(all(r["policy_version"] == "generated-selection-v1" for r in res["rows"]))
+        self.assertTrue(all(r["selection_probability"] == 30 / (1000 - 120) for r in expl))
+        self.assertEqual(s["exploration_probability_formula"], "30/(1000-120)")
+        self.assertTrue(all(r["policy_version"] == "generated-selection-v2" for r in res["rows"]))
         # rank picks are the top 120 by score
         self.assertEqual({r["rank"] for r in rank}, set(range(1, 121)))
 
@@ -178,6 +249,16 @@ class Selection(unittest.TestCase):
         self.assertTrue(res["summary"]["took_all"])
         self.assertEqual(res["summary"]["selected"], 20)
         self.assertTrue(all(r["stratum"] == "rank" for r in res["rows"]))
+
+    def test_replacement_stratum_is_separate(self):
+        from pipeline.select_generated import draw_replacements
+        res = select(self._cands(400), budget=150, seed=7)
+        rep = draw_replacements(res["rows"], 10, 8)
+        reps = [r for r in res["rows"] if r["stratum"] == "replacement"]
+        self.assertEqual(len(reps), 10)
+        self.assertEqual(rep["replacement_formula"], "10/250")
+        self.assertTrue(all(r["selection_probability"] == 10 / 250 for r in reps))
+        self.assertEqual(sum(r["stratum"] == "rank" for r in res["rows"]), 120)
 
     def test_seed_is_deterministic(self):
         a = select(self._cands(500), budget=150, seed=5)

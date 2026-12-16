@@ -14,7 +14,7 @@
     },
     {
       "path": "verification/abi.py",
-      "sha256": "6be0551730c368329236bfdcaa78517b37e502e659ab6fd6fc3c18f1e0d8e07e"
+      "sha256": "7d87c15d598e38b654a7a070daf54f5c4546d467df1e82910447a28c9afd7e96"
     },
     {
       "path": "verification/attempt.py",
@@ -422,7 +422,7 @@
     },
     {
       "path": "verification/solc_pins.json",
-      "sha256": "088371ad503a2aaa98bb6ad5039e2bef640fa3c75f6dfe92a387654eb4f06509"
+      "sha256": "373a87c70ddd47c361f0d7ea996b7427e7e59eed152cda366df5965af0448425"
     },
     {
       "path": "verification/toolchain.py",
