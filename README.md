@@ -35,7 +35,7 @@ attempt has a null verdict and is **unknown, never a negative**.
 | Splits | family-level 70 / 15 / 15, seed 20261209; 69.91 / 15.05 / 15.04 % of sources | [status.md](docs/status.md) row P4.1 |
 | Scan set | 100,000 sources (80,142 families), all 100,000 with a result | [scope.md](docs/scope.md) section 3, [p42-scan-handoff.md](docs/member1/p42-scan-handoff.md) |
 | Corpus scan (Slither) | 94,875 scanned; 3,476 compile_failed, 1,388 compile_blocked, 260 scan_failed, 1 scan_timeout (all unknown, never zero); **4,054,554 findings**; compiled 95.1 %; finished 2026-12-11 00:52 | [status.md](docs/status.md) row P4.2a, [p42-scan-handoff.md](docs/member1/p42-scan-handoff.md) (funnel by split and solc major) |
-| Benchmark labels | 43,037 (benchmark scan: 43,518 findings); annotation agreement, not exploitability | [scope.md](docs/scope.md) section 3 |
+| Benchmark labels | 43,037 (benchmark scan: 43,518 findings); agreement with annotations, not proof of a reachable violation | [scope.md](docs/scope.md) section 3 |
 | Verification cases | 23 base cases in 21 families, 46 paired variants accepted; **6 cases AUTO_VALIDATED** (sb-multiowned, sb-unprotected0, eth-telephone, sb-simple-dao, sbe-delegatecall-1, swc-simple-ether-drain) with 12 pinned variants; reference re-run 18/18 faulty CONFIRMED, 18/18 patched UNCONFIRMED | [status.md](docs/status.md) row P6.1 |
 | Verifier label snapshot v3 | 229 records: 15 POSITIVE, 0 NEGATIVE_SCOPE, 214 UNLABELED, 0 conflicts; by split test 8 POSITIVE, unassigned 7, train 0 | [verifier-labels-handoff.md](docs/member1/verifier-labels-handoff.md) |
 | C1 / C2 (run `p5-retrain-v3`, setting `unmatched_as_0`, mean of 3 seeds) | test PR-AUC C1 0.891, C2 0.969; validation C1 0.893, C2 1.000; severity baseline test 0.329, random 0.118; both promoted as a no-change candidate | [p5-retrain-handoff.md](docs/member1/p5-retrain-handoff.md) |
@@ -108,7 +108,7 @@ its notes are in [docs/member2/](docs/member2/).
 
 ## What is missing (from [docs/status.md](docs/status.md))
 
-- **P5.1+**: verifier labels on train-split contracts (generated recipes for scanned train-split corpus contracts);
+- **P5.1+**: verifier labels on train-split contracts (recipes built for scanned train-split corpus contracts);
   until then verifier labels contribute 0 training rows and the promoted models are benchmark-trained.
 - **P5.1**: exploration reserve and logged selection probabilities in pipeline select.
 - **P6.1**: 6 of 23 cases are confirm-eligible (target 30 base cases x 2 variants).
