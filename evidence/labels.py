@@ -186,11 +186,6 @@ def recipe_acceptance(manifest: Dict[str, Any], attempt_dir: Path) -> Dict[str, 
     return out
 
 
-def _projected(result: Dict[str, Any]) -> Dict[str, Any]:
-    ref = result.get("evidence_manifest_ref")
-    return {**result, "evidence_manifest_ref": ref.get("path") if isinstance(ref, dict) else ref}
-
-
 def evaluate_attempt(result: Dict[str, Any], run_dir: Path, source_key: str, findings: Dict[str, Dict[str, Any]],
                      validator: Validator) -> Dict[str, Any]:
     """One AttemptResult -> decision row (candidate label or None, with the reason)."""
@@ -206,7 +201,7 @@ def evaluate_attempt(result: Dict[str, Any], run_dir: Path, source_key: str, fin
                                    "attacker_model_ref": None},
                          "reviewed_at": None}
     try:
-        validate_proposal("AttemptResult", _projected(result))
+        validate_proposal("AttemptResult", result)
     except (ValueError, KeyError, TypeError) as exc:
         d["reason"] = f"AttemptResult fails the proposal schema: {exc}"
         return d

@@ -137,8 +137,8 @@ From the shared records (schema `0.1.0-proposal`, pending joint approval):
 - UNCONFIRMED is never "safe". Unknown, timed-out or failed attempts are never negatives.
 - VERIFIED_NEGATIVE_SCOPE is reserved for an independently established negative for one property in one bounded
   environment (for example a reviewed patched fixture); passing finite tests alone never establishes it.
-- Open: the verifier writes `evidence_manifest_ref` as an object, the schema has a string
-  ([e2e-runner-handoff.md](member1/e2e-runner-handoff.md), Limitations); to be settled in `docs/interfaces.md`.
+- `evidence_manifest_ref` is the verifier's object `{path, sha256, hash_algorithm, valid, errors}`; settled in
+  [interfaces.md](interfaces.md) (2026-12-16), pending joint approval with the rest of `0.1.0-proposal`.
 
 ## 5. Completion tiers T0 / T1 / T2
 
