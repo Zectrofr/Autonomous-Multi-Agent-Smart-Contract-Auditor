@@ -1,6 +1,6 @@
 # Bounded Mythril adapter (guide step P2.1): handoff (branch `blockchain/mythril`)
 
-From `main` at `2632fdc`. Code and mocked tests only. **The P4.2 corpus was NOT re-scanned with Mythril**, and no real Mythril run has been made yet (see "Container smoke run").
+From `main` at `2632fdc`. Code and mocked tests only. **The P4.2 corpus was NOT re-scanned with Mythril**, one real container smoke run on the Vault fixture was made (see "Container smoke run").
 
 ## Files
 - `auditor/mythril_scan.py`: the adapter and its CLI.
@@ -84,7 +84,17 @@ python -m auditor.mythril_scan --contract verification/fixtures/Vault.sol --solc
 ```
 Paste here: the printed status / findings_count / timings, and `record.json` (`status`, `reason`, `exit_code`). Check that `stderr.txt` shows no solc download attempt.
 
-(not run yet)
+Run 2026-12-16 by Member 1, Docker Desktop 29.10.1, image pulled by digest. Real output:
+
+```
+{"status": "scanned", "reason": "", "findings_count": 3, "merge": null,
+ "timings": {"mythril_s": 25.828, "total_s": 25.844}}
+```
+
+- Findings (all in `Vault.withdraw()`): SWC-107 line 23, SWC-114 line 21, SWC-107 line 21.
+- `stderr.txt` is empty (0 bytes): no solc download attempt; the mounted pinned solc 0.8.28 was used.
+- ID stability: the same command run again into `artifacts/mythril-smoke2/scanner` gave the identical 3 `finding_id`s.
+- Not done: a merge run against live Slither findings (`--slither-findings`), and any corpus-scale run.
 
 ## Limitations
 - No real Mythril run yet. The parser follows the 0.24.8 source, but real output may differ in details (for example extra log lines on stdout). The parser accepts a whole-stdout JSON document or the last line that is one.
