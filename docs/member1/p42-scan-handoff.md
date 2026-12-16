@@ -164,3 +164,6 @@ Command and test (real output):
 .venv\Scripts\python.exe -B -m unittest tests.data.test_p4_funnel   ->  Ran 3 tests, OK
 ```
 Next: a findings file for P4.2 labels and C1 (train-split verifier labels, P5.1+).
+
+## Second scanner: bounded Mythril adapter (2026-12-16, branch `blockchain/mythril`)
+The P2.1 Mythril adapter (`auditor/mythril_scan.py`) has its own handoff: [mythril-handoff.md](mythril-handoff.md). The P4.2 corpus was **not** re-scanned with Mythril; every count in this file is Slither only.
