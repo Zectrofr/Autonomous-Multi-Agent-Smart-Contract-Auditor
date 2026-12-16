@@ -461,6 +461,12 @@ def static_check(source_text: str, category: str, flagged_fn: str, contract: str
     return inf
 
 
+def needs_linking(bytecode: str) -> bool:
+    """True when solc left library placeholders (__$<hash>$__ or __<Name>___) in the bytecode: the contract
+    calls an external library that would have to be deployed and linked first (not supported by the templates)."""
+    return bool(re.search(r"__\$[0-9a-fA-F]{34}\$__|__[A-Za-z0-9_.:/]{1,36}__", bytecode or ""))
+
+
 def compile_failure_kind(detail: str) -> str:
     """Sub-class a COMPILE_FAILED detail for the handoff breakdown (diagnostic only, never a label)."""
     d = (detail or "").lower()
@@ -520,6 +526,8 @@ def generate(source_text: str, category: str, flagged_fn: str, contract: str, *,
     except (CompileError, OSError) as exc:
         raise GeneratorSkip("COMPILE_FAILED", str(exc)[:300])
 
+    if needs_linking(artifact.bytecode):
+        raise GeneratorSkip("LIBRARY_LINKING_REQUIRED", "creation bytecode has unlinked library placeholders")
     flagged_base = flagged_fn.split("(")[0].split(".")[-1]
     try:
         ctor = _constructor_args(artifact)

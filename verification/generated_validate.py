@@ -61,6 +61,28 @@ def _rel(path: Path) -> str:
         return Path(path).resolve().as_posix()
 
 
+def _join(manifest: Optional[Dict[str, Any]], files: Dict[str, set]) -> Optional[str]:
+    """None if the manifest's trusted set records each repo-relative file at one of the accepted sha256 values
+    (the join by sha256, never by name); otherwise the reason. A missing manifest fails."""
+    if not manifest:
+        return "evidence manifest missing"
+    recorded = {e.get("path"): e.get("sha256") for e in (manifest.get("trusted_set") or {}).get("entries", [])}
+    for path, shas in files.items():
+        if recorded.get(path) not in shas:
+            return f"{path}: run used sha256 {str(recorded.get(path))[:12]}, expected {sorted(s[:12] for s in shas)}"
+    return None
+
+
+def _recipe_shas(recipe_path: Path) -> set:
+    """The recipe's current sha256 plus the pre-acceptance one recorded by mark_accepted (seed runs ran on the
+    UNREVIEWED recipe; acceptance only rewrites its review block)."""
+    out = {sha256_file(recipe_path)}
+    pre = ((_read(recipe_path) or {}).get("review") or {}).get("pre_acceptance_sha256")
+    if pre:
+        out.add(pre)
+    return out
+
+
 def _manifest_replays_violated(manifest: Dict[str, Any]) -> Optional[List[bool]]:
     b = (manifest.get("routes") or {}).get("B") or []
     return [r.get("violated") for r in b] or None
@@ -115,8 +137,13 @@ def _control_replay(control_recipe: Path, proposal_rel: str, run_id: str, artifa
                     finding_id=f"gen:{category}:{gen_id}:control")
     ref = r["evidence_manifest_ref"] or {}
     clean = (r["verdict"], r["reason_code"]) == ("UNCONFIRMED", "NO_VIOLATION_ESTABLISHED") and bool(ref.get("valid"))
+    mp = ref.get("path")
+    man = _read(Path(mp) if mp and Path(mp).is_absolute() else REPO_ROOT / str(mp)) if mp else None
+    control_src = Path(control_recipe).parent / "control.sol"
+    join = _join(man, {_rel(control_src): {sha256_file(control_src)},
+                       _rel(control_recipe): {sha256_file(control_recipe)}})
     return {"verdict": r["verdict"], "reason_code": r["reason_code"], "manifest_valid": bool(ref.get("valid")),
-            "attempt_id": r["attempt_id"], "clean": clean}
+            "attempt_id": r["attempt_id"], "join": join or "ok", "clean": clean and join is None}
 
 
 def check(gen_dir: Path, seed_runs: List[Path], *, artifacts_root: Path = DEFAULT_ARTIFACTS,
@@ -153,9 +180,15 @@ def check(gen_dir: Path, seed_runs: List[Path], *, artifacts_root: Path = DEFAUL
     control_run_id = control_run_id or f"genval-{gen_id}-control"
     per_seed = {}
     recipe_rel = _rel(recipe_path)
+    original_src = gen_dir / "original.sol"
+    orig_files = {_rel(original_src): {sha256_file(original_src)}, recipe_rel: _recipe_shas(recipe_path)}
     for k, run_dir in enumerate(seed_runs):
         run_dir = Path(run_dir)
         sv = find_violating_sequence(run_dir, recipe_rel)
+        if sv["violated"]:
+            join = _join(_read(run_dir / "verification" / str(sv["attempt_id"]) / "manifest.json"), orig_files)
+            if join:
+                sv.update(violated=False, detail=f"sha256 join failed: {join}")
         row: Dict[str, Any] = {"run": run_dir.name, "original_violated": sv["violated"],
                                "original_detail": sv["detail"], "proposal": sv["proposal"]}
         if sv["violated"]:
@@ -192,7 +225,8 @@ def mark_accepted(gen_dir: Path, report: Dict[str, Any]) -> None:
     data = _read(recipe_path)
     if data is None:
         raise ValueError(f"cannot read {recipe_path}")
-    data["review"] = {"status": "AUTO_VALIDATED", "reviewer": AUTO_VALIDATOR_V2,
+    pre = ((data.get("review") or {}).get("pre_acceptance_sha256")) or sha256_file(recipe_path)
+    data["review"] = {"status": "AUTO_VALIDATED", "reviewer": AUTO_VALIDATOR_V2, "pre_acceptance_sha256": pre,
                       "date": _dt.date.today().isoformat(),
                       "checked": [f"automated: {c}" for c in CRITERIA],
                       "note": f"automated validation (policy {POLICY}), not a manual review; "

@@ -154,10 +154,18 @@ def check_entries(entries: List[Dict[str, str]]) -> Tuple[List[str], bool]:
     return problems, recipe_pinned
 
 
-def check_live() -> Tuple[List[str], List[str]]:
-    """Every locked repo file present with its locked hash, and the member list complete.
+def check_live() -> List[str]:
+    """Every locked repo file present with its locked hash, and the member list complete. Returns the problems
+    (an empty list is LOCK OK); notes about absent generated data come from check_live_notes()."""
+    return check_live_full()[0]
 
-    Returns (problems, notes). A generated lock entry (gitignored data) that is absent is a note
+
+def check_live_notes() -> List[str]:
+    return check_live_full()[1]
+
+
+def check_live_full() -> Tuple[List[str], List[str]]:
+    """Returns (problems, notes). A generated lock entry (gitignored data) that is absent is a note
     ("absent data"), never a repo problem; a present generated file whose hash differs is a problem.
     """
     problems: List[str] = []
@@ -191,7 +199,7 @@ def main(argv: List[str]) -> int:
               f"{len(doc['generated'])} generated)")
         return 0
     if argv == ["--check"]:
-        problems, notes = check_live()
+        problems, notes = check_live_full()
         for p in problems:
             print(f"  - {p}")
         for n in notes:

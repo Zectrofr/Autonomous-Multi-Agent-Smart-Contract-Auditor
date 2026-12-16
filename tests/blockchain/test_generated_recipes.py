@@ -184,11 +184,27 @@ class StaticAbi(unittest.TestCase):
             G._choose_solc("0.3.6", None)
         self.assertEqual(cm.exception.code, "SOLC_NOT_PINNED")
 
+    def test_library_placeholders_detected(self):
+        self.assertTrue(G.needs_linking("0x6080__$" + "a" * 34 + "$__00"))
+        self.assertTrue(G.needs_linking("0x6080__SafeMath______________________00"))
+        self.assertFalse(G.needs_linking("0x608060405234801561001057600080fd5b50"))
+
     def test_compile_failure_kinds(self):
         self.assertEqual(G.compile_failure_kind("ParserError: Source file requires different compiler version"),
                          "pragma_version_mismatch")
         self.assertEqual(G.compile_failure_kind("Invalid EVM version requested."), "evm_version")
         self.assertEqual(G.compile_failure_kind("weird"), "other_compile_error")
+
+
+class ShaJoin(unittest.TestCase):
+    def test_join_by_sha256(self):
+        from verification.generated_validate import _join
+        man = {"trusted_set": {"entries": [{"path": "a/original.sol", "sha256": "11"},
+                                           {"path": "a/recipe.json", "sha256": "22"}]}}
+        self.assertIsNone(_join(man, {"a/original.sol": {"11"}, "a/recipe.json": {"22", "33"}}))
+        self.assertIn("a/original.sol", _join(man, {"a/original.sol": {"99"}}))      # changed source
+        self.assertIn("a/other.sol", _join(man, {"a/other.sol": {"11"}}))            # not by name
+        self.assertEqual(_join(None, {"a/original.sol": {"11"}}), "evidence manifest missing")
 
 
 class AbiTypes(unittest.TestCase):

@@ -354,7 +354,7 @@
     },
     {
       "path": "verification/lock.py",
-      "sha256": "d7b1a4bf2c590107c0a58514cb2afcc6eb6f7ba2f54b549d3a35ee55c9ebf487"
+      "sha256": "6100e2efbecb14e84197de7b230e103a92cde7dcbf8a7e7b0ae9ef052ad9e579"
     },
     {
       "path": "verification/policy.py",
