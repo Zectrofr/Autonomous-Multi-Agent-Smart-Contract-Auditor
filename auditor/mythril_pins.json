@@ -1,0 +1,14 @@
+{
+  "schema": "amasca.mythril-pins/v1",
+  "image": "mythril/myth",
+  "tag": "0.24.8",
+  "mythril_version": "0.24.8",
+  "index_digest": "sha256:49e11758e359d0b410f648df5bbcba28a52e091a78e4772b5c02b9043666b4ff",
+  "platform_digests": {
+    "linux/amd64": "sha256:ca947a2a79204667ae2ae93ea6aaaca0cea669f61bc4db6958e7556ea263bd80",
+    "linux/arm64": "sha256:831577a2cf58deb5df758911e6b2e75b2aeb3a59c8c29f15127c2cedf992617d"
+  },
+  "resolved_from": "registry-1.docker.io/v2/mythril/myth/manifests/0.24.8 (docker-content-digest header, OCI image index)",
+  "resolved_on": "2026-12-16",
+  "base": "python 3.10.14 (Debian slim); entrypoint /docker-entrypoint.sh (overridden by the adapter); image user mythril"
+}
