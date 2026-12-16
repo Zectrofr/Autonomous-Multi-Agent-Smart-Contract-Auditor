@@ -40,30 +40,18 @@ prerelease tag (0.4.24, 0.4.11, 0.4.15); container mode uses the Linux release b
 
 ## 2. Python packages
 
-| file | pins |
-|---|---|
-| `requirements.txt` | `slither-analyzer==0.11.6`, `solc-select==1.2.0`, `scikit-learn==1.9.0` |
-| `triage/requirements-ml.txt` | `xgboost==3.2.0`, `torch==2.15.0` (CPU wheel, `--index-url https://download.pytorch.org/whl/cpu`), `torch_geometric==2.8.1` |
-
-Packages the code imports that the two files do **not** pin (most arrive as dependencies of `slither-analyzer`;
-versions measured in the working venv with `uv pip freeze`, 80 packages in total):
-
-| package | measured version | used by |
+| file | pins | needed by |
 |---|---|---|
-| web3 | 7.16.0 | chain access (verification) |
-| eth-account | 0.14.0 | `verification/keystore.py` (signing) |
-| eth-utils | 6.0.0 | `verification/keystore.py` |
-| pycryptodome | 3.23.0 | oracles (`verification/properties/*`, keccak) |
-| requests | 2.34.2 | `agent/providers.py`, `pipeline/stages.py` (Ollama HTTP, warm-up) |
-| psutil | 7.2.2 | `data/p4_scan.py` (RAM guard) |
-| networkx | 3.6.1 | slice graphs (P4.3) |
-| numpy / scipy | 2.4.6 / 1.17.1 | ML |
-| anthropic | 1.3.0 | optional `anthropic` provider backend only |
-| pyarrow | not installed in the main venv | `data/p4_corpus.py` (corpus parquet input; the corpus has its own tool env, [p4-corpus-handoff.md](member1/p4-corpus-handoff.md)) |
+| `requirements.txt` | `slither-analyzer==0.11.6`, `solc-select==1.2.0`, `eth-account==0.14.0`, `eth-utils==6.0.0`, `pycryptodome==3.23.0`, `requests==2.34.2`, `anthropic==1.3.0`, `psutil==7.2.2`, `scikit-learn==1.9.0`, `numpy==2.4.6` | scanner (Slither), verifier signing and oracles, agent/pipeline HTTP, optional `anthropic` provider, P4 scan RAM guard, baseline triage, numpy users |
+| `triage/requirements-ml.txt` | `xgboost==3.2.0`, `torch==2.15.0` (CPU wheel, `--extra-index-url https://download.pytorch.org/whl/cpu`), `torch_geometric==2.8.1`, `pyarrow==26.0.1` | P4.3 rankers (C1 XGBoost, C2 GNN), `pipeline/select_generated.py`, tests/ml; pyarrow only for the P4.1 corpus build (`data/p4_corpus.py`) |
 
-Whether a fresh `pip install -r requirements.txt -r triage/requirements-ml.txt` pulls compatible versions of the
-unpinned packages has not been tested from a clean clone (Unresolved in
-[repro-docs-handoff.md](member1/repro-docs-handoff.md)).
+Every direct third-party import (AST scan of agent/, verification/, evidence/, pipeline/, data/, triage/, auditor/,
+schemas/, dashboard/, eval/, exploits/, tests/, tools/, including imports inside functions) is declared in one of
+the two files. `python tools/check_requirements.py` prints the import -> distribution table and exits 1 on an
+undeclared package; `tests/pipeline/test_requirements.py` runs the same check. Pins are the versions of the working
+venv (`uv pip freeze`, 80 packages; pyarrow from the corpus tool env). Transitive packages (web3, networkx, scipy,
+the other eth-* packages, ...) are not pinned: a fresh install on 2026-12-17 resolved newer patch/minor versions of
+about 40 of them and still passed every CPU suite ([requirements-handoff.md](member1/requirements-handoff.md)).
 
 ## 3. Measured on the development machine (2026-12-16)
 

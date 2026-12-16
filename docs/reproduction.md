@@ -32,10 +32,11 @@ pip install -r requirements.txt
 pip install -r triage/requirements-ml.txt --extra-index-url https://download.pytorch.org/whl/cpu
 ```
 
-The two requirement files do not pin every imported package (web3, eth-account, pycryptodome, requests, psutil,
-networkx come mostly as dependencies of `slither-analyzer`; `anthropic` only for that optional provider backend).
-The versions measured in the working venv are listed in [toolchain.md](toolchain.md) section 2. A fresh install
-from these two files has not been tested yet (Unresolved).
+The two files declare every package the code imports (checked by `python tools/check_requirements.py`); what
+each file is for is in [toolchain.md](toolchain.md) section 2. A fresh install from these two files into an empty
+Python 3.11 venv was tested on 2026-12-17: all 118 first-party modules import, and tests/data, tests/ml,
+tests/integration, tests/pipeline and `verification.lock --check` pass
+([requirements-handoff.md](member1/requirements-handoff.md)). Transitive packages are not pinned.
 
 ## 2. Pinned solc set
 
@@ -214,7 +215,7 @@ it cites. Use a plain `artifacts/` directory (not a link) when running tests in 
 ## Unresolved for reproduction
 
 - No clean-clone run on a second machine yet (P8.2 gate; B1-7).
-- Fresh `pip install` of the two requirement files not tested; unpinned transitive packages.
+- Transitive packages are not pinned (a fresh install resolves newer patch/minor versions; tested OK on 2026-12-17).
 - Linux: `solc_fetch` rewrites the trusted pin file (lock mismatch); verifier on Linux untested.
 - No offline `pipeline.run` mode (a model is always needed for the agent stage).
 - Model and dataset cards and licence notes (P8.2) are not written yet.
