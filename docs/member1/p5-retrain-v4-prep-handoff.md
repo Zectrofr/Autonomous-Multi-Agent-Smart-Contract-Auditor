@@ -105,7 +105,7 @@ C:/MajorProject/AMASCA/artifacts/models/registry.json compare --run-id p5-retrai
 ```bash
 cd C:/MajorProject/AMASCA        # after this PR merges
 export PATH="$HOME/.foundry/bin:/c/MajorProject/AMASCA/.venv/Scripts:$PATH"
-python -m evidence.labels verify
+python -m evidence.labels show
 # 1. dry run: how many v4 labels became rows (train / validation per value), reasons for the rest; inputs vs v3
 python -m triage.p5_retrain --run-id p5-v4-dry --verifier-labels artifacts/labels/v4 --models-root artifacts/models-dry \
     --dry-run --compare-manifest artifacts/models/p5-retrain-v3/manifest.json
@@ -164,3 +164,21 @@ OK
 - 1 of the 28 current generated recipes cannot identify its tested finding (two findings of one detector on the
   tested function); if it is confirmed, its label is counted as not joined. Recording the selected finding id in the
   generation block would remove the ambiguity (generator change, not done here).
+
+## Addendum (2026-12-17): snapshot v4 has no train-split labels, no retrain
+
+Snapshot v4 (`artifacts/labels/v4`): 1,629 records, POSITIVE 0, NEGATIVE_SCOPE 0, UNLABELED 1,629 (train 596,
+validation 510, test 90, unassigned 433). The retrain condition (train-split POSITIVE or NEGATIVE_SCOPE labels) is
+not met, so `p5-retrain-v4` was not trained and the registry is unchanged (promoted C1 / C2 = `p5-retrain-v3`).
+
+Dry run, real output:
+
+```
+python -m triage.p5_retrain --run-id p5-v4-dry --verifier-labels artifacts/labels/v4 --models-root artifacts/models-dry \
+    --dry-run --compare-manifest artifacts/models/p5-retrain-v3/manifest.json
+```
+
+C1 and C2: `verifier:POSITIVE 0`, `verifier:NEGATIVE 0` in train, validation and test (C2 train benchmark:POSITIVE
+4,325, validation 682, test 928). Inputs (findings, labels, labels_meta, source_families, splits, meta) and all
+label-count settings are the same as `p5-retrain-v3`; graphs differ only in compressed bytes (decompressed content
+same). Verifier labels still contribute 0 training rows. The new corpus-row join has still not run on a real label.

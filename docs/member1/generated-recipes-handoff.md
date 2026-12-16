@@ -279,7 +279,7 @@ python -u -m pipeline.batch_generated --run-id gen-batch-001 \
 
 # 3. checks
 python -m verification.lock --check
-python -m evidence.labels verify
+python -m evidence.labels show
 ```
 
 Launch long runs detached (WMI `cmd /c ... < NUL`) so a memory reap cannot kill them. The batch summary is
@@ -356,3 +356,48 @@ python -m verification.lock --check        LOCK OK
 
 The batch is restarted after this merges; the two seed directories of the first target from the stopped run
 are moved aside (kept as the record of the truncated-prompt failure), so the resumable batch re-runs them.
+
+## Batch result (2026-12-17): `gen-batch-20261217` and label snapshot v4
+
+Run after PR #50, 14B (qwen2.5-coder:14b), container mode, seeds 7 and 2, selection `gen-sel-20261217` reused.
+Driver ended `BATCH_EXIT 0 17-12-2026 4:37:06`; `verification.lock --check` -> `LOCK OK` before and after.
+Numbers from `artifacts/gen-batch-20261217/generated-batch-summary.json` and `artifacts/labels/v4/`.
+
+| | count |
+|---|---|
+| targets (generated recipes) / seed runs / exports | 28 / 56 / 56 |
+| accepted under `automated-validation-v2` | **0** (28 `not_accepted`) |
+| CONFIRMED | **0** |
+| failed criteria (every target) | original_violated, control_clean, reproducible_seeds |
+
+Outcome of the agent on the **original** side, per target (both seeds):
+
+| outcome | targets |
+|---|---|
+| COMPLETED / UNCONFIRMED / NO_VIOLATION_ESTABLISHED (one target: 1 of 2 seeds REJECTED / POLICY_REJECTED) | 21 |
+| COMPLETED / UNCONFIRMED / EVIDENCE_CONTRADICTION (`gen-572af7e21790126e`) | 1 |
+| UNSUPPORTED / UNSUPPORTED_TARGET (prompt does not fit the 8,192-token context, see addendum) | 6 |
+
+No seed found a violating sequence on any original, so the control replay and the seed-agreement check had nothing
+to test; `control_clean` and `reproducible_seeds` fail as a consequence, not on their own evidence. All batch
+attempts: UNSUPPORTED / UNSUPPORTED_TARGET 2,340 (the contracts' other findings, no recipe), NOT_TESTED /
+NOT_SCHEDULED 336, COMPLETED / NO_VIOLATION_ESTABLISHED 41, COMPLETED / EVIDENCE_CONTRADICTION 2, REJECTED /
+POLICY_REJECTED 1.
+
+**Snapshot v4** (`artifacts/labels/v4`, parent v3, rule `verifier-labels-v1`, 96 sources = 56 new + 40 inherited):
+1,629 records, **POSITIVE 0, NEGATIVE_SCOPE 0, UNLABELED 1,629**, 0 conflicts. By split: train 596, validation 510,
+test 90, unassigned 433 (all UNLABELED). By source: `gen-batch-20261217` 1,400, `batch-20261211d` 161,
+`batch-20261211b` 68 (all UNLABELED).
+
+v3's 15 POSITIVE labels are not in v4: the 15 inherited CONFIRMED attempts are recorded as "CONFIRMED but the
+evidence manifest is invalid (5 error(s): trusted file evidence/validate.py differs from the pinned lock)". The
+label builder validates old evidence against the current lock, and `evidence/validate.py` changed in PR #48. This
+is the designed behaviour (evidence is only trusted under the code that produced it). Re-running the case batch
+under the current lock restores them; not done here (see Unresolved).
+
+### Unresolved (batch)
+- 0 generated recipes accepted, so verifier labels still add no training rows.
+- v3's 15 positives dropped out of v4 after the trusted-code change; re-run the case batches (`batch-20261211b`
+  fixtures + cases, `batch-20261211d` variants) under the current lock to re-establish them (they were test /
+  unassigned split, so training rows are unchanged either way).
+- 6 of 28 targets cannot run with the 8,192-token context (UNSUPPORTED_TARGET).
