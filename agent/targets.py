@@ -20,6 +20,7 @@ from verification.toolchain import SOLC_VERSION
 
 RECIPES_DIR = REPO_ROOT / "verification" / "recipes"
 CASES_DIR = REPO_ROOT / "verification" / "cases"
+GENERATED_DIR = REPO_ROOT / "artifacts" / "generated"
 
 # Which finding category each property can test. A property outside this map
 # cannot be reached from a scanner finding.
@@ -82,6 +83,31 @@ def load_targets(recipes_dir: Path = RECIPES_DIR, cases_dir: Optional[Path] = CA
                           solc=r["target"].get("solc") or SOLC_VERSION, reviewed=reviewed(r),
                           family_id=r.data.get("family_id"),
                           review_status=(r.data.get("review") or {}).get("status")))
+    return out
+
+
+def generated_target(recipe_path: Path) -> Optional[Target]:
+    """A Target for one generated recipe's ORIGINAL side (kind "generated"). None if its property is
+    outside PROPERTY_CATEGORY. Join remains by source sha256 + category."""
+    r = load_recipe(recipe_path)
+    pid = r["property_id"]
+    if pid not in PROPERTY_CATEGORY:
+        return None
+    src = REPO_ROOT / r["target"]["source"]
+    return Target(case_id=r["case_id"], recipe_path=r.path, property_id=pid, category=PROPERTY_CATEGORY[pid],
+                  source_path=src, source_id=source_id(src), contract=r["target"]["contract"],
+                  variant=r.data.get("variant", ""), seed_finding_id=r["finding_id"], kind="generated",
+                  solc=r["target"].get("solc") or SOLC_VERSION, reviewed=reviewed(r),
+                  family_id=r.data.get("family_id"), review_status=(r.data.get("review") or {}).get("status"))
+
+
+def load_generated_targets(gen_root: Path = GENERATED_DIR) -> List[Target]:
+    """Original-side targets for every generated recipe under the data dir (control recipes excluded)."""
+    out = []
+    for path in sorted(Path(gen_root).glob("*/recipe.json")) if Path(gen_root).is_dir() else []:
+        t = generated_target(path)
+        if t is not None:
+            out.append(t)
     return out
 
 

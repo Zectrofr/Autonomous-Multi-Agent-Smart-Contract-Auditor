@@ -68,6 +68,13 @@ OWNER_ACTION_NAMES = ("withdraw", "withdrawall", "collect", "claim", "drain", "r
                       "cashout", "payout", "getmoney")
 
 
+def _rel_or_abs(path: Path) -> str:
+    try:
+        return Path(path).resolve().relative_to(REPO_ROOT).as_posix()
+    except ValueError:
+        return Path(path).resolve().as_posix()
+
+
 class GeneratorSkip(Exception):
     """Raised when a slot cannot be filled; carries a machine-readable reason code."""
 
@@ -333,46 +340,34 @@ def _choose_solc(scan_compiler: Optional[str], pragma: Optional[str]) -> str:
     return SOLC_VERSION
 
 
-def _reentrancy_recipe(gen_id: str, src_rel: str, contract: str, solc: str, inf: Dict[str, Any],
-                       ctor: List[str]) -> Dict[str, Any]:
+def _reentrancy_recipe(gen_id: str, src_rel: str, variant: str, contract: str, solc: str,
+                       inf: Dict[str, Any], ctor: List[str]) -> Dict[str, Any]:
     dep = inf["deposit"]
     dep_sig = dep["signature"]
     dep_step = {"from": "honest:0", "function": dep_sig, "value_wei": HONEST_FUND_WEI}
     dep_step1 = {"from": "honest:1", "function": dep_sig, "value_wei": HONEST_FUND_WEI}
-    if dep["takes_address"]:
-        dep_step["args"] = ["$honest:0"]
-        dep_step1["args"] = ["$honest:1"]
-    else:
-        dep_step["args"] = []
-        dep_step1["args"] = []
+    dep_step["args"] = ["$honest:0"] if dep["takes_address"] else []
+    dep_step1["args"] = ["$honest:1"] if dep["takes_address"] else []
     w = inf["withdraw"]
     legit_step = {"from": "honest:0", "function": w["signature"], "args": ([w["arg"]] if w["arg"] else [])}
-    recipe = {
-        "schema": "amasca.recipe/v2",
-        "template": TEMPLATE["reentrancy"],
-        "case_id": f"{gen_id}.original",
-        "variant": "original",
-        "fixture": False,
-        "finding_id": f"gen:reentrancy:{gen_id}:original",
-        "family_id": f"fam:generated:{gen_id}",
+    return {
+        "schema": "amasca.recipe/v2", "template": TEMPLATE["reentrancy"],
+        "case_id": f"{gen_id}.{variant}", "variant": variant, "fixture": False,
+        "finding_id": f"gen:reentrancy:{gen_id}:{variant}", "family_id": f"fam:generated:{gen_id}",
         "property_id": PROPERTY["reentrancy"],
-        "description": f"generated reentrancy recipe for {contract} (original version)",
+        "description": f"generated reentrancy recipe for {contract} ({variant} version)",
         "target": {"source": src_rel, "contract": contract, "solc": solc, "constructor_args": ctor},
-        "aux": [],
-        "accounts": ACCOUNTS,
-        "setup": [dep_step, dep_step1],
-        "actor_model": dict(ACTOR_MODEL),
+        "aux": [], "accounts": ACCOUNTS, "setup": [dep_step, dep_step1], "actor_model": dict(ACTOR_MODEL),
         "property_params": {"recorded": {"kind": "call", "signature": inf["recorded"]["signature"], "word": 0}},
         "legitimate": {"kind": "steps", "steps": [legit_step],
                        "expect": {"all_tx_ok": True, "sender_received": "$recorded:0",
                                   "target_paid": "$recorded:0", "recorded_after": "0",
                                   "oracle_not_violated": True}},
     }
-    return recipe
 
 
-def _access_recipe(gen_id: str, src_rel: str, contract: str, solc: str, inf: Dict[str, Any],
-                   ctor: List[str]) -> Dict[str, Any]:
+def _access_recipe(gen_id: str, src_rel: str, variant: str, contract: str, solc: str,
+                   inf: Dict[str, Any], ctor: List[str]) -> Dict[str, Any]:
     fund = inf["funding"]
     if fund["kind"] == "plain_transfer":
         setup = [{"from": "honest:0", "function": None, "value_wei": HONEST_FUND_WEI},
@@ -380,21 +375,14 @@ def _access_recipe(gen_id: str, src_rel: str, contract: str, solc: str, inf: Dic
     else:
         setup = [{"from": "honest:0", "function": fund["signature"], "args": [], "value_wei": HONEST_FUND_WEI},
                  {"from": "honest:1", "function": fund["signature"], "args": [], "value_wei": HONEST_FUND_WEI}]
-    recipe = {
-        "schema": "amasca.recipe/v2",
-        "template": TEMPLATE["access-control"],
-        "case_id": f"{gen_id}.original",
-        "variant": "original",
-        "fixture": False,
-        "finding_id": f"gen:access-control:{gen_id}:original",
-        "family_id": f"fam:generated:{gen_id}",
+    return {
+        "schema": "amasca.recipe/v2", "template": TEMPLATE["access-control"],
+        "case_id": f"{gen_id}.{variant}", "variant": variant, "fixture": False,
+        "finding_id": f"gen:access-control:{gen_id}:{variant}", "family_id": f"fam:generated:{gen_id}",
         "property_id": PROPERTY["access-control"],
-        "description": f"generated access-control recipe for {contract} (original version)",
+        "description": f"generated access-control recipe for {contract} ({variant} version)",
         "target": {"source": src_rel, "contract": contract, "solc": solc, "constructor_args": ctor},
-        "aux": [],
-        "accounts": ACCOUNTS,
-        "setup": setup,
-        "actor_model": dict(ACTOR_MODEL),
+        "aux": [], "accounts": ACCOUNTS, "setup": setup, "actor_model": dict(ACTOR_MODEL),
         "property_params": {"owner": {"kind": "call", "signature": inf["owner"]["signature"]},
                             "actor_roles": []},
         "legitimate": {"kind": "steps",
@@ -402,7 +390,11 @@ def _access_recipe(gen_id: str, src_rel: str, contract: str, solc: str, inf: Dic
                        "expect": {"all_tx_ok": True, "owner_after": "$deployer",
                                   "sender_received": "$target_balance", "target_paid": "$target_balance"}},
     }
-    return recipe
+
+
+def _build_recipe(category, gen_id, src_rel, variant, contract, solc, inf, ctor):
+    fn = _reentrancy_recipe if category == "reentrancy" else _access_recipe
+    return fn(gen_id, src_rel, variant, contract, solc, inf, ctor)
 
 
 # ------------------------------------------------------------------ orchestrator
@@ -410,7 +402,8 @@ def _access_recipe(gen_id: str, src_rel: str, contract: str, solc: str, inf: Dic
 class GenResult:
     gen_id: str
     category: str
-    recipe_path: Path
+    recipe_path: Path          # the original recipe (lock-pinned when accepted)
+    control_recipe_path: Path
     original_path: Path
     control_path: Path
     changed_lines: int
@@ -435,10 +428,7 @@ def generate(source_text: str, category: str, flagged_fn: str, contract: str, *,
     original = out_dir / "original.sol"
     with open(original, "w", encoding="utf-8", newline="\n") as fh:
         fh.write(source_text)
-    try:
-        src_rel = original.resolve().relative_to(REPO_ROOT).as_posix()
-    except ValueError:
-        src_rel = original.resolve().as_posix()   # out_root outside the repo (tests)
+    src_rel = _rel_or_abs(original)   # out_root outside the repo (tests) -> absolute posix
     try:
         artifact = compile_contract(original, contract, solc)
     except (CompileError, OSError) as exc:
@@ -450,15 +440,12 @@ def generate(source_text: str, category: str, flagged_fn: str, contract: str, *,
     except abi.AbiError as exc:
         raise GeneratorSkip("CONSTRUCTOR_ARGS_UNSUPPORTED", str(exc)[:200])
 
-    if category == "reentrancy":
-        inf = infer_reentrancy(artifact, flagged_base)
-        recipe = _reentrancy_recipe(gen_id, src_rel, contract, solc, inf, ctor)
-    else:
-        inf = infer_access(artifact, flagged_base)
-        recipe = _access_recipe(gen_id, src_rel, contract, solc, inf, ctor)
+    inf = infer_reentrancy(artifact, flagged_base) if category == "reentrancy" \
+        else infer_access(artifact, flagged_base)
 
     patched, diff, changed = build_control(source_text, category, contract, flagged_base, inf)
     control = out_dir / "control.sol"
+    control_rel = _rel_or_abs(control)
     with open(control, "w", encoding="utf-8", newline="\n") as fh:
         fh.write(patched)
     try:
@@ -468,32 +455,44 @@ def generate(source_text: str, category: str, flagged_fn: str, contract: str, *,
     with open(out_dir / "control.diff", "w", encoding="utf-8", newline="\n") as fh:
         fh.write(diff)
 
-    recipe["review"] = {"status": "UNREVIEWED", "reviewer": None, "date": None,
-                        "note": "generated recipe; unaccepted until the v2 validator accepts it"}
-    recipe["generation"] = {
+    review = {"status": "UNREVIEWED", "reviewer": None, "date": None,
+              "note": "generated recipe; unaccepted until the v2 validator accepts it"}
+    generation = {
         "kind": "generated", "template": TEMPLATE[category], "generator_version": GENERATOR_VERSION,
         "corpus": {"source_id": source_id, "split": split, "family_id": f"fam:generated:{gen_id}",
                    "finding_ids": sorted(finding_ids), "category": category},
         "inferences": {**inf, "contract": contract, "flagged_function": flagged_base, "solc": solc,
                        "constructor_args": ctor, "source_sha256": sha},
         "control": {"changed_lines": changed, "diff_sha256": hashlib.sha256(diff.encode()).hexdigest(),
-                    "patch_kind": "nonreentrant-guard" if category == "reentrancy" else "owner-require"},
+                    "patch_kind": "nonreentrant-guard" if category == "reentrancy" else "owner-require",
+                    "control_source": control_rel},
     }
+    recipe = _build_recipe(category, gen_id, src_rel, "original", contract, solc, inf, ctor)
+    recipe["review"], recipe["generation"] = review, generation
     recipe_path = out_dir / "recipe.json"
     write_canonical(recipe_path, recipe)
-    load_recipe(recipe_path)   # validates the document
+    load_recipe(recipe_path)
+
+    control_recipe = _build_recipe(category, gen_id, control_rel, "control", contract, solc, inf, ctor)
+    control_recipe["review"] = dict(review)
+    control_recipe["generation"] = {**generation, "control": {**generation["control"], "is_control": True}}
+    control_recipe_path = out_dir / "recipe.control.json"
+    write_canonical(control_recipe_path, control_recipe)
+    load_recipe(control_recipe_path)
 
     if run_legitimate_check:
         from .legitimate import run_legitimate
-        try:
-            legit = run_legitimate(recipe_path)
-        except Exception as exc:  # noqa: BLE001 - a trusted-setup failure is a skip, not a crash
-            raise GeneratorSkip("LEGITIMATE_CHECK_FAILED", f"{type(exc).__name__}: {str(exc)[:200]}")
-        if not legit["passed"]:
-            failed = [c["check"] for c in legit["checks"] if not c["passed"]]
-            raise GeneratorSkip("LEGITIMATE_CHECK_FAILED", f"original failed: {failed}")
+        for label, rp in (("original", recipe_path), ("control", control_recipe_path)):
+            try:
+                legit = run_legitimate(rp)
+            except Exception as exc:  # noqa: BLE001 - a trusted-setup failure is a skip, not a crash
+                raise GeneratorSkip("LEGITIMATE_CHECK_FAILED", f"{label}: {type(exc).__name__}: {str(exc)[:200]}")
+            if not legit["passed"]:
+                failed = [c["check"] for c in legit["checks"] if not c["passed"]]
+                raise GeneratorSkip("LEGITIMATE_CHECK_FAILED", f"{label} failed: {failed}")
 
-    return GenResult(gen_id=gen_id, category=category, recipe_path=recipe_path, original_path=original,
+    return GenResult(gen_id=gen_id, category=category, recipe_path=recipe_path,
+                     control_recipe_path=control_recipe_path, original_path=original,
                      control_path=control, changed_lines=changed, recipe=recipe)
 
 
