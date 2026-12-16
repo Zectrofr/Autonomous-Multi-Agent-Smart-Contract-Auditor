@@ -3,6 +3,7 @@
     python -m triage.model_registry show
     python -m triage.model_registry register-baseline [--models-dir artifacts/models/p43c-first-20261210]
     python -m triage.model_registry decide --candidate artifacts/models/<run_id>
+    python -m triage.model_registry compare --run-id <run_id>     (read only: old vs new metrics)
 
 File: artifacts/models/registry.json (schema amasca.model-registry/v1). Append-only: entries are never edited or
 removed. Every entry carries seq, the sha256 of the previous entry and its own sha256 (canonical JSON); loading checks
@@ -271,6 +272,51 @@ def show(path) -> str:
     return "\n".join(L)
 
 
+def _pool_cells(entry: dict, pool: str) -> List[str]:
+    m = (entry.get("metrics") or {}).get(pool) or {}
+    pr = m.get("pr_auc") or {}
+    ci = pr.get("ci95")
+    cells = [_fmt(pr.get("mean")) + (f" [{ci[0]:.3f}, {ci[1]:.3f}]" if ci else "")]
+    for k in ("recall@10", "recall@25"):
+        cells.append(_fmt(((m.get("at_k") or {}).get(k) or {}).get("mean")))
+    return cells
+
+
+def compare(path, run_id: str) -> str:
+    """Read only: for each kind, the entry of `run_id` and its parent (the promoted model it was decided against):
+    validation PR-AUC (the promotion-v1 input), the decision, and test / test_curated metrics (reported, never read
+    by the decision)."""
+    doc = load(path)
+    by_id = {}
+    for e in doc["entries"]:
+        by_id[e["model_id"]] = e     # the latest entry of a model id
+    L = [f"registry {path}: run {run_id}", "",
+         "| kind | role | model_id | promoted | val PR-AUC | test PR-AUC | test recall@10 | test recall@25 | "
+         "test_curated PR-AUC | test_curated recall@10 | test_curated recall@25 |", "|---" * 11 + "|"]
+    found = False
+    for kind in KINDS:
+        cand = [e for e in doc["entries"] if e["kind"] == kind and e.get("run_id") == run_id]
+        if not cand:
+            L.append(f"| {kind} | candidate | (no entry for {run_id}) |||||||||")
+            continue
+        found = True
+        c = cand[-1]
+        parent = by_id.get(c.get("parent")) if c.get("parent") else None
+        for role, e in (("old (parent)", parent), ("new", c)):
+            if e is None:
+                L.append(f"| {kind} | {role} | none |||||||||")
+                continue
+            vm = ((e.get("metrics") or {}).get("validation") or {}).get("pr_auc") or {}
+            ci = vm.get("ci95")
+            val = _fmt(vm.get("mean")) + (f" [{ci[0]:.3f}, {ci[1]:.3f}]" if ci else "")
+            L.append(f"| {kind} | {role} | {e['model_id']} | {'yes' if e['promoted'] else 'no'} | {val} | "
+                     + " | ".join(_pool_cells(e, "test") + _pool_cells(e, "test_curated")) + " |")
+        L.append(f"| {kind} | decision | {c['decision']['rule_id']}: {c['decision']['reason']} |||||||||")
+    if not found:
+        L += ["", f"no registry entry for run {run_id}: run `decide --candidate <models dir>` first"]
+    return "\n".join(L)
+
+
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--registry", type=Path, default=None, help="default: artifacts/models/registry.json")
@@ -282,8 +328,13 @@ def main(argv=None) -> int:
     dc.add_argument("--candidate", type=Path, required=True)
     for p in (rb, dc):
         p.add_argument("--kinds", nargs="+", default=list(KINDS), choices=list(KINDS))
+    cp = sub.add_parser("compare")
+    cp.add_argument("--run-id", required=True)
     a = ap.parse_args(argv)
     path = a.registry or default_path()
+    if a.cmd == "compare":
+        print(compare(path, a.run_id))
+        return 0
     if a.cmd == "register-baseline":
         for e in register_baseline(path, a.models_dir or path.parent / BASELINE_RUN, a.kinds):
             print(f"registered {e['model_id']} (seq {e['seq']}), promoted baseline, val PR-AUC {_fmt(val_pr_auc(e))}")
