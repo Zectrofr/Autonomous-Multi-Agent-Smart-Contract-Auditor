@@ -97,3 +97,16 @@ The lead re-runs the builder after label snapshot v4 and the 14B demo runs (pass
 
 ## Unresolved
 None.
+
+## Addendum (2026-12-17): rebuild after snapshot v4 and the 14B demo runs
+
+```
+python -B -m dashboard.results.build --artifacts C:/MajorProject/AMASCA/artifacts --corpus C:/MajorProject/corpus \
+    --demo-run C:/MajorProject/AMASCA/artifacts/demo-multiowned-faulty --out artifacts/results-page/index.html
+```
+
+Output `artifacts/results-page/index.html` (gitignored): 91,527 bytes, 37 inputs read. The page now shows snapshot
+v4 (1,629 records, POSITIVE 0 / NEGATIVE_SCOPE 0 / UNLABELED 1,629; by split train 596, validation 510, test 90,
+unassigned 433), the finished batch `gen-batch-20261217` (28 not accepted), and the trace from the 14B demo run
+`demo-multiowned-faulty` (rank 1, score 0.7412 -> CONFIRMED / PROPERTY_VIOLATION_REPLAYED -> registry record,
+verify ok). The "batch still running" limitation above no longer applies.

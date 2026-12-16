@@ -45,16 +45,33 @@ python -m pipeline.run \
     --top-k 5 --max-tries 3 --time-s 180
 ```
 
-Expected report lines (lead fills from the real 14B run; the e2e handoff recorded CONFIRMED on t1 for this
-case under 14B, container mode):
+Real report lines (`artifacts/demo-multiowned-faulty/report.md`, run 2026-12-17, qwen2.5-coder:14b
+`sha256:9ec8897f...`, container mode, promoted C1 `p5-retrain-v3/unmatched_as_0`):
 
 ```
+- Contract: `verification/cases/sb-multiowned/faulty.sol` (sha256:ee0df823e630dd8fc538222bfb82ad97fd563b9f1185e3eba3d02dfefd812fc6), solc 0.4.23 (recipe pin (sha256 join))
 - Approved targets with this source sha256: sb-multiowned.faulty [AUTO_VALIDATED]
+- Findings: 5; jobs: {"DONE": 1}
+
+| stage | status | ms | note |
+| scan | ok | 3046 | scanner findings; 5 findings |
+| rank | ok | 1086 |  |
+| warmup | ok | 16340 | qwen2.5-coder:14b loaded in 1 request(s) (200); unloaded []; 43%/57% CPU/GPU |
+| agent | ok | 49364 | verifier 12341 ms, agent excl. verifier 37011 ms, 1 LLM calls, 1564 tokens |
+| evidence | ok | 7138 | registry records 1, verify ok=True |
+
 | rank | finding | scanner/check | category | model score | test status | verdict / reason_code |
-| <r>  | `case:access-control:...` | case-seed/- | access-control | <score> | tested: case recipe | CONFIRMED / PROPERTY_VIOLATION_REPLAYED |
+|---|---|---|---|---|---|---|
+| 1 | `case:access-control:sb-multiowned:faulty` | case-seed/- | access-control | 0.7412316799163818 | tested: case recipe | CONFIRMED / PROPERTY_VIOLATION_REPLAYED |
+| 2 | `fd-1301f29d79107796` | slither/solc-version | solc-version | 0.009213217534124851 | not testable: no template for category solc-version | - |
+| 3 | `fd-409f5ae5a7385fa0` | slither/solc-version | solc-version | 0.009213217534124851 | not testable: no template for category solc-version | - |
+| 4 | `fd-81076f52853ac607` | slither/naming-convention | naming-convention | 0.005387500394135714 | not testable: no template for category naming-convention | - |
+| 5 | `fd-f972ab58098f4888` | slither/naming-convention | naming-convention | 0.005387500394135714 | not testable: no template for category naming-convention | - |
+
+AttemptResult schema check: 5 ok, 0 failed.
 ```
 
-<!-- LEAD: paste the real findings table + stage timings from artifacts/demo-multiowned-faulty/report.md (14B run). -->
+CONFIRMED on the first LLM call (1 call, 1,564 tokens).
 
 The Slither findings on this file (solc-version / naming-convention, no approved target) render as
 `not testable: no template for category <cat>` with verdict `-` -- unknown, not safe.
@@ -73,15 +90,30 @@ python -m pipeline.run \
     --top-k 5 --max-tries 3 --time-s 180
 ```
 
-Expected report lines (lead fills from the real 14B run; the e2e handoff recorded UNCONFIRMED /
-NO_VIOLATION_ESTABLISHED across 3 tries for the patched case):
+Real report lines (`artifacts/demo-multiowned-patched/report.md`, run 2026-12-17, same model and mode):
 
 ```
+- Contract: `verification/cases/sb-multiowned/patched.sol` (sha256:510606c17b8a3b5cbd2f921ac13405a3af800f01bed89abfe1d738c2d47aaf03), solc 0.4.23 (recipe pin (sha256 join))
 - Approved targets with this source sha256: sb-multiowned.patched [AUTO_VALIDATED]
-| <r> | `case:access-control:...` | case-seed/- | access-control | <score> | tested: case recipe | UNCONFIRMED / NO_VIOLATION_ESTABLISHED |
+
+| stage | status | ms | note |
+| scan | ok | 2177 | scanner findings; 5 findings |
+| rank | ok | 980 |  |
+| agent | ok | 109837 | verifier 34617 ms, agent excl. verifier 75191 ms, 3 LLM calls, 4668 tokens |
+| evidence | ok | 6965 | registry records 1, verify ok=True |
+
+| rank | finding | scanner/check | category | model score | test status | verdict / reason_code |
+|---|---|---|---|---|---|---|
+| 1 | `case:access-control:sb-multiowned:patched` | case-seed/- | access-control | 0.7412316799163818 | tested: case recipe | UNCONFIRMED / NO_VIOLATION_ESTABLISHED |
+| 2 | `fd-13bac6fc5ee42569` | slither/solc-version | solc-version | 0.009213217534124851 | not testable: no template for category solc-version | - |
+| 3 | `fd-f6f0b76e857d036b` | slither/solc-version | solc-version | 0.009213217534124851 | not testable: no template for category solc-version | - |
+| 4 | `fd-4d0b82a3729259b2` | slither/naming-convention | naming-convention | 0.005387500394135714 | not testable: no template for category naming-convention | - |
+| 5 | `fd-f7cb58a976741b0b` | slither/naming-convention | naming-convention | 0.005387500394135714 | not testable: no template for category naming-convention | - |
+
+AttemptResult schema check: 5 ok, 0 failed.
 ```
 
-<!-- LEAD: paste the real findings table + stage timings from artifacts/demo-multiowned-patched/report.md (14B run). -->
+All 3 tries ended without a violation (3 LLM calls).
 
 UNCONFIRMED is an honest non-confirmation within the try budget; it is **not** a safety claim.
 
@@ -130,11 +162,39 @@ provider** replaying a known violating sequence -- used only to exercise the rep
 real run uses `--provider ollama --model qwen2.5-coder:14b` (same stages).
 
 ```bash
-# real 14B command (lead fills the report lines from the real run):
 python -m pipeline.run --contract docs/demo/RewardPool.sol \
     --run-id demo-rewardpool --provider ollama --model qwen2.5-coder:14b \
     --top-k 5 --max-tries 3 --time-s 180
 ```
+
+Real report lines from the **14B** run (`artifacts/demo-rewardpool/report.md`, run 2026-12-17):
+
+```
+- Contract: `docs/demo/RewardPool.sol` (sha256:167d247b3072f3dd04d930986ce85a0a91774b69aeaed7db0cab63795516038c), solc 0.8.28 (default)
+- Approved targets with this source sha256: none
+
+| stage | status | ms | note |
+| scan | ok | 2937 | scanner findings; 3 findings |
+| rank | ok | 1644 |  |
+| agent | ok | 149913 | verifier 35203 ms, agent excl. verifier 114695 ms, 3 LLM calls, 4827 tokens |
+| evidence | ok | 7303 | registry records 1, verify ok=True |
+
+## Generated recipes
+- reentrancy: `gen-167d247b3072f3dd` (UNREVIEWED), 5 control lines
+
+| rank | finding | scanner/check | category | model score | test status | verdict / reason_code |
+|---|---|---|---|---|---|---|
+| 1 | `fd-01301defdf3209a3` | slither/reentrancy-eth | reentrancy | 0.9593454599380493 | tested: generated recipe (UNREVIEWED) | UNCONFIRMED / NO_VIOLATION_ESTABLISHED |
+| 2 | `fd-61de57d36a7a25da` | slither/low-level-calls | low-level-call | 0.03040158934891224 | not testable: no template for category low-level-call | - |
+| 3 | `fd-056be048a2d1125e` | slither/solc-version | solc-version | 0.009213217534124851 | not testable: no template for category solc-version | - |
+
+AttemptResult schema check: 3 ok, 0 failed.
+```
+
+With 14B, none of the 3 tries produced a violating sequence for the generated recipe. That is an honest
+non-confirmation within the try budget, not a safety claim, and the recipe stays UNREVIEWED.
+
+The scripted-provider run below exercises the "violation found" path of the same report.
 
 Real output from the scripted-provider run (`artifacts/demo-rewardpool-mock/report.md`):
 
@@ -168,9 +228,10 @@ python -m pipeline.batch_generated --run-id demo-rewardpool-batch \
     --gen-dirs artifacts/generated/gen-167d247b3072f3dd \
     --provider ollama --model qwen2.5-coder:14b --seeds 7 2
 python -m verification.lock --check
-python -m evidence.labels verify
+python -m evidence.labels show
 ```
 
+The 14B batch for this recipe was not run (the 14B pipeline run above found no violation in 3 tries).
 Real result from the scripted-provider accept/confirm run (two seeds 7, 2):
 
 ```json
@@ -195,8 +256,8 @@ Commit a lock change only when you mean to.
 
 ## What each demo shows
 
-| contract | join | recipe kind | expected outcome |
-|---|---|---|---|
-| sb-multiowned faulty | source sha256 + access-control | case recipe (AUTO_VALIDATED) | CONFIRMED |
-| sb-multiowned patched | source sha256 + access-control | case recipe (AUTO_VALIDATED) | UNCONFIRMED / NO_VIOLATION_ESTABLISHED |
-| RewardPool (fresh) | generator fallback (no case recipe) | generated recipe (UNREVIEWED) | replays violated, pending review -> CONFIRMED only after v2 accept |
+| contract | join | recipe kind | expected outcome | 14B run 2026-12-17 |
+|---|---|---|---|---|
+| sb-multiowned faulty | source sha256 + access-control | case recipe (AUTO_VALIDATED) | CONFIRMED | CONFIRMED / PROPERTY_VIOLATION_REPLAYED (1 LLM call) |
+| sb-multiowned patched | source sha256 + access-control | case recipe (AUTO_VALIDATED) | UNCONFIRMED / NO_VIOLATION_ESTABLISHED | UNCONFIRMED / NO_VIOLATION_ESTABLISHED (3 tries) |
+| RewardPool (fresh) | generator fallback (no case recipe) | generated recipe (UNREVIEWED) | replays violated, pending review -> CONFIRMED only after v2 accept | UNCONFIRMED / NO_VIOLATION_ESTABLISHED (3 tries; no violating sequence found) |

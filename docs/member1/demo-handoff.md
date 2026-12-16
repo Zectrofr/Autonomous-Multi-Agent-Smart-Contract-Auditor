@@ -127,3 +127,19 @@ OK (skipped=1)     # rerun; the first run had 1 failure, see Limitations
 ## 6. Next
 - Lead: run (a), (b) and (c) with 14B and paste the real report lines into `docs/demo.md` (replace the marked
   placeholders).
+
+## Addendum (2026-12-17): 14B runs
+
+The three `docs/demo.md` walkthroughs were run with qwen2.5-coder:14b (container mode, `--top-k 5 --max-tries 3
+--time-s 180`, promoted C1 `p5-retrain-v3/unmatched_as_0`); the real report lines are now in `docs/demo.md`.
+`verification.lock --check` -> `LOCK OK` before and after.
+
+| run | verdict / reason_code | LLM calls | agent ms |
+|---|---|---|---|
+| `demo-multiowned-faulty` | CONFIRMED / PROPERTY_VIOLATION_REPLAYED; registry records 1, verify ok=True | 1 | 49,364 |
+| `demo-multiowned-patched` | UNCONFIRMED / NO_VIOLATION_ESTABLISHED | 3 | 109,837 |
+| `demo-rewardpool` | UNCONFIRMED / NO_VIOLATION_ESTABLISHED (generated recipe `gen-167d247b3072f3dd`, UNREVIEWED) | 3 | 149,913 |
+
+The 14B model found no violating sequence for RewardPool in 3 tries, so step 3 (v2 accept) was not run with 14B; the
+accept/confirm result in the walkthrough stays the labelled scripted-provider run. The placeholders listed under
+Limitations and Next above are filled.
