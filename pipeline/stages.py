@@ -122,7 +122,8 @@ class RealStages:
 
     # ---- generate (fallback recipe when no case recipe matches) ----------------------------
     def generate_recipes(self, contract: Path, shared: List[Dict[str, Any]], existing_targets,
-                         solc: str, source_id: str) -> Dict[str, Any]:
+                         solc: str, source_id: str,
+                         internal_locs: Optional[Dict[str, Dict[str, Any]]] = None) -> Dict[str, Any]:
         """For each generator-eligible finding category with no matching approved target, try to build a
         generated recipe (verification.generate) and add it as a target. Returns {"targets", "info"}; a
         category that cannot be generated records its machine-readable skip reason. Never raises for one
@@ -131,6 +132,7 @@ class RealStages:
         from agent.targets import generated_target, source_id as tsid
         have = {(t.source_id, t.category) for t in existing_targets}
         text = Path(contract).read_text(encoding="utf-8", errors="replace")
+        internal_locs = internal_locs or {}
         new_targets, info = [], {"generated": [], "skips": {}, "attempted": []}
         done = set()
         for f in shared:
@@ -138,7 +140,9 @@ class RealStages:
             if cat is None or (source_id, cat) in have or cat in done:
                 continue
             done.add(cat)
-            loc = f.get("location") or {}
+            # the contract name comes from the internal finding (the shared Finding location has none);
+            # fall back to the shared location's function if there is no internal record.
+            loc = {**(f.get("location") or {}), **internal_locs.get(f["finding_id"], {})}
             contract_name = loc.get("contract")
             fn = (loc.get("function") or "").split("(")[0].split(".")[-1]
             info["attempted"].append({"finding_id": f["finding_id"], "category": cat})

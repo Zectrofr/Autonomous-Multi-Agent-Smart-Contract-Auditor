@@ -180,6 +180,107 @@ class Wiring(Base):
         self.assertNotIn("warmup", st.calls)
 
 
+class TestStatus(unittest.TestCase):
+    """Every test-status path the report must render (pipeline.run.test_status)."""
+
+    def test_job_kinds(self):
+        for kind, phrase in (("case", "tested: case recipe"), ("variant", "tested: variant"),
+                             ("fixture", "tested: fixture")):
+            self.assertEqual(R.test_status({"decision": "job", "recipe_kind": kind}), phrase)
+
+    def test_generated_shows_review_status(self):
+        self.assertEqual(R.test_status({"decision": "job", "recipe_kind": "generated",
+                                        "review_status": "UNREVIEWED"}),
+                         "tested: generated recipe (UNREVIEWED)")
+        self.assertEqual(R.test_status({"decision": "job", "recipe_kind": "generated",
+                                        "review_status": "AUTO_VALIDATED"}),
+                         "tested: generated recipe (AUTO_VALIDATED)")
+        # a generated job with no recorded review status is still shown as unreviewed, never accepted
+        self.assertEqual(R.test_status({"decision": "job", "recipe_kind": "generated"}),
+                         "tested: generated recipe (UNREVIEWED)")
+
+    def test_not_scheduled(self):
+        self.assertEqual(R.test_status({"decision": "not_scheduled", "category": "reentrancy"}),
+                         "not tested: ranked below top-k (NOT_SCHEDULED)")
+
+    def test_not_testable_no_template(self):
+        self.assertEqual(R.test_status({"decision": "unsupported", "category": "naming-convention"}),
+                         "not testable: no template for category naming-convention")
+
+    def test_not_testable_generator_skip_reason(self):
+        gen = {"skips": {"reentrancy": {"reason": "NO_DEPOSIT_FUNCTION", "detail": "x"}}}
+        self.assertEqual(R.test_status({"decision": "unsupported", "category": "reentrancy"}, gen),
+                         "not testable: UNSUPPORTED_TARGET (NO_DEPOSIT_FUNCTION)")
+
+    def test_not_testable_generatable_but_no_skip_recorded(self):
+        # category the generator could handle, but no target and no recorded attempt -> unknown, not safe
+        self.assertEqual(R.test_status({"decision": "unsupported", "category": "access-control"}),
+                         "not testable: UNSUPPORTED_TARGET")
+
+
+class ReportRendering(Base):
+    def test_report_shows_status_for_every_finding_and_ranked_not_testable_is_unknown(self):
+        # one testable case-recipe finding + one ranked-but-not-testable finding (no template, no target)
+        st = StubStages(findings=[("access-control", "High", "High"), ("naming", "High", "High")])
+        rep = self.go(st, [_target(self.contract, "k1", "access-control")])
+        by_cat = {r["category"]: r for r in rep["rows"]}
+        self.assertEqual(by_cat["access-control"]["test_status"], "tested: case recipe")
+        # the naming finding is ranked (it has a rank and score) but has no template -> not testable, unknown
+        nt = by_cat["naming"]
+        self.assertEqual(nt["decision"], "unsupported")
+        self.assertEqual(nt["test_status"], "not testable: no template for category naming")
+        self.assertIsNone(nt["outcome"]["verdict"])          # unknown, never a negative/safe
+        md = (self.root / "t1" / "report.md").read_text(encoding="utf-8")
+        self.assertIn("Not tested and not testable findings are unknown, not safe.", md)
+        self.assertIn("model score", md)
+        self.assertIn("tested: case recipe", md)
+        self.assertIn("not testable: no template for category naming", md)
+
+
+class GenerateFallback(unittest.TestCase):
+    """The generator fallback must get the contract name from the internal finding, not the shared one
+    (the proposal Finding location has no contract field)."""
+
+    def _shared(self):
+        return [shared_finding(source_id="sha256:x", build="build:x", path="c.sol", function="withdraw",
+                               lines=[5, 5], category="reentrancy", scanner_name="slither",
+                               scanner_version="0.11.6", rule_id="reentrancy-eth",
+                               raw_ref="scan/slither.stdout.json#/results/detectors/0")]
+
+    def _run(self, internal_locs):
+        import verification.generate as G
+        calls = {}
+
+        def fake_generate(text, cat, fn, contract, **kw):
+            calls["cat"], calls["fn"], calls["contract"] = cat, fn, contract
+            raise G.GeneratorSkip("MARKER", "stopped before compile")
+
+        with tempfile.TemporaryDirectory() as td:
+            src = Path(td) / "c.sol"
+            src.write_text("pragma solidity ^0.8.0;\ncontract RewardPool { function withdraw() public {} }\n",
+                           encoding="utf-8")
+            orig = G.generate
+            G.generate = fake_generate
+            try:
+                out = RealStages().generate_recipes(src, self._shared(), [], "0.8.28", "sha256:x",
+                                                    internal_locs=internal_locs)
+            finally:
+                G.generate = orig
+        return out, calls
+
+    def test_no_internal_contract_is_a_recorded_skip(self):
+        out, _ = self._run(None)
+        # no internal contract -> cannot locate the flagged function; recorded skip, never a crash
+        self.assertEqual(out["info"]["skips"]["reentrancy"]["reason"], "FLAGGED_FUNCTION_NOT_FOUND")
+
+    def test_with_internal_contract_the_generator_is_invoked(self):
+        sid = self._shared()[0]["finding_id"]
+        out, calls = self._run({sid: {"contract": "RewardPool", "function": "withdraw"}})
+        self.assertEqual(calls.get("contract"), "RewardPool")       # contract name was resolved
+        self.assertEqual(calls.get("fn"), "withdraw")
+        self.assertEqual(out["info"]["skips"]["reentrancy"]["reason"], "MARKER")   # reached the generator
+
+
 class Defaults(unittest.TestCase):
     def test_ollama_model_defaults_to_14b(self):
         self.assertEqual(R.DEFAULT_OLLAMA_MODEL, "qwen2.5-coder:14b")

@@ -163,9 +163,13 @@ def run(contract: Path, *, run_id: str, top_k: int = 5, provider=None, stages=No
     # ---- generate: a fallback recipe for findings with no case recipe (join by source sha256) -----
     generation_info: Dict[str, Any] = {"generated": [], "skips": {}, "attempted": []}
     gen_fn = getattr(stages, "generate_recipes", None)
+    # the internal findings carry the contract name (the shared/proposal Finding location may not); the
+    # generator needs it to locate the flagged function, so it is passed through by finding id.
+    internal_locs = {f["finding_id"]: f.get("location") or {} for f in (scan or {}).get("internal", [])}
     if generate and gen_fn is not None and shared:
         try:
-            ginfo = gen_fn(contract, shared, ctx["targets"], ctx["solc"], ctx["source_id"])
+            ginfo = gen_fn(contract, shared, ctx["targets"], ctx["solc"], ctx["source_id"],
+                           internal_locs=internal_locs)
             ctx["targets"] = list(ctx["targets"]) + ginfo["targets"]
             generation_info = ginfo["info"]
         except Exception as exc:  # noqa: BLE001 - never crash the run; recorded as unknown
@@ -200,7 +204,8 @@ def run(contract: Path, *, run_id: str, top_k: int = 5, provider=None, stages=No
         for rank, f in enumerate(ordered, start=1):
             t = match(f, idx)
             e = {"finding_id": f["finding_id"], "rank": rank, "score": scores[f["finding_id"]],
-                 "case_id": t.case_id if t else None, "recipe_kind": t.kind if t else None}
+                 "case_id": t.case_id if t else None, "recipe_kind": t.kind if t else None,
+                 "review_status": t.review_status if t else None}
             if t is None:
                 reason = (f"no approved target for category {f['category']} on this source"
                           + ("; " + ctx["generation"]["skips"][f["category"]]["reason"]
@@ -326,16 +331,58 @@ def _outcome(row: Dict[str, Any]) -> Dict[str, Any]:
             "attempt_id": o.get("attempt_id"), "label": label}
 
 
+_KIND_PHRASE = {"case": "case recipe", "variant": "variant", "fixture": "fixture", "generated": "generated recipe"}
+
+
+def _generator_categories() -> set:
+    """Categories the recipe generator has a template for (reentrancy, access-control)."""
+    try:
+        from verification.generate import TEMPLATE
+        return set(TEMPLATE)
+    except Exception:  # noqa: BLE001 - informational only; fall back to the known pair
+        return {"reentrancy", "access-control"}
+
+
+def test_status(row: Dict[str, Any], generation: Optional[Dict[str, Any]] = None) -> str:
+    """One short phrase saying whether and how a finding was tested. Never a safety claim: a finding
+    that is not tested or not testable is 'unknown', never 'safe' or a negative.
+
+      tested: case recipe | variant | fixture | generated recipe (<review status>)
+      not tested: ranked below top-k (NOT_SCHEDULED)
+      not testable: no template for category X | UNSUPPORTED_TARGET (<generator skip reason>)
+    """
+    decision = row.get("decision")
+    if decision == "job":
+        kind = row.get("recipe_kind") or "recipe"
+        phrase = _KIND_PHRASE.get(kind, kind)
+        if kind == "generated":
+            return f"tested: generated recipe ({row.get('review_status') or 'UNREVIEWED'})"
+        return f"tested: {phrase}"
+    if decision == "not_scheduled":
+        return "not tested: ranked below top-k (NOT_SCHEDULED)"
+    # unsupported (no approved / generated target for this source + category)
+    cat = row.get("category")
+    skip = ((generation or {}).get("skips") or {}).get(cat)
+    if skip and skip.get("reason"):
+        return f"not testable: UNSUPPORTED_TARGET ({skip['reason']})"
+    if cat not in _generator_categories():
+        return f"not testable: no template for category {cat}"
+    return "not testable: UNSUPPORTED_TARGET"
+
+
 def write_report(r: Runner, contract: Path, src, scan, ranker, summary, attempt_checks, provider, top_k: int,
                  total_ms: int, generation: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
     rows = []
     for row in (summary or {}).get("rows", []):
-        rows.append({"rank": row["rank"], "finding_id": row["finding_id"], "score": row["score"],
-                     "category": row["category"], "scanner": row["scanner"], "check": row.get("check"),
-                     "decision": row["decision"], "case_id": row.get("case_id"),
-                     "recipe_kind": row.get("recipe_kind"), "job_id": row.get("job_id"),
-                     "job_state": row.get("job_state"), "tries": row.get("tries"), "note": row.get("note"),
-                     "outcome": _outcome(row)})
+        out_row = {"rank": row["rank"], "finding_id": row["finding_id"], "score": row["score"],
+                   "category": row["category"], "scanner": row["scanner"], "check": row.get("check"),
+                   "decision": row["decision"], "case_id": row.get("case_id"),
+                   "recipe_kind": row.get("recipe_kind"), "review_status": row.get("review_status"),
+                   "job_id": row.get("job_id"),
+                   "job_state": row.get("job_state"), "tries": row.get("tries"), "note": row.get("note"),
+                   "outcome": _outcome(row)}
+        out_row["test_status"] = test_status(out_row, generation)
+        rows.append(out_row)
     ident = None
     if provider is not None:
         try:
@@ -411,12 +458,16 @@ def render_markdown(rep: Dict[str, Any]) -> str:
         for cat, sk in (gen.get("skips") or {}).items():
             L.append(f"- {cat}: no recipe ({sk.get('reason')}: {str(sk.get('detail'))[:120]})")
     L += ["", "## Findings", "",
-          "| rank | finding | scanner/check | category | score | decision | kind | outcome |",
-          "|---|---|---|---|---|---|---|---|"]
+          "_Not tested and not testable findings are unknown, not safe. The score is a model ranking score, "
+          "not a verdict; only the verdict / reason_code column is a verifier result._", "",
+          "| rank | finding | scanner/check | category | model score | test status | verdict / reason_code |",
+          "|---|---|---|---|---|---|---|"]
     for row in rep["rows"]:
+        ts = row.get("test_status") or test_status(row, rep.get("generation"))
+        o = row["outcome"]
+        verdict = o["label"] if row["decision"] == "job" else "-"
         L.append(f"| {row['rank']} | `{row['finding_id']}` | {row['scanner']}/{row['check'] or '-'} | {row['category']} | "
-                 f"{row['score']} | {row['decision']}{' (' + row['case_id'] + ')' if row['case_id'] else ''} | "
-                 f"{row.get('recipe_kind') or '-'} | {row['outcome']['label']} |")
+                 f"{row['score']} | {ts} | {verdict} |")
     bad = [a for a in rep["attempt_result_schema"] if not a["schema_ok"]]
     L += ["", f"AttemptResult schema check: {len(rep['attempt_result_schema']) - len(bad)} ok, {len(bad)} failed."]
     return "\n".join(L) + "\n"

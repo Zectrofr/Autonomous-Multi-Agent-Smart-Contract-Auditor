@@ -1,0 +1,2 @@
+# The generator joins by source sha256; pin line endings so every checkout agrees.
+*.sol  text eol=lf
