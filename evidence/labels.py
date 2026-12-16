@@ -161,7 +161,7 @@ def recipe_acceptance(manifest: Dict[str, Any], attempt_dir: Path) -> Dict[str, 
     from verification.recipe import review_accepted
     entries = [e for e in ((manifest.get("trusted_set") or {}).get("entries") or []) if e.get("role") == "recipe"]
     out: Dict[str, Any] = {"path": None, "sha256": None, "review_status": None, "accepted": False,
-                           "basis": None, "family_id": None}
+                           "basis": None, "family_id": None, "split": None, "generated": False}
     if len(entries) != 1:
         out["basis"] = f"trusted set has {len(entries)} recipe entries (need exactly 1)"
         return out
@@ -176,13 +176,19 @@ def recipe_acceptance(manifest: Dict[str, Any], attempt_dir: Path) -> Dict[str, 
         return out
     data = json.loads(copy.read_text(encoding="utf-8"))
     review = data.get("review") or {}
+    generation = data.get("generation")
     out["review_status"] = review.get("status")
     out["family_id"] = data.get("family_id")
+    if generation and generation.get("kind") == "generated":
+        # a generated recipe carries its corpus split in the generation block; the generated source sha256
+        # is not in the P4 scan set, so the split must come from here (never guessed).
+        out["generated"] = True
+        out["split"] = (generation.get("corpus") or {}).get("split")
     if data.get("schema") == "amasca.recipe/v1":
         out.update(accepted=True, basis="v1 fixture recipe (reviewed in P1; the verifier's own gate)")
     else:
-        out["accepted"] = bool(review_accepted(review))
-        out["basis"] = f"review_accepted({review.get('status')!r}) = {out['accepted']}"
+        out["accepted"] = bool(review_accepted(review, generation))
+        out["basis"] = f"review_accepted({review.get('status')!r}, generated={out['generated']}) = {out['accepted']}"
     return out
 
 
@@ -344,7 +350,12 @@ def aggregate(decisions: List[Dict[str, Any]], split_index: Dict[str, str]
         fams = sorted({d["family_id"] for d in fam_src if d.get("family_id")})
         family = fams[0] if len(fams) == 1 else UNASSIGNED
         sha = (rec["scope"]["source_id"] or "").split("sha256:")[-1]
-        meta[rec["label_id"]] = {"family": family, "split": split_index.get(sha, UNASSIGNED)}
+        # A generated recipe records its corpus split in its generation block (the generated source sha256 is
+        # not a P4 scan-set raw sha). Prefer that split; otherwise the scan-set lookup; else unassigned.
+        gen_splits = sorted({d["recipe"].get("split") for d in fam_src
+                             if (d.get("recipe") or {}).get("generated") and d["recipe"].get("split")})
+        split = gen_splits[0] if len(gen_splits) == 1 else split_index.get(sha, UNASSIGNED)
+        meta[rec["label_id"]] = {"family": family, "split": split}
         labels.append(rec)
     return labels, conflicts, meta
 

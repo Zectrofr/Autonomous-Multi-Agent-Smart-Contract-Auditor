@@ -40,6 +40,7 @@ from evidence.canonical import sha256_file, write_canonical
 from .recipe import AUTO_VALIDATOR_V2, REPO_ROOT, load_recipe, review_accepted
 
 POLICY = AUTO_VALIDATOR_V2
+UNKNOWN_SOURCE = "unknown"
 MAX_PATCH_CHANGED_LINES = 10
 MIN_SEED_RUNS = 2
 CRITERIA = ("legitimate_both", "original_violated", "control_clean", "small_patch", "reproducible_seeds")
@@ -201,7 +202,9 @@ def mark_accepted(gen_dir: Path, report: Dict[str, Any]) -> None:
 
 
 def confirm(gen_dir: Path, proposal_rel: str, run_id: str, artifacts_root: Path) -> Dict[str, Any]:
-    """Replay the accepted violating sequence on the PINNED original recipe. Expects CONFIRMED."""
+    """Replay the accepted violating sequence on the PINNED original recipe. Expects CONFIRMED. The attempt
+    is also written as an evidence.export directory (export/attempts.jsonl + index.json) so evidence.labels
+    turns the CONFIRMED result into a POSITIVE label in the generated recipe's corpus split."""
     from .attempt import run_attempt
     recipe_path = Path(gen_dir) / "recipe.json"
     recipe = load_recipe(recipe_path)
@@ -209,10 +212,43 @@ def confirm(gen_dir: Path, proposal_rel: str, run_id: str, artifacts_root: Path)
     r = run_attempt(recipe_path, REPO_ROOT / proposal_rel, run_id, artifacts_root=artifacts_root,
                     finding_id=recipe.data["finding_id"])
     ref = r["evidence_manifest_ref"] or {}
+    _export_attempt(Path(artifacts_root) / run_id, r, recipe.data)
     return {"verdict": r["verdict"], "reason_code": r["reason_code"], "attempt_id": r["attempt_id"],
             "manifest_valid": bool(ref.get("valid")), "manifest": ref.get("path"),
             "confirmed": r["verdict"] == "CONFIRMED", "gen_id": Path(gen_dir).name,
-            "category": gen["corpus"]["category"]}
+            "category": gen["corpus"]["category"], "export": str(Path(artifacts_root) / run_id / "export")}
+
+
+def _export_attempt(run_dir: Path, result: Dict[str, Any], recipe: Dict[str, Any]) -> None:
+    """Write a one-attempt evidence.export directory for the confirm run (same shape as evidence.export),
+    plus a minimal scan/findings.shared.jsonl so evidence.labels can read the finding's source_id / build_id
+    (the confirm run has no scanner stage of its own)."""
+    from agent.records import ATTEMPT_RESULT_FIELDS
+    from agent.scan import build_id as _build_id
+    run_dir = Path(run_dir)
+    gen = recipe.get("generation") or {}
+    sha = (gen.get("inferences") or {}).get("source_sha256") or ""
+    source_id = "sha256:" + sha if sha else UNKNOWN_SOURCE
+    solc = recipe.get("target", {}).get("solc") or "0.8.28"
+    scan = run_dir / "scan"
+    scan.mkdir(parents=True, exist_ok=True)
+    (scan / "findings.shared.jsonl").write_text(
+        json.dumps({"finding_id": result["finding_id"], "source_id": source_id,
+                    "build_id": _build_id(source_id, solc)}) + "\n", encoding="utf-8")
+    out = run_dir / "export"
+    out.mkdir(parents=True, exist_ok=True)
+    ar = {k: result.get(k) for k in ATTEMPT_RESULT_FIELDS}
+    with (out / "attempts.jsonl").open("w", encoding="utf-8", newline="\n") as fh:
+        fh.write(json.dumps(ar) + "\n")
+    ref = result.get("evidence_manifest_ref") or {}
+    sidecar = {"attempt_id": result["attempt_id"], "finding_id": result["finding_id"],
+               "case_id": recipe.get("case_id"), "family_id": recipe.get("family_id"),
+               "recipe_review_status": (recipe.get("review") or {}).get("status"), "decision": "job",
+               "manifest_path": ref.get("path"), "manifest_valid": ref.get("valid")}
+    index = {"run_id": run_dir.name, "count": 1,
+             "note": "confirm step of a generated recipe; CONFIRMED comes from the pinned original recipe.",
+             "attempts": [sidecar]}
+    (out / "index.json").write_text(json.dumps(index, indent=2, sort_keys=True) + "\n", encoding="utf-8")
 
 
 def accept(gen_dir: Path, seed_runs: List[Path], *, artifacts_root: Path = DEFAULT_ARTIFACTS,
