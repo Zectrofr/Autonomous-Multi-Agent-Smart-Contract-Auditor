@@ -21,6 +21,20 @@ class ProviderTimeout(TimeoutError):
     """The backend did not answer within the remaining time budget."""
 
 
+class PromptTooLarge(ValueError):
+    """The prompt plus the answer budget cannot fit the model's context window. The call is not made: a
+    backend that silently truncates the prompt would drop the format instructions (not retryable)."""
+
+
+# Conservative prompt-size estimate: measured 3.6-4.5 characters per token for qwen2.5-coder prompts with
+# Solidity source (431 earlier prompts); dividing by 3 over-estimates the token count.
+CHARS_PER_TOKEN_ESTIMATE = 3
+
+
+def estimate_tokens(text: str) -> int:
+    return -(-len(text) // CHARS_PER_TOKEN_ESTIMATE)
+
+
 @dataclass
 class Completion:
     text: str
@@ -36,6 +50,7 @@ class Completion:
 
 class Provider:
     name = "base"
+    context_tokens = None     # model context window in tokens, when the backend has a fixed one
 
     def identity(self) -> Dict[str, Any]:
         raise NotImplementedError
@@ -92,7 +107,12 @@ class OllamaProvider(Provider):
             self.host = "http://" + self.host
         self.temperature = temperature
         self.seed = seed
+        self.num_ctx = int(os.environ.get("AMASCA_OLLAMA_NUM_CTX", "8192") or "8192")
         self._digest: Optional[str] = None
+
+    @property
+    def context_tokens(self) -> int:
+        return self.num_ctx
 
     def _requests(self):
         import requests
@@ -116,7 +136,11 @@ class OllamaProvider(Provider):
     def complete(self, system: str, user: str, *, max_tokens: int, timeout_s: float) -> Completion:
         ident = self.identity()
         rq = self._requests()
-        params = {"temperature": self.temperature, "num_predict": max_tokens, "num_ctx": 8192}
+        need = estimate_tokens(system) + estimate_tokens(user) + max_tokens
+        if need > self.num_ctx:
+            raise PromptTooLarge(f"prompt (estimated {need - max_tokens} tokens) + answer budget {max_tokens} "
+                                 f"exceeds the model context num_ctx={self.num_ctx}")
+        params = {"temperature": self.temperature, "num_predict": max_tokens, "num_ctx": self.num_ctx}
         if self.seed is not None:
             params["seed"] = self.seed
         body = {"model": self.model, "stream": False, "options": params,
