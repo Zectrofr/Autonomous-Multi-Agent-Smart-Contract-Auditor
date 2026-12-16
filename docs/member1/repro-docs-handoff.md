@@ -38,7 +38,7 @@ anywhere, so the schema now follows the verifier. Decision text: `docs/interface
 ```
 python -m unittest discover -s tests/integration
 .................
-Ran 17 tests in 1.498s
+Ran 17 tests in 1.482s   (after the rebase)
 OK
 
 python -m unittest discover -s tests/pipeline
@@ -48,7 +48,12 @@ OK
 python -m verification.lock --check
 LOCK OK
 
-python -m unittest discover -s tests/blockchain        (host mode, no AMASCA_REQUIRE_TOOLCHAIN)
+python -m unittest discover -s tests/data              (after the rebase on cced990)
+Ran 190 tests in 15.194s
+OK (skipped=1)
+
+python -m unittest discover -s tests/blockchain        (host mode, no AMASCA_REQUIRE_TOOLCHAIN; before the rebase,
+                                                        which changed no file under verification/ or tests/blockchain)
 Ran 193 tests in 395.744s
 OK (skipped=6)
 ```
@@ -68,8 +73,8 @@ Smoke and demo commands (details in `docs/toolchain.md` section 4):
 - `python -m pipeline.batch --run-id repro-dry --dry-run`: 40 would run, 102 skipped unaccepted (same as
   `verifier-labels-handoff.md`).
 - Not run here (Docker, Ollama not started; no GPU jobs): container isolation, Slither image build, Ollama warm-up,
-  `pipeline.run`, the batch itself, retrain, funnel (needs the corpus); `tests/agents`, `tests/data`, `tests/ml`
-  were not re-run (no file they test changed, except `tests/data` gained Mythril tests on `main` in PR #46).
+  `pipeline.run`, the batch itself, retrain, funnel (needs the corpus); `tests/agents` and `tests/ml` were not
+  re-run (no file they test changed).
 
 ## Limitations
 
