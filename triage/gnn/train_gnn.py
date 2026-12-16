@@ -45,7 +45,8 @@ def coverage(data, graphs) -> Dict[str, dict]:
 def train_and_evaluate(findings, data, meta, source_families, graphs, seeds: Sequence[int],
                        ks: Sequence[int] = ml_data.DEFAULT_KS, min_labels: int = ml_data.DEFAULT_MIN_LABELS,
                        epochs: int = 60, hidden: int = 32, batch_size: int = 32, lr: float = 0.005,
-                       stats_by: str = "family", threads: int = 1, meta_features: str = "base"):
+                       stats_by: str = "family", threads: int = 1, meta_features: str = "base",
+                       extra_stats=None):
     """meta_features "base": base_features only; "encoder": the C1 feature vector (base features plus the
     scanner-rule / category one-hot, vocabulary fit on train findings), so C2 = C1 inputs + slice graph.
     stats_by as in train_xgb (family sizes, or the finding's own source only)."""
@@ -59,6 +60,8 @@ def train_and_evaluate(findings, data, meta, source_families, graphs, seeds: Seq
     torch.set_num_threads(threads)
 
     fstats = family_stats(findings, source_families) if stats_by == "family" else source_stats(findings)
+    if extra_stats and stats_by == "source":
+        fstats.update(extra_stats)   # P5 verifier corpus rows, as in train_xgb
     encoder = FindingEncoder().fit([findings[r["finding_id"]] for r in data["train"]])
     featurise = encoder.transform if meta_features == "encoder" else base_features
     meta_names = encoder.feature_names() if meta_features == "encoder" else BASE_FEATURE_NAMES
