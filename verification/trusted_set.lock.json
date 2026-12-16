@@ -10,7 +10,7 @@
     },
     {
       "path": "evidence/validate.py",
-      "sha256": "e057c0d40ed2313978d22661156085a9478d6a7f1451ac48ec695f1a9429151b"
+      "sha256": "53442be55badef730ab5e7a879b3043a184b70c68465350b95c5d49d68b0ac77"
     },
     {
       "path": "verification/abi.py",
@@ -354,7 +354,7 @@
     },
     {
       "path": "verification/lock.py",
-      "sha256": "b6a6a1ba08ccceaaef69840b55cc54f92e492407e62ce958f6b3ef267dc0877e"
+      "sha256": "d7b1a4bf2c590107c0a58514cb2afcc6eb6f7ba2f54b549d3a35ee55c9ebf487"
     },
     {
       "path": "verification/policy.py",
@@ -386,7 +386,7 @@
     },
     {
       "path": "verification/recipe.py",
-      "sha256": "bb8012783599897cbe356c5d021a4829746f697a686a999c1319f72135354f1f"
+      "sha256": "9040edfa7bd0fb79605a0e6d325adcc5b1fccd8c5e600dea484417aec12733a0"
     },
     {
       "path": "verification/recipes/access-faulty.json",
@@ -437,6 +437,7 @@
       "sha256": "606b5a98f03a48a1ae31e163eed41b19d3142f7a0c238b4693afb5c706b662cf"
     }
   ],
+  "generated": [],
   "hash_algorithm": "sha256",
   "schema": "amasca.trusted-set-lock/v1"
 }
