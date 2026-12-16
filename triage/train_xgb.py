@@ -54,7 +54,8 @@ def _scores(model, x, rows) -> Dict[str, float]:
 
 def train_and_evaluate(findings, data, meta, source_families, seeds: Sequence[int],
                        ks: Sequence[int] = ml_data.DEFAULT_KS, min_labels: int = ml_data.DEFAULT_MIN_LABELS,
-                       grid=GRID, stats_by: str = "family", nthread: int = 1, subsample: float = 1.0):
+                       grid=GRID, stats_by: str = "family", nthread: int = 1, subsample: float = 1.0,
+                       extra_stats=None):
     """Returns (report, {seed: (model, scores)}). Raises InsufficientLabels before any fitting.
 
     stats_by "family" (default) uses unlabeled family sizes; "source" uses the finding's own source only
@@ -63,6 +64,10 @@ def train_and_evaluate(findings, data, meta, source_families, seeds: Sequence[in
     from triage.features import source_stats
     counts = ml_data.check_label_sufficiency(data, min_labels)
     fstats = family_stats(findings, source_families) if stats_by == "family" else source_stats(findings)
+    if extra_stats and stats_by == "source":
+        # P5 verifier corpus rows: the table holds only the tested finding of a corpus source, so its source size
+        # is the scan record's finding count (what a single-contract run computes), given by the caller.
+        fstats.update(extra_stats)
     train_labeled = [r for r in data["train"] if r["label"] is not None]
     val_labeled = [r for r in data["validation"] if r["label"] is not None]
     # Vocabulary from training findings only (labeled or not: no label is read here).

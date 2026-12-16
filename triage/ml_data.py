@@ -299,27 +299,46 @@ def mean_std(values: List[Optional[float]]):
 
 def load_inputs(findings_path, labels_path, splits_path, source_families_path, meta_path=None,
                 label_sources: Sequence[str] = DEFAULT_LABEL_SOURCES, benchmark_unmatched: str = "exclude",
-                label_merge=None):
+                label_merge=None, extra=None):
     """Read every input once and return (findings, data, meta, report, input_hashes).
 
     label_merge: optional callable (labels, findings, source_families, family_splits) -> (labels, report), applied
     to the {finding_id: 0/1} map before the split assembly (P5 verifier-label merge); its report is returned under
-    "merge". Splits and the leak check are unchanged."""
+    "merge". Splits and the leak check are unchanged.
+    extra: optional {"findings_path", "source_families", "meta_path"} (P5 verifier corpus rows): Finding records
+    added to the table (a finding_id already in it, or a source mapped to another family, is refused), placed in
+    their family's split by the same assembly, so check_no_test_leak covers them."""
     findings = load_findings(read_jsonl(findings_path))
+    extra_findings = {}
+    if extra is not None:
+        extra_findings = load_findings(read_jsonl(extra["findings_path"]))
+        clash = set(extra_findings) & set(findings)
+        if clash:
+            raise ValueError(f"extra finding {sorted(clash)[0]} is already in the findings table")
+        findings.update(extra_findings)
     labels, label_report = load_labels(read_jsonl(labels_path), label_sources, benchmark_unmatched)
     label_report["label_sources"] = list(parse_label_sources(label_sources))
     label_report["benchmark_unmatched"] = benchmark_unmatched
     family_splits = load_family_splits(read_json(splits_path))
     source_families = load_source_families(read_json(source_families_path))
+    if extra is not None:
+        for sid, fam in extra["source_families"].items():
+            if source_families.get(sid, fam) != fam:
+                raise ValueError(f"Source {sid} maps to two families")
+            source_families[sid] = fam
     from triage.features import load_meta
     meta = load_meta(read_jsonl(meta_path)) if meta_path else {}
+    if extra is not None and extra.get("meta_path"):
+        meta.update(load_meta(read_jsonl(extra["meta_path"])))
     report = {"labels": label_report}
     if label_merge is not None:
         labels, report["merge"] = label_merge(labels, findings, source_families, family_splits)
     data, join_report = assemble(findings, labels, source_families, family_splits)
     report["join"] = join_report
     hashes = {name: file_sha256(p) for name, p in (("findings", findings_path), ("labels", labels_path),
-              ("splits", splits_path), ("source_families", source_families_path), ("meta", meta_path)) if p}
+              ("splits", splits_path), ("source_families", source_families_path), ("meta", meta_path),
+              ("verifier_findings", (extra or {}).get("findings_path")), ("verifier_meta", (extra or {}).get("meta_path")))
+              if p}
     return findings, data, meta, report, hashes, source_families
 
 

@@ -120,9 +120,29 @@ def _line_counts(index_path: Path, wanted: set) -> Dict[str, int]:
     return out
 
 
+def _write_source_rows(source_findings: List[dict], doc: Optional[dict], solc: Optional[str],
+                       source_lines: Optional[int], mfh, gfh, report: Counter) -> None:
+    """Meta + slice-graph rows of one source's findings (shared by the benchmark and the verifier corpus rows, so
+    both are featurised by the same code)."""
+    from triage.gnn.json_slice import detector_index, program_from_json, slice_from_detector
+    dets = ((doc or {}).get("results") or {}).get("detectors") or []
+    program = program_from_json(doc) if doc else {"functions": {}}
+    for f in sorted(source_findings, key=lambda r: r["finding_id"]):
+        _, i = detector_index(f["scanner"][0]["raw_record_ref"])
+        det = dets[i] if i < len(dets) else None
+        mfh.write(json.dumps(detector_meta(f["finding_id"], det, solc, source_lines), sort_keys=True) + "\n")
+        try:
+            graph = slice_from_detector(program, det)
+        except Exception as exc:  # noqa: BLE001 - a slice failure is a fallback, counted
+            from triage.gnn.slice_graph import failed_graph
+            graph = failed_graph(f"slice error: {type(exc).__name__}: {exc}")
+        report["graph_extracted" if graph.get("nodes") else "fallback:" + graph.get("error", "empty")] += 1
+        gfh.write(json.dumps({"finding_id": f["finding_id"], "graph": graph}, sort_keys=True) + "\n")
+
+
 def build_inputs(label_dir: Path, scan_dirs: Sequence[Path], index_path: Path, out_dir: Path) -> dict:
     """Write inputs/meta.jsonl and inputs/graphs.jsonl.gz; return counts (fallback reasons per source dataset)."""
-    from triage.gnn.json_slice import detector_index, load_doc, program_from_json, slice_from_detector
+    from triage.gnn.json_slice import detector_index, load_doc
     from triage.ml_data import read_jsonl
     findings = read_jsonl(label_dir / "findings.jsonl")
     sids = {f["source_id"] for f in findings}
@@ -141,21 +161,29 @@ def build_inputs(label_dir: Path, scan_dirs: Sequence[Path], index_path: Path, o
             raw = next((d / raw_rel for d in scan_dirs if (d / raw_rel).is_file()), None)
             doc = load_doc(raw) if raw else None
             report["sources_raw_found" if doc else "sources_raw_missing"] += 1
-            dets = ((doc or {}).get("results") or {}).get("detectors") or []
-            program = program_from_json(doc) if doc else {"functions": {}}
             solc = (results.get(sid) or {}).get("compiler")
             report["sources_with_compiler" if solc else "sources_without_compiler"] += 1
-            for f in sorted(by_source[sid], key=lambda r: r["finding_id"]):
-                _, i = detector_index(f["scanner"][0]["raw_record_ref"])
-                det = dets[i] if i < len(dets) else None
-                mfh.write(json.dumps(detector_meta(f["finding_id"], det, solc, lines.get(sid)), sort_keys=True) + "\n")
-                try:
-                    graph = slice_from_detector(program, det)
-                except Exception as exc:  # noqa: BLE001 - a slice failure is a fallback, counted
-                    from triage.gnn.slice_graph import failed_graph
-                    graph = failed_graph(f"slice error: {type(exc).__name__}: {exc}")
-                report["graph_extracted" if graph.get("nodes") else "fallback:" + graph.get("error", "empty")] += 1
-                gfh.write(json.dumps({"finding_id": f["finding_id"], "graph": graph}, sort_keys=True) + "\n")
+            _write_source_rows(by_source[sid], doc, solc, lines.get(sid), mfh, gfh, report)
+    return dict(report)
+
+
+def build_extra_inputs(extra: dict, out_dir: Path) -> dict:
+    """Verifier corpus rows (triage.p5_corpus_rows): write inputs/verifier-findings.jsonl, verifier-meta.jsonl and
+    verifier-graphs.jsonl.gz with the benchmark featurisation (_write_source_rows). Each row carries its own scan
+    context (raw Slither doc path, scan compiler, index line count), resolved and sha-checked by the resolver."""
+    from triage.gnn.json_slice import load_doc
+    out_dir.mkdir(parents=True, exist_ok=True)
+    report = Counter()
+    rows = sorted(extra["rows"], key=lambda r: r["finding"]["finding_id"])
+    with open(out_dir / "verifier-findings.jsonl", "w", encoding="utf-8", newline="\n") as ffh:
+        for r in rows:
+            ffh.write(json.dumps(r["finding"], sort_keys=True) + "\n")
+    with open(out_dir / "verifier-meta.jsonl", "w", encoding="utf-8", newline="\n") as mfh, \
+            gzip.open(out_dir / "verifier-graphs.jsonl.gz", "wt", encoding="utf-8") as gfh:
+        for r in rows:
+            doc = load_doc(Path(r["raw_doc"])) if r.get("raw_doc") else None
+            report["sources_raw_found" if doc else "sources_raw_missing"] += 1
+            _write_source_rows([r["finding"]], doc, r.get("compiler"), r.get("source_lines"), mfh, gfh, report)
     return dict(report)
 
 
@@ -262,8 +290,16 @@ def _git_head() -> Optional[str]:
 def run(run_id: str, models_root: Path, label_dir: Path, scan_dirs: Sequence[Path], index_path: Path,
         splits_path: Path, seeds=(0, 1, 2), epochs: int = 30, n_boot: int = 1000, threads: int = 4,
         settings: Sequence[str] = tuple(SETTINGS), log=print, label_merge=None,
-        manifest_extra: Optional[dict] = None, schema: str = MANIFEST_SCHEMA) -> dict:
+        manifest_extra: Optional[dict] = None, schema: str = MANIFEST_SCHEMA, extra_rows: Optional[dict] = None,
+        dry_run: bool = False) -> dict:
     """Train and evaluate every setting; write <models_root>/<run_id>/manifest.json.
+
+    extra_rows (P5 retrain): verifier corpus rows from triage.p5_corpus_rows.resolve ({"rows": [...]}); each row's
+    Finding is featurised with the benchmark code (build_extra_inputs) and added to the findings table in its corpus
+    family / split before the assembly (check_no_test_leak covers it). A row whose slice graph could not be extracted
+    keeps its label for C1 but is withheld from C2 training / selection (counted in the manifest); it stays in the
+    shared evaluation pools. dry_run: build the inputs and the per-setting label assembly, write the manifest
+    (schema unchanged, "dry_run": true), no model is fitted.
 
     label_merge (P5 retrain): passed to ml_data.load_inputs, merges extra labels into the benchmark labels before
     the split assembly. manifest_extra: extra top-level manifest fields. schema: the manifest schema (P5 candidates
@@ -290,12 +326,34 @@ def run(run_id: str, models_root: Path, label_dir: Path, scan_dirs: Sequence[Pat
     paths = {"findings": label_dir / "findings.jsonl", "labels": label_dir / "labels.jsonl",
              "labels_meta": label_dir / "labels-meta.jsonl", "source_families": label_dir / "source-families.json",
              "splits": splits_path, "meta": inputs / "meta.jsonl", "graphs": inputs / "graphs.jsonl.gz"}
+    extra, extra_stats, c2_withheld, extra_build = None, None, set(), None
+    if extra_rows and extra_rows.get("rows"):
+        extra_build = build_extra_inputs(extra_rows, inputs)
+        log(f"verifier corpus rows: {len(extra_rows['rows'])}, inputs {extra_build}")
+        extra_graphs = {r["finding_id"]: r["graph"] for r in ml_data.read_jsonl(inputs / "verifier-graphs.jsonl.gz")}
+        overlap = set(extra_graphs) & set(graphs)
+        if overlap:
+            raise ValueError(f"verifier corpus rows repeat benchmark findings (e.g. {sorted(overlap)[0]})")
+        graphs.update(extra_graphs)
+        c2_withheld = {fid for fid, g in extra_graphs.items() if not g.get("nodes")}
+        extra = {"findings_path": inputs / "verifier-findings.jsonl",
+                 "source_families": {r["finding"]["source_id"]: r["family_id"] for r in extra_rows["rows"]},
+                 "meta_path": inputs / "verifier-meta.jsonl"}
+        extra_stats = {r["finding"]["source_id"]: {"sources": 1, "findings": r["source_findings"]}
+                       for r in extra_rows["rows"]}
+        paths.update(verifier_findings=extra["findings_path"], verifier_meta=extra["meta_path"],
+                     verifier_graphs=inputs / "verifier-graphs.jsonl.gz")
     manifest = {"schema": schema, "run_id": run_id,
                 "created_utc": _dt.datetime.now(_dt.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
                 "code_commit": _git_head(), "command": " ".join(sys.argv),
                 "input_paths": {k: str(v) for k, v in paths.items()},
                 "input_sha256": {k: ml_data.file_sha256(v) for k, v in paths.items()},
                 "scan_dirs": [str(d) for d in scan_dirs], "input_build": build,
+                **({"verifier_input_build": extra_build,
+                    "verifier_rows_c2_withheld": {"count": len(c2_withheld), "finding_ids": sorted(c2_withheld),
+                                                  "reason": "no slice graph extracted (metadata fallback only)"}}
+                   if extra else {}),
+                **({"dry_run": True} if dry_run else {}),
                 "label_sources": ["verifier", "benchmark"], "seeds": list(seeds), "ks": list(KS),
                 "stats_by": STATS_BY, "threads": threads, "n_boot": n_boot,
                 "bootstrap": "families resampled with replacement within each pool, same resamples for every "
@@ -312,11 +370,18 @@ def run(run_id: str, models_root: Path, label_dir: Path, scan_dirs: Sequence[Pat
         ts = time.time()
         findings, data, meta, input_report, _, source_families = ml_data.load_inputs(
             paths["findings"], paths["labels"], splits_path, paths["source_families"], paths["meta"],
-            "verifier,benchmark", mode, label_merge=label_merge)
+            "verifier,benchmark", mode, label_merge=label_merge, extra=extra)
         entry = {"benchmark_unmatched": mode, "label_report": input_report,
                  "label_counts": ml_data.label_counts(data), "models": {}, "metrics": {}}
         manifest["settings"][setting] = entry
         log(f"[{setting}] label counts {entry['label_counts']}")
+        if extra_rows is not None:
+            entry["training_input"] = training_input_report(data, set(extra_rows.get("finding_ids", ())),
+                                                            c2_withheld)
+        if dry_run:
+            entry["trained"] = False
+            entry["refusal"] = "dry run: no model fitted"
+            continue
         try:
             ml_data.check_label_sufficiency(data)
         except ml_data.InsufficientLabels as exc:
@@ -327,7 +392,8 @@ def run(run_id: str, models_root: Path, label_dir: Path, scan_dirs: Sequence[Pat
         entry["trained"] = True
         out = root / setting
         rx, fx = train_xgb.train_and_evaluate(findings, data, meta, source_families, seeds, KS,
-                                              stats_by=STATS_BY, nthread=threads, subsample=0.8)
+                                              stats_by=STATS_BY, nthread=threads, subsample=0.8,
+                                              extra_stats=extra_stats)
         (out / "xgb").mkdir(parents=True)
         for seed, (model, scores) in fx.items():
             model.save_model(str(out / "xgb" / f"model-seed{seed}.json"))
@@ -340,9 +406,11 @@ def run(run_id: str, models_root: Path, label_dir: Path, scan_dirs: Sequence[Pat
                                   "sha256": {f"seed{s}": ml_data.file_sha256(out / "xgb" / f"model-seed{s}.json") for s in fx}}
         log(f"[{setting}] xgb done in {time.time() - ts:.0f}s")
         tg = time.time()
-        rg, fg = train_gnn.train_and_evaluate(findings, data, meta, source_families, graphs, seeds, KS,
+        data_gnn = data if not c2_withheld else {
+            s: [dict(r, label=None) if r["finding_id"] in c2_withheld else r for r in rows] for s, rows in data.items()}
+        rg, fg = train_gnn.train_and_evaluate(findings, data_gnn, meta, source_families, graphs, seeds, KS,
                                               epochs=epochs, stats_by=STATS_BY, threads=threads,
-                                              meta_features="encoder")
+                                              meta_features="encoder", extra_stats=extra_stats)
         (out / "gnn").mkdir(parents=True)
         for seed, (model, scores) in fg.items():
             torch.save(model.state_dict(), out / "gnn" / f"model-seed{seed}.pt")
@@ -359,7 +427,7 @@ def run(run_id: str, models_root: Path, label_dir: Path, scan_dirs: Sequence[Pat
     if manifest["settings"].get("unmatched_excluded", {}).get("trained") is False and \
             manifest["settings"].get(PIPELINE_SETTING, {}).get("trained"):
         manifest["settings"]["unmatched_excluded"]["evaluation_only"] = evaluate_positive_recall(
-            paths, splits_path, datasets, manifest, root, n_boot, label_merge)
+            paths, splits_path, datasets, manifest, root, n_boot, label_merge, extra)
     pm = manifest["settings"].get(PIPELINE_SETTING, {})
     if pm.get("trained"):
         manifest["pipeline_model"] = {
@@ -373,6 +441,32 @@ def run(run_id: str, models_root: Path, label_dir: Path, scan_dirs: Sequence[Pat
     (root / "manifest.json").write_text(json.dumps(manifest, indent=1, sort_keys=True), encoding="utf-8")
     log(f"manifest: {root / 'manifest.json'}")
     return manifest
+
+
+def training_input_report(data, verifier_fids: set, c2_withheld: set = frozenset()) -> dict:
+    """Labelled rows per split and label value, by origin (benchmark table vs verifier corpus row), for C1 and C2.
+    verifier_fids: finding ids of the verifier corpus rows; c2_withheld: those withheld from C2 (no slice graph)."""
+    out = {}
+    for model in ("C1", "C2"):
+        per = {}
+        for split, rows in data.items():
+            c = Counter()
+            for r in rows:
+                if r["label"] is None:
+                    continue
+                if model == "C2" and r["finding_id"] in c2_withheld:
+                    c["verifier_skipped_no_graph"] += 1
+                    continue
+                origin = "verifier" if r["finding_id"] in verifier_fids else "benchmark"
+                c[f"{origin}:{'POSITIVE' if r['label'] == 1 else 'NEGATIVE'}"] += 1
+            per[split] = {k: c.get(k, 0) for k in ("benchmark:POSITIVE", "benchmark:NEGATIVE", "verifier:POSITIVE",
+                                                    "verifier:NEGATIVE")}
+            if model == "C2":
+                per[split]["verifier_skipped_no_graph"] = c.get("verifier_skipped_no_graph", 0)
+        out[model] = per
+    out["note"] = ("benchmark NEGATIVE = BENCHMARK_UNMATCHED counted as 0 under the setting; verifier NEGATIVE = "
+                   "APPROVED NEGATIVE_SCOPE; UNLABELED is never a row label. The test split is evaluation only.")
+    return out
 
 
 def _write_scores(path: Path, scores: Dict[str, float]) -> None:
@@ -401,7 +495,8 @@ def evaluate_setting(findings, data, meta, datasets, fx, fg, seeds, n_boot) -> d
     return out
 
 
-def evaluate_positive_recall(paths, splits_path, datasets, manifest, root, n_boot, label_merge=None) -> dict:
+def evaluate_positive_recall(paths, splits_path, datasets, manifest, root, n_boot, label_merge=None,
+                             extra=None) -> dict:
     """unmatched_excluded has POSITIVE only (no negatives in any split): PR-AUC and precision are undefined, but
     recall@k of the positives and unknown@k are computable for rankers trained elsewhere (unmatched_as_0) and the
     baselines; BENCHMARK_UNMATCHED rows stay in the pool as unknown."""
@@ -409,7 +504,7 @@ def evaluate_positive_recall(paths, splits_path, datasets, manifest, root, n_boo
     from triage import ml_data
     findings, data, meta, _, _, source_families = ml_data.load_inputs(
         paths["findings"], paths["labels"], splits_path, paths["source_families"], paths["meta"],
-        "verifier,benchmark", "exclude", label_merge=label_merge)
+        "verifier,benchmark", "exclude", label_merge=label_merge, extra=extra)
     out = {"note": "models trained in unmatched_as_0; evaluated with BENCHMARK_UNMATCHED as unknown"}
     seeds = manifest["seeds"]
     for name, rows in pools(findings, data, datasets).items():

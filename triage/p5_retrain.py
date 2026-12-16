@@ -19,7 +19,16 @@ Verifier label snapshot (evidence/labels.py): <dir>/labels.jsonl (ReviewedLabel 
     dropped too, so it stays unknown) and counted;
   * a verifier label overrides the benchmark label of the same finding_id (counted: same value / changed value);
   * joins are by finding_id only. A verifier label whose finding_id is not in the benchmark findings table (case /
-    fixture runs produce their own findings) cannot join a training row; it is counted with that reason.
+    fixture runs produce their own findings) cannot join a training row; it is counted with that reason;
+  * a verifier label of a GENERATED recipe (finding_id `gen:...`) is resolved by triage.p5_corpus_rows to the exact
+    corpus scan Finding the verifier tested (decisions -> sha-checked recipe -> scan record by build sha256 -> the one
+    finding on the tested function and category); that Finding is featurised with the benchmark code and added as a
+    labelled row in its corpus family / split (train or validation; test-split labels never become rows). Labels
+    that do not resolve are counted with their reason.
+
+    python -m triage.p5_retrain --run-id RUN --verifier-labels DIR --dry-run [--compare-manifest M]
+builds the inputs and the label assembly of every setting (no model fitted), writes training-input.json and, with
+--compare-manifest, compares input sha256 and label counts with an earlier run (e.g. p5-retrain-v3).
 The snapshot's labels.jsonl sha256 must equal the one declared in its manifest.json (refused otherwise); the version and
 sha256 are written into the models manifest (`label_snapshot`) and from there into the registry.
 """
@@ -145,9 +154,12 @@ def verifier_labels(records: Sequence[dict]) -> Tuple[Dict[str, int], dict]:
     return labels, out
 
 
-def make_merge(ver: Dict[str, int], conflicts: Sequence[str]):
-    """label_merge for ml_data.load_inputs: verifier labels over the benchmark labels (see module docstring)."""
+def make_merge(ver: Dict[str, int], conflicts: Sequence[str], corpus: Optional[dict] = None):
+    """label_merge for ml_data.load_inputs: verifier labels over the benchmark labels (see module docstring).
+    corpus: triage.p5_corpus_rows.resolve output; a generated label joins the corpus finding it maps to."""
     conflicts = set(conflicts)
+    mapping = (corpus or {}).get("mapping") or {}
+    gen_reasons = (corpus or {}).get("not_joined") or {}
 
     def merge(bench: Dict[str, int], findings: Dict[str, dict], source_families: Dict[str, str],
               family_splits: Dict[str, str]):
@@ -155,15 +167,21 @@ def make_merge(ver: Dict[str, int], conflicts: Sequence[str]):
         rep = Counter()
         by_split = Counter()
         not_joined: List[str] = []
-        for fid in sorted(ver):
-            value = ver[fid]
+        reasons = Counter()
+        by_split_value = Counter()
+        for label_fid in sorted(ver):
+            value = ver[label_fid]
+            fid = mapping.get(label_fid, label_fid)
             if fid not in findings:
                 rep["not_joined"] += 1
-                not_joined.append(fid)
+                not_joined.append(label_fid)
+                reasons[gen_reasons.get(label_fid, NOT_IN_TABLE)] += 1
                 continue
             rep["joined"] += 1
+            rep["joined_generated" if label_fid in mapping else "joined_benchmark_table"] += 1
             split = family_splits.get(source_families.get(findings[fid]["source_id"]))
             by_split[split or "no_split"] += 1
+            by_split_value[f"{split or 'no_split'}:{'POSITIVE' if value == 1 else 'NEGATIVE_SCOPE'}"] += 1
             if fid in bench:
                 if bench[fid] == value:
                     rep["override_same_value"] += 1
@@ -179,10 +197,16 @@ def make_merge(ver: Dict[str, int], conflicts: Sequence[str]):
                 rep["conflict_dropped_benchmark_label"] += 1
             rep["conflicts_in_table" if fid in findings else "conflicts_not_in_table"] += 1
         report = {"verifier_labels": len(ver), "joined": rep.get("joined", 0), "not_joined": rep.get("not_joined", 0),
-                  "not_joined_reasons": {NOT_IN_TABLE: rep.get("not_joined", 0)} if not_joined else {},
+                  "not_joined_reasons": dict(sorted(reasons.items())),
                   "not_joined_examples": not_joined[:EXAMPLES],
+                  "joined_benchmark_table": rep.get("joined_benchmark_table", 0),
+                  "joined_generated_corpus": rep.get("joined_generated", 0),
                   "joined_by_split": {s: by_split.get(s, 0) for s in ("train", "validation", "test", "no_split")},
+                  "joined_by_split_and_value": {f"{s}:{v}": by_split_value.get(f"{s}:{v}", 0)
+                                                for s in ("train", "validation", "test", "no_split")
+                                                for v in ("POSITIVE", "NEGATIVE_SCOPE")},
                   "training_rows_contributed": by_split.get("train", 0),
+                  "validation_rows_contributed": by_split.get("validation", 0),
                   "override_same_value": rep.get("override_same_value", 0),
                   "override_changed_value": rep.get("override_changed_value", 0),
                   "override_changed_by_direction": {k.split(":", 1)[1]: v for k, v in rep.items()
@@ -196,29 +220,85 @@ def make_merge(ver: Dict[str, int], conflicts: Sequence[str]):
 
 # ------------------------------------------------------------------ run
 
+def resolve_corpus(snap: dict, ver: Dict[str, int], verifier_dir: Path, label_dir: Path, splits_path: Path,
+                   corpus_scan_dir: Path, index_path: Path, recipe_roots: Sequence[Path]) -> dict:
+    """triage.p5_corpus_rows.resolve with the benchmark finding ids and the frozen family splits."""
+    from triage import p5_corpus_rows
+    from triage.ml_data import load_family_splits, read_json, read_jsonl
+    bench_ids = {f["finding_id"] for f in read_jsonl(Path(label_dir) / "findings.jsonl")}
+    return p5_corpus_rows.resolve(snap["records"], ver, verifier_dir, scan_dir=corpus_scan_dir,
+                                  index_path=index_path, family_splits=load_family_splits(read_json(splits_path)),
+                                  bench_finding_ids=bench_ids, recipe_roots=recipe_roots)
+
+
 def run(run_id: str, models_root: Path, label_dir: Path, scan_dirs: Sequence[Path], index_path: Path,
         splits_path: Path, verifier_dir: Optional[Path], seeds=(0, 1, 2), epochs: int = 30, n_boot: int = 1000,
-        threads: int = 4, settings: Sequence[str] = tuple(SETTINGS), log=print) -> dict:
-    snapshot, merge, ver_report = None, None, None
+        threads: int = 4, settings: Sequence[str] = tuple(SETTINGS), log=print,
+        corpus_scan_dir: Optional[Path] = None, recipe_roots: Sequence[Path] = (), dry_run: bool = False) -> dict:
+    snapshot, merge, ver_report, corpus = None, None, None, None
     if verifier_dir is not None:
         snap = load_snapshot(verifier_dir)
         ver, ver_report = verifier_labels(snap["records"])
-        merge = make_merge(ver, ver_report["conflicting_finding_ids"])
         snapshot = snap["info"]
         log(f"verifier snapshot {snapshot['version']} sha256 {snapshot['labels_sha256'][:16]}...: "
-            f"{ver_report['records']} records, {len(ver)} usable labels")
+            f"{ver_report.get('records', 0)} records, {len(ver)} usable labels")
+        corpus = resolve_corpus(snap, ver, Path(verifier_dir), label_dir, splits_path,
+                                Path(corpus_scan_dir) if corpus_scan_dir else Path(scan_dirs[-1]), index_path,
+                                recipe_roots or DEFAULT_RECIPE_ROOTS)
+        log(f"generated-recipe labels -> corpus rows: {json.dumps(corpus['report']['corpus_rows_by_split'])}, "
+            f"not joined {corpus['report']['not_joined']} {json.dumps(corpus['report']['not_joined_reasons'])}")
+        merge = make_merge(ver, ver_report["conflicting_finding_ids"], corpus)
     extra = {"label_snapshot": snapshot, "verifier_label_parse": ver_report, "selection": SELECTION,
+             "verifier_corpus_rows": corpus["report"] if corpus else None,
              "retrain": {"base_run": "triage.p43_train.run (P4.3c settings, splits, seeds, metrics)",
                          "label_merge": "verifier APPROVED POSITIVE/NEGATIVE_SCOPE over benchmark labels by "
                                         "finding_id" if snapshot else "none (benchmark labels only)"},
              "label_sources": ["verifier-snapshot", "benchmark"] if snapshot else ["verifier", "benchmark"]}
     manifest = p43_train.run(run_id, models_root, label_dir, scan_dirs, index_path, splits_path, seeds, epochs,
                              n_boot, threads, settings, log, label_merge=merge, manifest_extra=extra,
-                             schema=MANIFEST_SCHEMA)
+                             schema=MANIFEST_SCHEMA, extra_rows=corpus, dry_run=dry_run)
     root = Path(models_root) / run_id
+    (root / "training-input.json").write_text(json.dumps(training_input_summary(manifest), indent=1, sort_keys=True),
+                                              encoding="utf-8", newline="\n")
     (root / "report.md").write_text(render_report(manifest), encoding="utf-8", newline="\n")
     log(f"report: {root / 'report.md'}")
     return manifest
+
+
+DEFAULT_RECIPE_ROOTS = (p43_train.REPO, Path("C:/MajorProject/AMASCA"))
+
+
+def training_input_summary(manifest: dict) -> dict:
+    """Per setting: labelled rows from the benchmark table vs verifier rows, per split and label value, C1 and C2."""
+    return {"run_id": manifest["run_id"], "dry_run": bool(manifest.get("dry_run")),
+            "label_snapshot": (manifest.get("label_snapshot") or {}).get("version"),
+            "verifier_corpus_rows": manifest.get("verifier_corpus_rows"),
+            "verifier_rows_c2_withheld": manifest.get("verifier_rows_c2_withheld"),
+            "settings": {s: e.get("training_input") for s, e in manifest["settings"].items()},
+            "input_sha256": manifest.get("input_sha256")}
+
+
+def compare_inputs(manifest: dict, reference: dict) -> dict:
+    """Input sha256 and label counts against an earlier manifest (graphs compared on their decompressed content,
+    because the gzip header carries a write time)."""
+    import gzip as _gz
+    import hashlib as _hl
+    out = {"reference_run": reference.get("run_id"), "input_sha256": {}, "label_counts": {}}
+    for k, v in (manifest.get("input_sha256") or {}).items():
+        ref = (reference.get("input_sha256") or {}).get(k)
+        row = {"this": v, "reference": ref, "same": v == ref}
+        if k == "graphs" and v != ref:
+            try:
+                a = _hl.sha256(_gz.decompress(Path(manifest["input_paths"][k]).read_bytes())).hexdigest()
+                b = _hl.sha256(_gz.decompress(Path(reference["input_paths"][k]).read_bytes())).hexdigest()
+                row.update(content_this=a, content_reference=b, same_content=a == b)
+            except (OSError, KeyError) as exc:
+                row["content_check"] = f"not possible: {exc}"
+        out["input_sha256"][k] = row
+    for s, e in manifest["settings"].items():
+        ref = ((reference.get("settings") or {}).get(s) or {}).get("label_counts")
+        out["label_counts"][s] = {"same": e["label_counts"] == ref, "this": e["label_counts"], "reference": ref}
+    return out
 
 
 # ------------------------------------------------------------------ report (P4.3c table format)
@@ -284,7 +364,30 @@ def render_report(manifest: dict) -> str:
                   f"- verifier conflicts (finding excluded) {merge['verifier_conflicts']}, benchmark labels dropped "
                   f"for them {merge['conflict_dropped_benchmark_label']}",
                   f"- **verifier labels contributed {rows} training rows**"
-                  + (" (the trained content is benchmark-only)" if rows == 0 else ""), ""]
+                  + (" (the trained content is benchmark-only)" if rows == 0 else "")
+                  + f"; validation rows {merge.get('validation_rows_contributed', 0)}; joined by split and value "
+                  f"{json.dumps(merge.get('joined_by_split_and_value', {}))}", ""]
+        vc = manifest.get("verifier_corpus_rows")
+        if vc:
+            L += ["### Generated-recipe labels (corpus rows)", "",
+                  f"- generated labels {vc['generated_labels']} {json.dumps(vc['generated_labels_by_value'])}; "
+                  f"corpus rows {vc['corpus_rows']} {json.dumps(vc['corpus_rows_by_split'])}; mapped to an existing "
+                  f"benchmark row {vc['mapped_to_benchmark_row']}; not joined {vc['not_joined']} "
+                  f"{json.dumps(vc['not_joined_reasons'])}",
+                  f"- C2: {(manifest.get('verifier_rows_c2_withheld') or {}).get('count', 0)} rows withheld from "
+                  f"training / selection (no slice graph extracted); they stay in the evaluation pools", ""]
+        L += ["### Training input (labelled rows by origin)", "",
+              "| setting | model | split | benchmark pos | benchmark neg | verifier pos | verifier neg |",
+              "|---|---|---|---|---|---|---|"]
+        for setting, e in manifest["settings"].items():
+            ti = e.get("training_input")
+            if not ti:
+                continue
+            for model in ("C1", "C2"):
+                for split, c in ti[model].items():
+                    L.append(f"| {setting} | {model} | {split} | {c['benchmark:POSITIVE']} | {c['benchmark:NEGATIVE']} "
+                             f"| {c['verifier:POSITIVE']} | {c['verifier:NEGATIVE']} |")
+        L.append("")
     L += ["## Settings", "", "| setting | ml_data mode | train pos / neg | validation pos / neg | test pos / neg | "
           "trained |", "|---|---|---|---|---|---|"]
     for setting, e in manifest["settings"].items():
@@ -324,14 +427,32 @@ def main(argv=None) -> int:
     ap.add_argument("--boot", type=int, default=1000)
     ap.add_argument("--threads", type=int, default=4)
     ap.add_argument("--settings", nargs="+", default=list(SETTINGS), choices=list(SETTINGS))
+    ap.add_argument("--corpus-scan-dir", default=str(CORPUS / "scan"),
+                    help="corpus scan dir (results.jsonl + raw/) for generated-recipe labels")
+    ap.add_argument("--recipe-roots", nargs="+", default=[str(r) for r in DEFAULT_RECIPE_ROOTS],
+                    help="roots for recipe paths when the evidence copy is not readable (sha256 checked)")
+    ap.add_argument("--dry-run", action="store_true", help="inputs + label assembly only, no model fitted")
+    ap.add_argument("--compare-manifest", default=None, help="earlier models manifest to compare inputs with")
     a = ap.parse_args(argv)
     p43_train.low_priority(a.threads)
 
     def log(msg):
         print(f"{_dt.datetime.now().strftime('%H:%M:%S')} {msg}", flush=True)
-    run(a.run_id, Path(a.models_root), Path(a.labels_dir), [Path(d) for d in a.scan_dirs], Path(a.index),
-        Path(a.splits), Path(a.verifier_labels) if a.verifier_labels else None, tuple(a.seeds), a.epochs, a.boot,
-        a.threads, a.settings, log)
+    m = run(a.run_id, Path(a.models_root), Path(a.labels_dir), [Path(d) for d in a.scan_dirs], Path(a.index),
+            Path(a.splits), Path(a.verifier_labels) if a.verifier_labels else None, tuple(a.seeds), a.epochs, a.boot,
+            a.threads, a.settings, log, corpus_scan_dir=Path(a.corpus_scan_dir),
+            recipe_roots=[Path(r) for r in a.recipe_roots], dry_run=a.dry_run)
+    root = Path(a.models_root) / a.run_id
+    print(json.dumps(training_input_summary(m)["settings"], indent=1, sort_keys=True))
+    if a.compare_manifest:
+        cmp = compare_inputs(m, json.loads(Path(a.compare_manifest).read_text(encoding="utf-8")))
+        (root / "compare-inputs.json").write_text(json.dumps(cmp, indent=1, sort_keys=True), encoding="utf-8",
+                                                  newline="\n")
+        for k, r in cmp["input_sha256"].items():
+            extra = f" (decompressed content same: {r['same_content']})" if "same_content" in r else ""
+            print(f"input {k}: {'same' if r['same'] else 'differs'} as {cmp['reference_run']}{extra}")
+        for s, r in cmp["label_counts"].items():
+            print(f"label counts {s}: {'same' if r['same'] else 'differ'} as {cmp['reference_run']}")
     return 0
 
 
