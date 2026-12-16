@@ -417,16 +417,16 @@ def generate(source_text: str, category: str, flagged_fn: str, contract: str, *,
     """Build (and persist) a generated recipe + original + control for one contract, or raise GeneratorSkip."""
     if category not in TEMPLATE:
         raise GeneratorSkip("UNSUPPORTED_CATEGORY", category)
-    source_text = source_text.replace("\r\n", "\n").replace("\r", "\n")
+    # The original source is written byte-for-byte (newline="" disables translation) so its sha256 equals
+    # the scanned contract's source_id: the generated recipe joins by source sha256, never by name.
     sha = hashlib.sha256(source_text.encode("utf-8")).hexdigest()
     gen_id = "gen-" + sha[:16]
     out_dir = Path(out_root) / gen_id
     solc = _choose_solc(scan_compiler, pragma)
 
-    # write the original source first so compile_contract reads a file under the data dir
     out_dir.mkdir(parents=True, exist_ok=True)
     original = out_dir / "original.sol"
-    with open(original, "w", encoding="utf-8", newline="\n") as fh:
+    with open(original, "w", encoding="utf-8", newline="") as fh:
         fh.write(source_text)
     src_rel = _rel_or_abs(original)   # out_root outside the repo (tests) -> absolute posix
     try:
@@ -446,7 +446,7 @@ def generate(source_text: str, category: str, flagged_fn: str, contract: str, *,
     patched, diff, changed = build_control(source_text, category, contract, flagged_base, inf)
     control = out_dir / "control.sol"
     control_rel = _rel_or_abs(control)
-    with open(control, "w", encoding="utf-8", newline="\n") as fh:
+    with open(control, "w", encoding="utf-8", newline="") as fh:
         fh.write(patched)
     try:
         compile_contract(control, contract, solc)

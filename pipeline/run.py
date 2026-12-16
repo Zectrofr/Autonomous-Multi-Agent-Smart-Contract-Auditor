@@ -121,7 +121,7 @@ def _job_failed(store: J.JobStore, job: Dict[str, Any], exc: BaseException) -> N
 def run(contract: Path, *, run_id: str, top_k: int = 5, provider=None, stages=None,
         artifacts_root: Optional[Path] = None, budget: Optional[Dict[str, Any]] = None,
         solc: Optional[str] = None, max_retries: int = 1, targets=None,
-        registry_dir: Optional[Path] = None) -> Dict[str, Any]:
+        registry_dir: Optional[Path] = None, generate: bool = True) -> Dict[str, Any]:
     stages = stages or RealStages()
     r = Runner(run_id, artifacts_root or DEFAULT_ARTIFACTS)
     if (r.run_dir / "report.json").exists():
@@ -160,6 +160,18 @@ def run(contract: Path, *, run_id: str, top_k: int = 5, provider=None, stages=No
             validate_proposal("Finding", f)
         write_canonical(r.run_dir / "scan" / "findings.json", scan["internal"])   # read by agent.report
         write_jsonl(r.run_dir / "scan" / "findings.shared.jsonl", shared)
+    # ---- generate: a fallback recipe for findings with no case recipe (join by source sha256) -----
+    generation_info: Dict[str, Any] = {"generated": [], "skips": {}, "attempted": []}
+    gen_fn = getattr(stages, "generate_recipes", None)
+    if generate and gen_fn is not None and shared:
+        try:
+            ginfo = gen_fn(contract, shared, ctx["targets"], ctx["solc"], ctx["source_id"])
+            ctx["targets"] = list(ctx["targets"]) + ginfo["targets"]
+            generation_info = ginfo["info"]
+        except Exception as exc:  # noqa: BLE001 - never crash the run; recorded as unknown
+            generation_info["error"] = f"{type(exc).__name__}: {str(exc)[:500]}"
+    ctx["generation"] = generation_info
+
     internal = {f["finding_id"]: f for f in (scan or {}).get("internal", [])}
     meta = {fid: {"impact": (f["scanner"].get("impact") or ""), "confidence": (f["scanner"].get("confidence") or ""),
                   "solc_version": ctx.get("solc")} for fid, f in internal.items()}
@@ -188,9 +200,12 @@ def run(contract: Path, *, run_id: str, top_k: int = 5, provider=None, stages=No
         for rank, f in enumerate(ordered, start=1):
             t = match(f, idx)
             e = {"finding_id": f["finding_id"], "rank": rank, "score": scores[f["finding_id"]],
-                 "case_id": t.case_id if t else None}
+                 "case_id": t.case_id if t else None, "recipe_kind": t.kind if t else None}
             if t is None:
-                e.update(decision="unsupported", note=f"no approved target for category {f['category']} on this source")
+                reason = (f"no approved target for category {f['category']} on this source"
+                          + ("; " + ctx["generation"]["skips"][f["category"]]["reason"]
+                             if f["category"] in ctx.get("generation", {}).get("skips", {}) else ""))
+                e.update(decision="unsupported", note=reason)
             elif t.case_id in taken:
                 e.update(decision="not_scheduled", note=f"same target and property as {taken[t.case_id]}")
             elif len(taken) >= top_k:
@@ -284,7 +299,8 @@ def run(contract: Path, *, run_id: str, top_k: int = 5, provider=None, stages=No
 
     # ---- report ------------------------------------------------------------------------------
     report = r.stage("report", lambda: write_report(r, contract, src, scan, ranker, summary, attempt_checks,
-                                                    provider, top_k, int((time.perf_counter() - t_run) * 1000)))
+                                                    provider, top_k, int((time.perf_counter() - t_run) * 1000),
+                                                    ctx.get("generation")))
     if report is None:
         return {"run_id": run_id, "stages": r.stages}
     # Add the report stage's own record and rewrite (its timing covers the first write).
@@ -311,12 +327,13 @@ def _outcome(row: Dict[str, Any]) -> Dict[str, Any]:
 
 
 def write_report(r: Runner, contract: Path, src, scan, ranker, summary, attempt_checks, provider, top_k: int,
-                 total_ms: int) -> Dict[str, Any]:
+                 total_ms: int, generation: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
     rows = []
     for row in (summary or {}).get("rows", []):
         rows.append({"rank": row["rank"], "finding_id": row["finding_id"], "score": row["score"],
                      "category": row["category"], "scanner": row["scanner"], "check": row.get("check"),
-                     "decision": row["decision"], "case_id": row.get("case_id"), "job_id": row.get("job_id"),
+                     "decision": row["decision"], "case_id": row.get("case_id"),
+                     "recipe_kind": row.get("recipe_kind"), "job_id": row.get("job_id"),
                      "job_state": row.get("job_state"), "tries": row.get("tries"), "note": row.get("note"),
                      "outcome": _outcome(row)})
     ident = None
@@ -336,6 +353,7 @@ def write_report(r: Runner, contract: Path, src, scan, ranker, summary, attempt_
         "stage_ms": stage_ms, "total_ms_before_report": total_ms,
         "findings": len((scan or {}).get("shared", [])),
         "jobs": (summary or {}).get("jobs"),
+        "generation": generation or {"generated": [], "skips": {}},
         "rows": rows,
         "attempt_result_schema": attempt_checks,
         "components": sorted(p.name for p in r.run_dir.iterdir() if p.is_dir()) if r.run_dir.is_dir() else [],
@@ -385,12 +403,20 @@ def render_markdown(rep: Dict[str, Any]) -> str:
         if s["stage"] == "evidence" and s.get("status") == "ok":
             note = f"registry records {s.get('records')}, verify ok={s.get('registry_ok')}"
         L.append(f"| {s['stage']} | {s['status']} | {s['ms']} | {str(note).replace('|', '/')[:300]} |")
-    L += ["", "## Findings", "", "| rank | finding | scanner/check | category | score | decision | outcome |",
-          "|---|---|---|---|---|---|---|"]
+    gen = rep.get("generation") or {}
+    if gen.get("generated") or gen.get("skips"):
+        L += ["", "## Generated recipes", ""]
+        for g in gen.get("generated", []):
+            L.append(f"- {g['category']}: `{g['gen_id']}` ({g['review_status']}), {g['changed_lines']} control lines")
+        for cat, sk in (gen.get("skips") or {}).items():
+            L.append(f"- {cat}: no recipe ({sk.get('reason')}: {str(sk.get('detail'))[:120]})")
+    L += ["", "## Findings", "",
+          "| rank | finding | scanner/check | category | score | decision | kind | outcome |",
+          "|---|---|---|---|---|---|---|---|"]
     for row in rep["rows"]:
         L.append(f"| {row['rank']} | `{row['finding_id']}` | {row['scanner']}/{row['check'] or '-'} | {row['category']} | "
                  f"{row['score']} | {row['decision']}{' (' + row['case_id'] + ')' if row['case_id'] else ''} | "
-                 f"{row['outcome']['label']} |")
+                 f"{row.get('recipe_kind') or '-'} | {row['outcome']['label']} |")
     bad = [a for a in rep["attempt_result_schema"] if not a["schema_ok"]]
     L += ["", f"AttemptResult schema check: {len(rep['attempt_result_schema']) - len(bad)} ok, {len(bad)} failed."]
     return "\n".join(L) + "\n"
@@ -410,6 +436,8 @@ def build_parser() -> argparse.ArgumentParser:
     ap.add_argument("--solc", default=None)
     ap.add_argument("--xgb-dir", type=Path, default=None)
     ap.add_argument("--artifacts-root", type=Path, default=None)
+    ap.add_argument("--no-generate", dest="generate", action="store_false", default=True,
+                    help="do not try the recipe generator for findings with no case recipe")
     return ap
 
 
@@ -427,7 +455,8 @@ def main(argv=None) -> int:
     provider = make_provider(a.provider, a.model, seed=a.seed) if a.provider == "ollama" else make_provider(a.provider, a.model)
     rep = run(a.contract, run_id=run_id, top_k=a.top_k, provider=provider, stages=RealStages(a.xgb_dir, (a.artifacts_root or DEFAULT_ARTIFACTS) / "models"),
               artifacts_root=a.artifacts_root,
-              budget={"max_tries": a.max_tries, "time_s": a.time_s, "max_tokens": a.max_tokens}, solc=a.solc)
+              budget={"max_tries": a.max_tries, "time_s": a.time_s, "max_tokens": a.max_tokens}, solc=a.solc,
+              generate=a.generate)
     root = a.artifacts_root or DEFAULT_ARTIFACTS
     print(render_markdown(rep) if "rows" in rep else json.dumps(rep, indent=2))
     print(f"report: {root / run_id / 'report.md'}")

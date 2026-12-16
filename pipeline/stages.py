@@ -120,6 +120,52 @@ class RealStages:
         return {"status": status, "error": error, "scanner": rec, "solc": solc,
                 "internal": internal, "shared": shared}
 
+    # ---- generate (fallback recipe when no case recipe matches) ----------------------------
+    def generate_recipes(self, contract: Path, shared: List[Dict[str, Any]], existing_targets,
+                         solc: str, source_id: str) -> Dict[str, Any]:
+        """For each generator-eligible finding category with no matching approved target, try to build a
+        generated recipe (verification.generate) and add it as a target. Returns {"targets", "info"}; a
+        category that cannot be generated records its machine-readable skip reason. Never raises for one
+        finding: a failure is a recorded skip, not a crash."""
+        from verification import generate as G
+        from agent.targets import generated_target, source_id as tsid
+        have = {(t.source_id, t.category) for t in existing_targets}
+        text = Path(contract).read_text(encoding="utf-8", errors="replace")
+        new_targets, info = [], {"generated": [], "skips": {}, "attempted": []}
+        done = set()
+        for f in shared:
+            cat = f["category"] if f["category"] in G.TEMPLATE else None
+            if cat is None or (source_id, cat) in have or cat in done:
+                continue
+            done.add(cat)
+            loc = f.get("location") or {}
+            contract_name = loc.get("contract")
+            fn = (loc.get("function") or "").split("(")[0].split(".")[-1]
+            info["attempted"].append({"finding_id": f["finding_id"], "category": cat})
+            if not contract_name or not fn:
+                info["skips"][cat] = {"reason": "FLAGGED_FUNCTION_NOT_FOUND",
+                                      "detail": f"finding has no contract/function: {loc}"}
+                continue
+            fids = sorted({g["finding_id"] for g in shared if g["category"] == cat})
+            try:
+                res = G.generate(text, cat, fn, contract_name, source_id=source_id, split="unassigned",
+                                 finding_ids=fids, scan_compiler=solc)
+            except G.GeneratorSkip as exc:
+                info["skips"][cat] = {"reason": exc.code, "detail": exc.detail}
+                continue
+            except Exception as exc:  # noqa: BLE001 - recorded skip, never a crash
+                info["skips"][cat] = {"reason": "GENERATOR_ERROR", "detail": f"{type(exc).__name__}: {exc}"[:300]}
+                continue
+            t = generated_target(res.recipe_path)
+            if t is None or t.source_id != source_id:
+                info["skips"][cat] = {"reason": "SOURCE_SHA_MISMATCH",
+                                      "detail": f"generated source {getattr(t, 'source_id', None)} != {source_id}"}
+                continue
+            new_targets.append(t)
+            info["generated"].append({"gen_id": res.gen_id, "category": cat, "recipe": _rel(res.recipe_path),
+                                      "changed_lines": res.changed_lines, "review_status": t.review_status})
+        return {"targets": new_targets, "info": info}
+
     # ---- features -------------------------------------------------------------------------
     def features(self, shared: List[Dict[str, Any]], meta: Dict[str, Dict[str, Any]]) -> Dict[str, List[float]]:
         from triage.features import base_features
