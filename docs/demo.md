@@ -184,6 +184,13 @@ original, and contributes exactly one POSITIVE training label (in the recipe's c
 is written by `accept`; on a fresh clone `lock --check` reports a pinned generated file it does not have as
 "absent data", not a failure.
 
+Note: `accept` rewrites `verification/trusted_set.lock.json` (adds the recipe to its `generated` section) and
+marks `artifacts/generated/gen-167d247b3072f3dd/recipe.json` AUTO_VALIDATED. For the scripted run above the lock was
+backed up and restored, and the accepted recipe was then replaced by a fresh UNREVIEWED copy. While an accepted
+generated recipe sits in `artifacts/generated/` and the committed lock does not list it,
+`tests/blockchain/test_p13_integrity.py` (lock vs `build_lock()`) fails. That is local data, not a code fault.
+Commit a lock change only when you mean to.
+
 ---
 
 ## What each demo shows
