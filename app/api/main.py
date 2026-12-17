@@ -6,7 +6,7 @@ from pathlib import Path
 from typing import Any, Dict
 
 from fastapi import Body, FastAPI, HTTPException
-from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, StreamingResponse
+from fastapi.responses import Response, FileResponse, HTMLResponse, JSONResponse, PlainTextResponse, StreamingResponse
 
 from app import __version__
 from . import audit, config as C, readers, runs
@@ -89,6 +89,21 @@ def create_app() -> FastAPI:
     @app.get("/api/runs/{run_id}")
     def run_detail(run_id: str):
         return runs.detail(run_id) or _404("run")
+
+    @app.get("/api/runs/{run_id}/report.md")
+    def run_report_md(run_id: str):
+        text = runs.report_md(run_id)
+        if text is None:
+            _404("report.md")
+        return PlainTextResponse(text, media_type="text/markdown; charset=utf-8")
+
+    @app.get("/api/runs/{run_id}/evidence.zip")
+    def run_evidence_zip(run_id: str):
+        data = runs.evidence_zip(run_id)
+        if data is None:
+            _404("run")
+        return Response(data, media_type="application/zip",
+                        headers={"Content-Disposition": f'attachment; filename="{run_id}-evidence.zip"'})
 
     @app.get("/api/runs/{run_id}/source")
     def run_source(run_id: str):

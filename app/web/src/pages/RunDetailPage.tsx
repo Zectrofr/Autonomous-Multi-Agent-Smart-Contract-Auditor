@@ -5,6 +5,7 @@ import {
   ArrowLeft,
   BadgeCheck,
   FileJson,
+  Download,
   FileText,
   Fingerprint,
   ListOrdered,
@@ -22,6 +23,7 @@ import {
   HashChip,
   JsonViewer,
   KpiCard,
+  Markdown,
   KpiGrid,
   NotAvailable,
   PageHeader,
@@ -38,7 +40,9 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } f
 import { SimpleTooltip } from "@/components/ui/tooltip";
 import {
   api,
+  ApiError,
   useManifest,
+  useReportMd,
   useRegistry,
   useRun,
   useRunAttempts,
@@ -78,6 +82,11 @@ export default function RunDetailPage() {
               <Link to={`/audit?replay=${encodeURIComponent(runId)}`}>
                 <PlayCircle aria-hidden /> Replay in Audit
               </Link>
+            </Button>
+            <Button variant="outline" asChild>
+              <a href={`/api/runs/${encodeURIComponent(runId)}/evidence.zip`} download>
+                <Download aria-hidden /> Download evidence
+              </a>
             </Button>
             <Button variant="secondary" onClick={() => setReportOpen(true)} disabled={!run}>
               <FileText aria-hidden /> Open report
@@ -348,7 +357,7 @@ function FindingsPanel({ run, onSelectAttempt }: { run: RunView; onSelectAttempt
       header: "Finding",
       accessor: (r) => r.finding_id,
       cell: (r) => (
-        <div className="flex min-w-[180px] max-w-[280px] flex-col gap-0.5">
+        <div className="flex min-w-[160px] max-w-[240px] flex-col gap-0.5 2xl:max-w-[300px]">
           <span className="break-all font-mono text-[13px] text-fg">{r.finding_id}</span>
           <span className="text-xs text-fg-subtle">
             {r.category ?? "no category"} · {r.scanner ?? "no scanner"}
@@ -370,7 +379,7 @@ function FindingsPanel({ run, onSelectAttempt }: { run: RunView; onSelectAttempt
       header: "Test status",
       accessor: (r) => r.test_status,
       cell: (r) => (
-        <div className="flex min-w-[200px] max-w-[320px] flex-col gap-0.5 text-sm">
+        <div className="flex min-w-[180px] max-w-[260px] flex-col gap-0.5 text-sm 2xl:max-w-[360px]">
           <span className="text-fg-muted">{r.test_status ?? "not available"}</span>
           {typeof r.note === "string" ? <span className="line-clamp-2 text-xs text-fg-subtle">{r.note}</span> : null}
         </div>
@@ -381,16 +390,22 @@ function FindingsPanel({ run, onSelectAttempt }: { run: RunView; onSelectAttempt
       header: "Outcome",
       accessor: (r) => r.outcome?.verdict ?? null,
       cell: (r) => (
-        <VerdictBadge
-          verdict={r.outcome?.verdict}
-          execution_status={r.outcome?.execution_status}
-          reason_code={r.outcome?.reason_code}
-          testStatus={r.test_status}
-          size="sm"
-        />
+        <div className="flex flex-col items-start gap-1">
+          <VerdictBadge
+            verdict={r.outcome?.verdict}
+            execution_status={r.outcome?.execution_status}
+            reason_code={r.outcome?.reason_code}
+            testStatus={r.test_status}
+            size="sm"
+          />
+          {typeof r.tries === "number" ? (
+            <span className="tabular text-xs text-fg-subtle">
+              {formatInt(r.tries)} {r.tries === 1 ? "try" : "tries"}
+            </span>
+          ) : null}
+        </div>
       ),
     },
-    { id: "tries", header: "Tries", align: "right", accessor: (r) => r.tries, mono: true },
     {
       id: "case",
       header: "Recipe / case",
@@ -719,9 +734,21 @@ function RegistryPanel({ runId, verify }: { runId: string; verify: VerifyMutatio
       cell: (r) => <span className="block min-w-[180px] max-w-[260px] break-all font-mono text-[13px]">{str(r.finding_id) ?? "not available"}</span>,
     },
     { id: "block", header: "Block", align: "right", accessor: (r) => r.block, mono: true },
-    { id: "report", header: "Report hash", sortable: false, cell: (r) => <HashChip value={r.report_hash} head={6} tail={4} /> },
-    { id: "manifest", header: "Manifest sha256", sortable: false, cell: (r) => <HashChip value={r.manifest_sha256} head={6} tail={4} /> },
-    { id: "tx", header: "Transaction", sortable: false, cell: (r) => <HashChip value={r.tx} head={6} tail={4} /> },
+    {
+      id: "hashes",
+      header: "Report hash / manifest sha256 / transaction",
+      sortable: false,
+      cell: (r) => (
+        <div className="grid grid-cols-[72px_auto] items-center gap-x-2 gap-y-1 text-xs">
+          <span className="text-fg-subtle">report</span>
+          <HashChip value={r.report_hash} head={8} tail={6} />
+          <span className="text-fg-subtle">manifest</span>
+          <HashChip value={r.manifest_sha256} head={8} tail={6} />
+          <span className="text-fg-subtle">tx</span>
+          <HashChip value={r.tx} head={8} tail={6} />
+        </div>
+      ),
+    },
     {
       id: "checks",
       header: "Recorded checks",
@@ -802,7 +829,7 @@ function RegistryPanel({ runId, verify }: { runId: string; verify: VerifyMutatio
               {typeof result.status === "string" ? <span className="text-xs text-fg-subtle">status {result.status}</span> : null}
               {typeof result.exit_code === "number" ? <span className="text-xs text-fg-subtle">exit code {result.exit_code}</span> : null}
               {Array.isArray(result.records) ? (
-                <span className="text-xs text-fg-subtle">{formatInt(result.records.length)} records checked</span>
+                <span className="text-xs text-fg-subtle">{formatInt(result.records.length)} {result.records.length === 1 ? "record" : "records"} checked</span>
               ) : null}
             </div>
             {typeof result.command === "string" ? <code className="break-all text-xs text-fg-subtle">{result.command}</code> : null}
@@ -861,59 +888,34 @@ function RegistryPanel({ runId, verify }: { runId: string; verify: VerifyMutatio
 
 function ReportDialog({ run, open, onOpenChange }: { run: RunView; open: boolean; onOpenChange: (o: boolean) => void }) {
   const r = run.report;
+  const md = useReportMd(open ? run.runId : undefined);
+  const missingMd = md.error instanceof ApiError && md.error.status === 404;
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-w-5xl">
         <DialogHeader>
           <DialogTitle>Run report: {run.runId}</DialogTitle>
           <DialogDescription>
-            The run's report.json as written by the pipeline
-            {run.sources.length ? (
-              <>
-                {" "}
-                (<code className="break-all font-mono text-xs">{String(run.sources[0])}</code>)
-              </>
-            ) : null}
-            .
+            The run's report.md as written by the pipeline (<code className="break-all font-mono text-xs">artifacts/{run.runId}/report.md</code>).
           </DialogDescription>
         </DialogHeader>
-        {str(r.disclaimer) ? (
-          <p className="rounded-md border border-border bg-surface-2/50 px-4 py-3 text-sm text-fg-muted">{str(r.disclaimer)}</p>
-        ) : null}
-        <div className="overflow-x-auto rounded-md border border-border">
-          <table className="w-full min-w-[640px] text-sm">
-            <thead className="bg-surface-2">
-              <tr className="text-left">
-                <th className="eyebrow px-3 py-2">Rank</th>
-                <th className="eyebrow px-3 py-2">Finding</th>
-                <th className="eyebrow px-3 py-2">Category</th>
-                <th className="eyebrow px-3 py-2 text-right">Ranking score</th>
-                <th className="eyebrow px-3 py-2">Outcome</th>
-              </tr>
-            </thead>
-            <tbody>
-              {run.rows.map((row) => (
-                <tr key={row.finding_id} className="border-t border-border/60">
-                  <td className="tabular px-3 py-1.5">{row.rank ?? ""}</td>
-                  <td className="break-all px-3 py-1.5 font-mono text-[13px]">{row.finding_id}</td>
-                  <td className="px-3 py-1.5">{row.category ?? "not available"}</td>
-                  <td className="tabular px-3 py-1.5 text-right">{formatScore(row.score)}</td>
-                  <td className="px-3 py-1.5">
-                    <VerdictBadge
-                      verdict={row.outcome?.verdict}
-                      execution_status={row.outcome?.execution_status}
-                      reason_code={row.outcome?.reason_code}
-                      testStatus={row.test_status}
-                      size="sm"
-                      noTooltip
-                    />
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-        <JsonViewer data={r} rootLabel="report.json" expandDepth={1} maxHeight={420} />
+        {md.isPending ? (
+          <SkeletonBlock lines={10} />
+        ) : missingMd ? (
+          <p className="rounded-md border border-dashed border-unknown/60 bg-unknown/5 px-4 py-3 text-sm text-unknown-fg">
+            report.md is not available for this run. The report.json view below is what the run wrote.
+          </p>
+        ) : md.isError ? (
+          <ErrorState compact title="Could not load report.md" error={md.error} onRetry={() => void md.refetch()} />
+        ) : (
+          <Markdown source={md.data ?? ""} />
+        )}
+        <details className="text-sm" open={missingMd}>
+          <summary className="cursor-pointer text-fg-subtle hover:text-fg">report.json</summary>
+          <div className="mt-2">
+            <JsonViewer data={r} rootLabel="report.json" expandDepth={1} maxHeight={420} />
+          </div>
+        </details>
       </DialogContent>
     </Dialog>
   );

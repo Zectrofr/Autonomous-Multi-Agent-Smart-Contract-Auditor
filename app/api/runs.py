@@ -64,12 +64,14 @@ def summary(d: Path) -> Optional[Dict[str, Any]]:
     events = d / "console-events.jsonl"
     if rep is None and not events.is_file():
         return None
+    req = _safe_json(d / "console-request.json") if (d / "console-request.json").is_file() else None
+    stub = req.get("stub") if isinstance(req, dict) else None   # None: not a console run (no request record)
     if rep is None:
-        req = _safe_json(d / "console-request.json") or {}
+        req = req or {}
         return {"run_id": d.name, "written_at": req.get("requested_at"), "contract_path": req.get("contract_path"),
                 "contract_sha256": None, "model": req.get("model"), "provider": req.get("provider"),
                 "verdict_counts": None, "stage_ms_total": None, "has_report": False, "console": True,
-                "findings": None, "stage_status": None}
+                "findings": None, "stage_status": None, "stub": stub}
     c = rep.get("contract") or {}
     sid = c.get("source_id") or ""
     stages = rep.get("stages") or []
@@ -80,7 +82,7 @@ def summary(d: Path) -> Optional[Dict[str, Any]]:
             "model": prov.get("model_id"), "provider": prov.get("provider"),
             "verdict_counts": verdict_counts(rep["rows"]), "stage_ms_total": sum(ms) if ms else None,
             "has_report": True, "console": events.is_file(), "findings": rep.get("findings"),
-            "stage_status": {s.get("stage"): s.get("status") for s in stages}}
+            "stage_status": {s.get("stage"): s.get("status") for s in stages}, "stub": stub}
 
 
 def list_runs() -> List[Dict[str, Any]]:
@@ -110,9 +112,11 @@ def detail(run_id: str) -> Optional[Dict[str, Any]]:
     if d is None:
         return None
     ctx = Ctx()
+    req = ctx.load(d / "console-request.json") if (d / "console-request.json").is_file() else None
+    stub = req.get("stub") if isinstance(req, dict) else None
     rep = ctx.load(d / "report.json")
     if rep is None:
-        return ctx.wrap({"run_id": run_id, "report": None, "stages": [], "has_report": False})
+        return ctx.wrap({"run_id": run_id, "report": None, "stages": [], "has_report": False, "stub": stub})
     t0 = None
     stages = []
     for s in rep.get("stages") or []:
@@ -123,7 +127,15 @@ def detail(run_id: str) -> Optional[Dict[str, Any]]:
                        "started_at": s.get("started_at"), "note": s.get("note"), "error": s.get("error"),
                        "detail": stage_detail(s),
                        "offset_ms": int((st - t0).total_seconds() * 1000) if st and t0 else None})
-    return ctx.wrap({"run_id": run_id, "report": rep, "stages": stages, "has_report": True})
+    return ctx.wrap({"run_id": run_id, "report": rep, "stages": stages, "has_report": True, "stub": stub})
+
+
+def report_md(run_id: str) -> Optional[str]:
+    """Text of the run's report.md, or None when the run or the file is absent (not available)."""
+    d = run_dir(run_id)
+    if d is None or not (d / "report.md").is_file():
+        return None
+    return (d / "report.md").read_text(encoding="utf-8", errors="replace")
 
 
 # ------------------------------------------------------------------------------------------- source
@@ -365,7 +377,8 @@ def replay(run_id: str) -> Optional[Dict[str, Any]]:
     ev_path = d / "console-events.jsonl"
     if ev_path.is_file():
         ctx.sources.append(C.show(ev_path))
-        return ctx.wrap({"run_id": run_id, "timing_source": "console-events.jsonl", "events": read_events(ev_path)})
+        return ctx.wrap({"run_id": run_id, "timing_source": "console-events.jsonl",
+                         "events": _with_file_attempts(d, read_events(ev_path), ctx)})
     rep = ctx.load(d / "report.json")
     if rep is None:
         return ctx.wrap({"run_id": run_id, "timing_source": None, "events": []})
@@ -414,6 +427,41 @@ def replay(run_id: str) -> Optional[Dict[str, Any]]:
     return ctx.wrap({"run_id": run_id, "timing_source": "report.json stages (started_at + ms)", "events": events})
 
 
+def _with_file_attempts(d: Path, events: List[Dict[str, Any]], ctx: Ctx) -> List[Dict[str, Any]]:
+    """The live stream sends attempts from verification/*/attempt_result.json; console-events.jsonl holds only the
+    runner's events. Attempts not in the file are added at their file time (offset from the first event)."""
+    have = {e.get("attempt_id") for e in events if e.get("type") == "attempt"}
+    first = next((e for e in events if e.get("t")), None)
+    t0 = parse_ts(first.get("t")) if first else None
+    if t0 is None:
+        return events
+    base = int(first.get("offset_ms") or 0)
+    extra = []
+    for ap in sorted(glob.glob(str(d / "verification" / "*" / "attempt_result.json"))):
+        name = Path(ap).parent.name
+        if name in have:
+            continue
+        res = ctx.load(Path(ap)) or {}
+        aid = res.get("attempt_id") or name
+        if aid in have:
+            continue
+        m = TRY_RE.match(aid)
+        mt = _dt.datetime.fromtimestamp(os.path.getmtime(ap), _dt.timezone.utc)
+        off = max(0, int((mt - t0).total_seconds() * 1000) + base)
+        extra.append({"type": "attempt", "job_id": m.group("job") if m else None, "attempt_id": aid,
+                      "try": int(m.group("n")) if m else None, "verdict": res.get("verdict"),
+                      "execution_status": res.get("execution_status"), "reason_code": res.get("reason_code"),
+                      "offset_ms": off, "time_source": "attempt_result.json modification time", "t": _iso(mt)})
+    if not extra:
+        return events
+    out = list(events)
+    for a in sorted(extra, key=lambda e: e["offset_ms"]):
+        pos = next((i for i, e in enumerate(out) if e.get("type") == "done"
+                    or (isinstance(e.get("offset_ms"), (int, float)) and e["offset_ms"] > a["offset_ms"])), len(out))
+        out.insert(pos, a)
+    return out
+
+
 def read_events(path: Path, start: int = 0) -> List[Dict[str, Any]]:
     out = []
     try:
@@ -428,3 +476,30 @@ def read_events(path: Path, start: int = 0) -> List[Dict[str, Any]]:
             except ValueError:
                 continue
     return out
+
+
+ZIP_MAX_FILE = 20 * 1024 * 1024
+
+
+def evidence_zip(run_id: str) -> Optional[bytes]:
+    """Zip of the run directory as written by the pipeline (report, jobs, agent tries, verifier evidence,
+    registry). Files over ZIP_MAX_FILE are left out and listed in ZIP_SKIPPED.txt."""
+    import io
+    import zipfile
+    d = run_dir(run_id)
+    if d is None:
+        return None
+    buf = io.BytesIO()
+    skipped = []
+    with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as zf:
+        for f in sorted(d.rglob("*")):
+            if not f.is_file():
+                continue
+            rel = f.relative_to(d).as_posix()
+            if f.stat().st_size > ZIP_MAX_FILE:
+                skipped.append(f"{rel}\t{f.stat().st_size} bytes")
+                continue
+            zf.write(f, f"{run_id}/{rel}")
+        if skipped:
+            zf.writestr(f"{run_id}/ZIP_SKIPPED.txt", "files over the size limit, not included:\n" + "\n".join(skipped) + "\n")
+    return buf.getvalue()

@@ -141,11 +141,11 @@ function VerdictCard({
             ) : null}
           </div>
         </div>
-        <dl className="grid shrink-0 grid-cols-2 gap-x-6 gap-y-2 text-sm">
+        <dl className="grid min-w-0 max-w-[720px] shrink grid-cols-2 gap-x-8 gap-y-3 text-sm">
           {meta.map((m) => (
             <div key={m.label} className="flex min-w-0 flex-col">
               <dt className="text-xs text-fg-subtle">{m.label}</dt>
-              <dd className="max-w-[260px] truncate text-fg">{m.value}</dd>
+              <dd className="min-w-0 break-all text-fg">{m.value}</dd>
             </div>
           ))}
         </dl>
@@ -219,7 +219,7 @@ function FindingsTable({
       header: "Finding id",
       accessor: (r) => r.finding_id,
       cell: (r) => (
-        <span className="block max-w-[180px] truncate font-mono text-sm 2xl:max-w-[280px]" title={r.finding_id}>
+        <span className="block min-w-[160px] max-w-[220px] break-all font-mono text-sm 2xl:max-w-[340px]" title={r.finding_id}>
           {r.finding_id}
         </span>
       ),
@@ -258,7 +258,7 @@ function FindingsTable({
       header: "Test status",
       accessor: (r) => r.test_status,
       cell: (r) => (
-        <span className="block max-w-[150px] truncate text-sm text-fg-muted 2xl:max-w-[280px]" title={r.test_status ?? undefined}>
+        <span className="block min-w-[160px] max-w-[240px] text-sm text-fg-muted 2xl:max-w-[360px]" title={r.test_status ?? undefined}>
           {r.test_status ?? "not recorded"}
         </span>
       ),

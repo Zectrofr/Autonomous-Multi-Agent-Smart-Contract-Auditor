@@ -89,7 +89,12 @@ export function describeVerdict(input: {
           : "";
     return {
       kind: "no-violation",
-      label: "No violation established",
+      label:
+        reason_code === "EVIDENCE_INCOMPLETE"
+          ? "Unconfirmed: evidence incomplete"
+          : reason_code === "EVIDENCE_CONTRADICTION"
+            ? "Unconfirmed: evidence contradictory"
+            : "No violation established",
       explanation: `No violation was established within the budget. This is not a safety claim.${extra}`,
     };
   }

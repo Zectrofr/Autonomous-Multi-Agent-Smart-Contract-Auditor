@@ -1,60 +1,41 @@
 /**
- * Normalisers for the run endpoints. The API wraps some payloads
- * (`/runs/{id}` -> {report, stages}, `/runs/{id}/attempts` -> {attempts}); these
- * helpers accept either the wrapped or the flat shape so pages stay tolerant.
+ * View model for the Run detail page, built from GET /api/runs/{id} and /attempts.
  */
-import type { Attempt, RunReport, RunRow, RunStage } from "./api";
+import type { Attempt, AttemptsResponse, RunDetailResponse, RunReport, RunRow, RunStageDetail } from "./api";
 
 type Obj = Record<string, unknown>;
 
 const isObj = (v: unknown): v is Obj => typeof v === "object" && v !== null && !Array.isArray(v);
 
-export interface RunStageView extends RunStage {
-  offset_ms?: number | null;
-  detail?: Obj | null;
-}
+export type RunStageView = RunStageDetail;
 
 export interface RunView {
   runId: string;
-  report: RunReport & Obj;
+  report: RunReport;
   stages: RunStageView[];
   rows: RunRow[];
   sources: unknown[];
   missing: string[];
 }
 
-export function normaliseRun(data: unknown, runId: string): RunView | null {
-  if (!isObj(data)) return null;
-  const report = (isObj(data.report) ? data.report : data) as RunReport & Obj;
-  const stagesRaw = Array.isArray(data.stages) ? data.stages : Array.isArray(report.stages) ? report.stages : [];
+/** Null when the run has no report.json yet. */
+export function normaliseRun(data: RunDetailResponse | undefined, runId: string): RunView | null {
+  if (!data?.report) return null;
+  const report = data.report;
   return {
-    runId: String(report.run_id ?? data.run_id ?? runId),
+    runId: report.run_id ?? data.run_id ?? runId,
     report,
-    stages: stagesRaw as RunStageView[],
+    stages: data.stages ?? [],
     rows: Array.isArray(report.rows) ? report.rows : [],
-    sources: Array.isArray(data.sources) ? data.sources : [],
-    missing: Array.isArray(data.missing) ? (data.missing as unknown[]).filter((m): m is string => typeof m === "string") : [],
+    sources: data.sources ?? [],
+    missing: data.missing ?? [],
   };
 }
 
-export interface AttemptView extends Attempt {
-  label?: string | null;
-  feedback?: string | null;
-  verifier_ms?: number | null;
-  prompt_tokens?: number | null;
-  completion_tokens?: number | null;
-  oracle_id?: string | null;
-  manifest_sha256?: string | null;
-  has_manifest?: boolean | null;
-  property_id?: string | null;
-  proposal_description?: string | null;
-  proposal_author?: string | null;
-}
+export type AttemptView = Attempt;
 
-export function normaliseAttempts(data: unknown): AttemptView[] {
-  if (Array.isArray(data)) return data as AttemptView[];
-  if (isObj(data) && Array.isArray(data.attempts)) return data.attempts as AttemptView[];
-  return [];
+export function normaliseAttempts(data: AttemptsResponse | undefined): AttemptView[] {
+  return data?.attempts ?? [];
 }
 
 /** Reads a nested string field, or null. */

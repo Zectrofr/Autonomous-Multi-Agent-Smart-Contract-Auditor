@@ -103,11 +103,11 @@ export interface ReplayPlayer {
   position: number;
   playing: boolean;
   speed: ReplaySpeed;
-  /** Virtual clock (ms since first event, at original pace). */
+  /** Virtual clock (ms since run start, at original pace). */
   elapsedMs: number;
-  /** Offset of the last event (ms since first event). */
+  /** Offset of the last event (ms since run start). */
   totalMs: number;
-  /** Per-event offsets in ms from the first event (same order as input). */
+  /** Per-event offsets in ms from the run start (same order as input). */
   offsets: number[];
   finished: boolean;
   play: () => void;
@@ -122,24 +122,19 @@ export interface ReplayPlayer {
 export interface ReplayOptions {
   /** Start playing as soon as events are available. Default false. */
   autoPlay?: boolean;
-  /**
-   * Unit of the `t` field. "auto" (default): epoch milliseconds when t > 1e11,
-   * otherwise seconds (epoch or relative).
-   */
-  timeUnit?: "auto" | "s" | "ms";
 }
 
-function toOffsets(events: ConsoleEvent[], unit: ReplayOptions["timeUnit"]): number[] {
-  if (events.length === 0) return [];
-  const ts = events.map((e) => (typeof e.t === "number" && Number.isFinite(e.t) ? e.t : NaN));
-  const first = ts.find((t) => !Number.isNaN(t));
-  if (first === undefined) return events.map(() => 0);
-  const factor = unit === "ms" ? 1 : unit === "s" ? 1000 : first > 1e11 ? 1 : 1000;
+/**
+ * Per-event offsets (ms from run start): `offset_ms` when recorded, else the ISO `t` relative to the
+ * first event. Monotonic: an event without a usable time inherits its predecessor's offset.
+ */
+function toOffsets(events: ConsoleEvent[]): number[] {
+  const ts = events.map((e) => Date.parse(e.t));
+  const first = ts.find((t) => Number.isFinite(t));
   let last = 0;
-  // Offsets are monotonic: an event without a usable t inherits its predecessor's offset.
-  return ts.map((t) => {
-    if (Number.isNaN(t)) return last;
-    last = Math.max(last, (t - first) * factor);
+  return events.map((e, i) => {
+    const o = typeof e.offset_ms === "number" ? e.offset_ms : first !== undefined && Number.isFinite(ts[i]) ? ts[i] - first : null;
+    if (o !== null) last = Math.max(last, o);
     return last;
   });
 }
@@ -150,7 +145,7 @@ function toOffsets(events: ConsoleEvent[], unit: ReplayOptions["timeUnit"]): num
  */
 export function useReplayPlayer(events: ConsoleEvent[] | undefined, opts: ReplayOptions = {}): ReplayPlayer {
   const list = useMemo(() => events ?? [], [events]);
-  const offsets = useMemo(() => toOffsets(list, opts.timeUnit ?? "auto"), [list, opts.timeUnit]);
+  const offsets = useMemo(() => toOffsets(list), [list]);
   const totalMs = offsets.length ? offsets[offsets.length - 1] : 0;
 
   const [elapsedMs, setElapsedMs] = useState(0);

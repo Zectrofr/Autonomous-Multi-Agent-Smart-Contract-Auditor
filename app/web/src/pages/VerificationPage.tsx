@@ -156,13 +156,14 @@ function CasesPanel({ data, cases, note }: { data: Verification; cases: Verifica
     return [c.case_id, c.class, c.reviewer, c.description].some((v) => typeof v === "string" && v.toLowerCase().includes(q));
   });
 
+  const cm = data.case_manifest;
   const columns: Column<VerificationCase>[] = [
     {
       id: "case",
       header: "Case",
       accessor: (c) => c.case_id,
       cell: (c) => (
-        <div className="flex min-w-[190px] max-w-[260px] flex-col gap-0.5">
+        <div className="flex min-w-[160px] max-w-[240px] flex-col gap-0.5">
           <span className="font-mono text-[13.5px] text-fg">{c.case_id}</span>
           <span className="text-xs text-fg-muted">{c.class ?? "class not available"}</span>
           {typeof c.description === "string" ? (
@@ -186,7 +187,7 @@ function CasesPanel({ data, cases, note }: { data: Verification; cases: Verifica
             label={REVIEW_LABEL[c.review_status ?? ""] ?? c.review_status ?? "Unknown"}
             tone={REVIEW_TONE[c.review_status ?? ""] ?? "unknown"}
           />
-          <span className="font-mono text-xs text-fg-subtle">
+          <span className="max-w-[170px] font-mono text-xs text-fg-subtle">
             {c.reviewer ?? "no reviewer"}
             {typeof c.review_date === "string" ? ` · ${c.review_date}` : ""}
           </span>
@@ -195,11 +196,21 @@ function CasesPanel({ data, cases, note }: { data: Verification; cases: Verifica
     },
     {
       id: "trigger",
-      header: "Reference trigger: faulty / patched",
-      title: "Outcome of the reference trigger on the faulty and on the patched fixture",
+      header: (
+        <span className="flex flex-col gap-0.5">
+          <span>Reference trigger: faulty / patched</span>
+          <span className="font-mono text-[12px] normal-case tracking-normal text-fg-subtle">
+            {cm?.run_id ? `run ${cm.run_id}` : "recording run not available"}
+            {cm?.written_at ? ` · ${formatDate(cm.written_at, { dateOnly: true })}` : ""}
+          </span>
+        </span>
+      ),
+      title: cm?.run_id
+        ? `Outcome of the reference trigger on the faulty and on the patched fixture, as recorded by the case manifest run ${cm.run_id} (before review)`
+        : "Outcome of the reference trigger on the faulty and on the patched fixture",
       sortable: false,
       cell: (c) => (
-        <div className="grid min-w-[280px] grid-cols-[52px_1fr] items-center gap-x-2 gap-y-1.5">
+        <div className="grid min-w-[240px] grid-cols-[52px_1fr] items-center gap-x-2 gap-y-1.5">
           <span className="text-xs font-medium text-fg-subtle">faulty</span>
           <SideCell side={c.faulty} />
           <span className="text-xs font-medium text-fg-subtle">patched</span>
@@ -209,7 +220,8 @@ function CasesPanel({ data, cases, note }: { data: Verification; cases: Verifica
     },
     {
       id: "auto",
-      header: "Automated validation",
+      header: "Auto criteria",
+      title: "Automated validation criteria (auto_validation.json)",
       accessor: (c) => (c.auto_validation?.qualifies === null || c.auto_validation?.qualifies === undefined ? null : c.auto_validation.qualifies),
       cell: (c) => {
         const av = c.auto_validation;
@@ -217,16 +229,16 @@ function CasesPanel({ data, cases, note }: { data: Verification; cases: Verifica
         const failed = Array.isArray(av.failed) ? av.failed : [];
         if (av.qualifies) return <StatusPill status="ok" label="meets criteria" tone="accent" />;
         return (
-          <div className="flex max-w-[220px] flex-wrap gap-1">
-            <span className="mr-1 text-xs text-fg-muted">not met:</span>
+          <div className="flex max-w-[150px] flex-col gap-0.5 text-xs" title={failed.join(", ")}>
+            <span className="text-fg-muted">not met:</span>
             {failed.length ? (
               failed.map((f) => (
-                <span key={f} className="rounded-sm border border-border-strong px-1.5 font-mono text-xs text-fg-muted">
-                  {f}
+                <span key={f} className="text-fg-muted before:mr-1 before:text-fg-subtle before:content-['·']">
+                  {f.replace(/_/g, " ")}
                 </span>
               ))
             ) : (
-              <span className="text-xs text-fg-subtle">no criteria listed</span>
+              <span className="text-fg-subtle">no criteria listed</span>
             )}
           </div>
         );
@@ -234,7 +246,8 @@ function CasesPanel({ data, cases, note }: { data: Verification; cases: Verifica
     },
     {
       id: "variants",
-      header: "Variants pinned",
+      header: "Pinned",
+      title: "Paired variants pinned, of those accepted",
       align: "right",
       accessor: (c) => n(c.variants?.pinned),
       cell: (c) =>
@@ -253,7 +266,16 @@ function CasesPanel({ data, cases, note }: { data: Verification; cases: Verifica
     <Panel
       title="Reference cases"
       icon={ShieldCheck}
-      description="Each case runs its reference trigger on the faulty and the patched fixture. The review status comes from case.json; never set from this console."
+      description={
+        <>
+          Each case runs its reference trigger on the faulty and the patched fixture. The trigger outcomes were recorded by the case
+          manifest run{" "}
+          {cm?.run_id ? <span className="font-mono text-fg-muted">{cm.run_id}</span> : <NotAvailable />}
+          {cm?.written_at ? ` on ${formatDate(cm.written_at)}` : ""}, before any review. An unreviewed recipe cannot confirm, so a
+          faulty fixture can show UNCONFIRMED / EVIDENCE_INCOMPLETE there; the replay count shows how many replays observed the
+          violation. The review status comes from case.json and is never set from this console.
+        </>
+      }
       footer={<SourcesFootnote response={data} />}
     >
       <div className="flex flex-col gap-4">

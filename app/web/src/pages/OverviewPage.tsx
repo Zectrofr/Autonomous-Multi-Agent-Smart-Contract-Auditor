@@ -212,7 +212,7 @@ export default function OverviewPage() {
       caption: "An agent proposes a check sequence for an actor against the target.",
       icon: Workflow,
       value: null,
-      valueLabel: "generated per finding in each run",
+      valueLabel: "Recorded per run: see Runs and Audit",
     },
     {
       id: "verify",
@@ -229,7 +229,7 @@ export default function OverviewPage() {
       caption: "Evidence manifests are hashed and committed on chain, then re-verified.",
       icon: Stamp,
       value: null,
-      valueLabel: "records per run",
+      valueLabel: "Recorded per run: see Runs and Audit",
     },
     {
       id: "learn",

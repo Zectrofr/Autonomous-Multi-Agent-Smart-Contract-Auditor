@@ -56,6 +56,7 @@ def demo_contracts(ctx: Optional[Ctx] = None) -> List[Dict[str, Any]]:
     cd = C.cases_dir()
     man = ctx.load(cd / "manifest.json") if (cd / "manifest.json").is_file() else None
     ref = {c.get("case_id"): c for c in (man or {}).get("cases") or []}
+    man_run = (man or {}).get("run_id")
     out: List[Dict[str, Any]] = []
     for cp in sorted(glob.glob(str(cd / "*" / "case.json"))):
         try:
@@ -71,7 +72,8 @@ def demo_contracts(ctx: Optional[Ctx] = None) -> List[Dict[str, Any]]:
             if not sol.is_file():
                 continue
             o = ((ref.get(cid) or {}).get("reference_outcome") or {}).get(side) or {}
-            ref_txt = (f"reference trigger on the {side} fixture: "
+            when = f" (case manifest run {man_run}, recorded before review)" if man_run else ""
+            ref_txt = (f"Reference trigger on the {side} fixture{when}: "
                        + (f"{o.get('verdict')} / {o.get('reason_code')}" if o.get("verdict")
                           else f"no verdict ({o.get('execution_status')} / {o.get('reason_code')})"
                           if o else "not recorded"))

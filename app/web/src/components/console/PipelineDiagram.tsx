@@ -75,8 +75,8 @@ function NodeCard({ node, index, reduce, last }: { node: PipelineNode; index: nu
         <div className="mt-auto min-h-[44px] border-t border-border pt-2" title={node.source ?? undefined}>
           {node.value !== undefined && node.value !== null ? (
             <>
-              <div className="truncate font-mono text-sm font-semibold text-fg tabular">{node.value}</div>
-              {node.valueLabel ? <div className="line-clamp-2 text-xs text-fg-subtle">{node.valueLabel}</div> : null}
+              <div className="break-all font-mono text-sm font-semibold text-fg tabular">{node.value}</div>
+              {node.valueLabel ? <div className="text-xs text-fg-subtle">{node.valueLabel}</div> : null}
             </>
           ) : (
             <div className="text-xs text-fg-subtle">{node.valueLabel ?? "per run"}</div>
