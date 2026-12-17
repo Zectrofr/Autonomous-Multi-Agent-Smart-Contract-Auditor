@@ -214,6 +214,17 @@ def _sse(ev: Dict[str, Any]) -> str:
     return "data: " + json.dumps(ev, default=str, ensure_ascii=False) + "\n\n"
 
 
+def _offset_from(start_iso: Optional[str], path: Path, base_offset_ms: int) -> Optional[int]:
+    """Offset (ms from run start) of a file, from its modification time and the first event's time."""
+    if not start_iso:
+        return None
+    try:
+        start = _dt.datetime.fromisoformat(start_iso).timestamp()
+        return max(0, int((path.stat().st_mtime - start) * 1000) + base_offset_ms)
+    except (OSError, ValueError):
+        return None
+
+
 def _attempt_event(path: Path) -> Optional[Dict[str, Any]]:
     try:
         res = json.loads(path.read_text(encoding="utf-8"))
@@ -237,6 +248,8 @@ async def event_stream(run_id: str) -> AsyncIterator[str]:
     last_activity = time.monotonic()
     done = None
     exited_polls = 0
+    start_iso: Optional[str] = None
+    start_offset = 0
     yield ": stream open\n\n"
     while True:
         out: List[Dict[str, Any]] = []
@@ -258,6 +271,8 @@ async def event_stream(run_id: str) -> AsyncIterator[str]:
                         ev = json.loads(ln.decode("utf-8", errors="replace"))
                     except ValueError:
                         continue
+                    if start_iso is None and ev.get("t"):
+                        start_iso, start_offset = ev["t"], int(ev.get("offset_ms") or 0)
                     if ev.get("type") == "attempt":
                         seen_attempts.add(ev.get("attempt_id"))
                     if ev.get("type") == "done":
@@ -270,6 +285,9 @@ async def event_stream(run_id: str) -> AsyncIterator[str]:
                 continue
             ev = _attempt_event(Path(ap))
             if ev is not None:
+                off = _offset_from(start_iso, Path(ap), start_offset)
+                if off is not None:
+                    ev["offset_ms"] = off
                 seen_attempts.add(name)
                 seen_attempts.add(ev["attempt_id"])
                 out.append(ev)

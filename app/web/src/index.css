@@ -1,0 +1,111 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/*
+  AMASCA Console design tokens.
+  Colours are RGB triplets so Tailwind opacity modifiers work (bg-accent/15).
+  One accent (teal). "unknown" (amber) is reserved for untested / not testable /
+  failed / timed-out states. There is deliberately no green "safe" token.
+*/
+@layer base {
+  :root {
+    --bg: 11 15 23;            /* #0B0F17 */
+    --surface: 17 23 35;       /* #111723 */
+    --surface-2: 22 29 43;     /* #161D2B */
+    --surface-3: 29 38 55;     /* #1D2637 */
+    --border: 35 44 61;        /* #232C3D */
+    --border-strong: 50 62 84; /* #323E54 */
+    --fg: 230 234 242;         /* #E6EAF2 */
+    --fg-muted: 160 172 190;   /* #A0ACBE */
+    --fg-subtle: 134 147 167;  /* #8693A7 */
+    --accent: 45 212 191;      /* #2DD4BF */
+    --accent-strong: 20 184 166; /* #14B8A6 */
+    --accent-fg: 4 32 28;      /* #04201C, text on accent fill */
+    --accent-soft: 19 78 74;   /* #134E4A */
+    --unknown: 245 181 68;     /* #F5B544 */
+    --unknown-fg: 251 201 107; /* #FBC96B */
+    --unknown-soft: 66 47 14;  /* #422F0E */
+
+    --radius-card: 12px;
+    --radius-control: 8px;
+    --sidebar-w: 248px;
+    --topbar-h: 64px;
+
+    --chart-grid: 35 44 61;
+    --chart-axis: 134 147 167;
+  }
+
+  * {
+    @apply border-border;
+  }
+
+  html {
+    color-scheme: dark;
+    -webkit-text-size-adjust: 100%;
+  }
+
+  body {
+    @apply bg-bg text-fg font-sans text-base antialiased;
+    font-feature-settings: "cv11", "ss01", "tnum" 0;
+    min-width: 1280px;
+  }
+
+  code, kbd, samp, pre, .font-mono {
+    font-feature-settings: "zero" 1;
+  }
+
+  ::selection {
+    background: rgb(var(--accent) / 0.3);
+  }
+
+  :focus-visible {
+    outline: 2px solid rgb(var(--accent));
+    outline-offset: 2px;
+    border-radius: 4px;
+  }
+
+  /* Scrollbars matching the slate surfaces */
+  * {
+    scrollbar-width: thin;
+    scrollbar-color: rgb(var(--border-strong)) transparent;
+  }
+  *::-webkit-scrollbar { width: 10px; height: 10px; }
+  *::-webkit-scrollbar-thumb {
+    background: rgb(var(--border-strong));
+    border-radius: 8px;
+    border: 2px solid transparent;
+    background-clip: content-box;
+  }
+  *::-webkit-scrollbar-track { background: transparent; }
+
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after {
+      animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 0.01ms !important;
+      scroll-behavior: auto !important;
+    }
+  }
+}
+
+@layer components {
+  .tabular { font-variant-numeric: tabular-nums; }
+  .eyebrow {
+    @apply text-xs font-semibold uppercase tracking-[0.08em] text-fg-subtle;
+  }
+  .dashed-unknown {
+    border-style: dashed;
+  }
+  /* Shiki output inside CodeViewer */
+  .code-viewer pre.shiki {
+    background: transparent !important;
+    margin: 0;
+    padding: 0;
+  }
+  .code-viewer .line {
+    display: block;
+    min-height: 22px;
+    padding-right: 16px;
+  }
+}
