@@ -1,0 +1,50 @@
+# AMASCA Console API
+
+Start: `python -m app.serve [--port 8765] [--no-browser] [--rebuild]` (http://127.0.0.1:8765).
+Dependencies: `uv pip install --python .venv\Scripts\python.exe -r app/requirements-app.txt`.
+Tests: `.venv\Scripts\python -m unittest discover -s tests/app -v`.
+
+All responses are JSON unless noted. Object responses carry `sources` (paths read) and `missing` (paths or
+`path#key` that were absent). A value that is not in a file is `null` and its path is in `missing`; no number is
+filled in. A finding or attempt without a verdict (not tested, not testable, unsupported, timed out, failed,
+unknown) keeps `verdict: null`; it is never reported as a negative. UNCONFIRMED means no violation was
+established within the budget, not that the code is safe. Model scores rank findings; they are not verdicts.
+
+Environment overrides: `AMASCA_CONSOLE_REPO` (repo with verification/cases, docs/demo), `AMASCA_CONSOLE_ARTIFACTS`
+(artifacts root), `AMASCA_CONSOLE_CORPUS` (corpus root, default `<repo>/../corpus`), `AMASCA_CONSOLE_STUB=1`
+(stub pipeline in the run child, tests only), `AMASCA_ISOLATION` (passed through to the pipeline, default auto).
+
+| Method | Path | Returns / source files |
+|---|---|---|
+| GET | `/api/health` | `{ok, version, repo_head, repo_ref, artifacts_root}` (HEAD read from `.git`) |
+| GET | `/api/overview` | `kpis{inventory, scan_set, scanned, findings, validated_cases, cases_total, verifier_positives, latest_snapshot, promoted{C1,C2:{model_id, curated_pr_auc{mean,ci95}}}}`, `case_status_counts`, `recent_runs` (5 newest). inventory = `corpus/index_stats.json` unique_raw_sha256_total; scan_set / scanned / findings = `artifacts/p42a-funnel/funnel.json` total; validated_cases = case.json files with AUTO_VALIDATED or REVIEWED (counted); verifier_positives = POSITIVE of the highest `artifacts/labels/v*/manifest.json`; promoted = latest promoted entry per kind in `artifacts/models/registry.json`, curated = its `test_curated` pool |
+| GET | `/api/dataset` | `funnel{raw_unique, inventory, scan_set, compiled, scanned, sources_with_findings, findings, scan_set_without_result, results}`, `by_split`, `by_solc`, `statuses`, `index_stats`, `sources_list[{name, repo, revision, url, licence, download_date, status, reason, count, raw_files_read, unique_raw}]` (corpus provenance.json) |
+| GET | `/api/models` | `entries[]` (registry, `pr_auc` per pool), `promoted{C1,C2}`, `comparison[{arm, model_id, pool, mean, ci95, n_seeds, source}]` with arms C1 XGBoost / C2 GNN (registry) and severity / random baseline (models manifest of the promoted C1 run, same setting), pools curated_test / test / validation; `rules` |
+| GET | `/api/models/available` | provider choices and default model from `pipeline.run`, models seen in past run reports; `availability: null` (not checked) |
+| GET | `/api/verification` | `cases[{case_id, class, review_status, reviewer, faulty, patched (reference trigger outcome from verification/cases/manifest.json), auto_validation{qualifies, failed}, variants{total, pinned}}]`, `status_counts`, `snapshots[{version, built_at, by_label_value, by_split, attempt_outcomes, current, latest}]`, `generated{selection, batch{status_counts, entries}}` (newest gen-sel-* / gen-batch-*) |
+| GET | `/api/runs` | list, newest first: `{run_id, written_at, contract_path, contract_sha256, model, provider, verdict_counts{CONFIRMED, UNCONFIRMED, VERIFIED_NEGATIVE_SCOPE, no_verdict}, stage_ms_total, has_report, console, findings, stage_status}` for every `artifacts/<run>/report.json` with rows, plus console runs still in progress |
+| GET | `/api/runs/{run_id}` | `{report (report.json as is), stages[{stage, status, ms, started_at, offset_ms, note, error, detail}]}` |
+| GET | `/api/runs/{run_id}/source` | `{path, text, solc, sha256, findings[{finding_id, category, check, scanner, function, contract, lines[start,end]}]}` (only .sol files inside the repo or artifacts root are read) |
+| GET | `/api/runs/{run_id}/attempts` | `attempts[{job_id, try, attempt_id, verdict, execution_status, reason_code, label, feedback, ms, verifier_ms, tokens, oracle_id, manifest_sha256, has_manifest, property_id, proposal_steps[]}]` from jobs/, verification/ and agent/ |
+| GET | `/api/runs/{run_id}/manifest/{attempt_id}` | the evidence manifest JSON (`verification/<attempt_id>/manifest.json`) |
+| GET | `/api/runs/{run_id}/registry` | `records[{record_id, finding_id, block, report_hash, manifest_sha256, target_id, tx, ok, bundle_valid, revoked, superseded_by}]`, raw `commitments`, `verification` |
+| POST | `/api/runs/{run_id}/verify-registry` | runs `python -m agent.report verify --run-id <id> --registry-dir <run>/registry` (foundry on PATH); `{ok, records, problems, output, exit_code, status, command}`. It rewrites `report/verification.json`. `ok: null` when the command produced no result (unknown) |
+| POST | `/api/runs/{run_id}/validate-manifest/{attempt_id}` | runs `python -m evidence.validate <attempt_dir>` (read-only); `{ok, problems, output, exit_code, status, command}` |
+| GET | `/api/runs/{run_id}/replay` | `{run_id, timing_source, events[]}`; console runs: their recorded console-events.jsonl; other runs: rebuilt from report.json (stage start = started_at offset, at least the previous stage end; end = start + ms; attempts at their attempt_result.json file time, clamped into the agent stage) |
+| GET | `/api/demo-contracts` | `[{id, label, case_id, side, class, review_status, path, sha256, bytes, expected_note}]`: faulty and patched fixture of every AUTO_VALIDATED / REVIEWED case, plus `docs/demo/*.sol` |
+| POST | `/api/audit` | body `{contract_id \| source_text, filename?, top_k (1-50, default 5), model?, provider (default ollama)}` -> `{run_id, pid, contract_path, stub}`. contract_id must come from `/api/demo-contracts`; pasted source must be a `.sol` name and at most 200 KB, it is written to `artifacts/<run_id>/input/<name>.sol`. Starts `python -m app.api.run_child` in the background (stdout/stderr in `console-child.log`). 400 `{error}` on bad input |
+| GET | `/api/audit/{run_id}/events` | `text/event-stream`; tails `console-events.jsonl` and `verification/*/attempt_result.json` (deduplicated), `: keepalive` comments every 10 s, ends after `done` |
+| GET | `/*` | `app/web/dist` (SPA fallback to index.html); a short notice when the frontend is not built |
+
+Run ids: `console-YYYYMMDD-HHMMSS-<slug>`.
+
+## Event schema (live stream and replay)
+
+Every event has `t` (UTC ISO time) and `offset_ms` (from the run start).
+
+- `{type:"stage", stage, status:"running"|"ok"|"skipped"|"failed"|"timeout", ms?, note?, error?, detail?, started_at?}`.
+  A skipped stage has no running event. An event with `update: true` repeats a finished stage with the detail the
+  runner added after it (e.g. scan finding count, registry verify result).
+- `{type:"attempt", job_id, attempt_id, try, verdict, execution_status, reason_code}`; `verdict: null` = no verdict.
+- `{type:"error", message}`: the run process failed; the outcome is unknown.
+- `{type:"done", run_id, exit_code}`: last event (0 = every stage ok or skipped).

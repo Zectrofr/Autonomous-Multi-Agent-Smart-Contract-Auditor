@@ -1,0 +1,9 @@
+# AMASCA Console (app/) dependencies, on top of the root requirements.txt. Python 3.11.
+# Pins match the development venv (uv pip freeze, 2026-12-17).
+#   uv pip install --python .venv\Scripts\python.exe -r app/requirements-app.txt
+fastapi==0.168.2
+starlette==1.10.0
+pydantic==2.13.5
+uvicorn==0.58.0
+# HTTP client used by fastapi.testclient in tests/app.
+httpx==0.29.0
