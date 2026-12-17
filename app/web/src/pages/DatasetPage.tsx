@@ -14,6 +14,7 @@ import {
   SourcesFootnote,
   StatusPill,
   FunnelChart,
+  WrapId,
   type Column,
 } from "@/components";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -342,7 +343,7 @@ function StatusesPanel({ data }: { data: Dataset }) {
         </ul>
       )}
       {entries.length ? (
-        <p className="mt-4 text-sm text-fg-muted">
+        <p className="mt-4 measure text-base text-fg-muted">
           Amber rows (compile blocked, compile failed, scan failed, scan timed out) carry no scan result. They are not
           counted as sources without issues.
         </p>
@@ -484,9 +485,22 @@ function ProvenancePanel({ data }: { data: Dataset }) {
       header: "Source",
       accessor: (r) => r.name,
       cell: (r) => (
-        <div className="flex min-w-[160px] flex-col">
-          <span className="font-medium text-fg">{r.name}</span>
-          {r.repo ? <span className="font-mono text-xs text-fg-subtle">{r.repo}</span> : null}
+        <div className="flex min-w-[170px] max-w-[260px] flex-col">
+          {r.url ? (
+            <a
+              href={r.url}
+              target="_blank"
+              rel="noreferrer noopener"
+              title={r.url}
+              className="inline-flex items-center gap-1 font-medium text-fg hover:text-accent hover:underline"
+            >
+              {r.name}
+              <ExternalLink className="h-3.5 w-3.5 shrink-0 text-accent" aria-hidden />
+            </a>
+          ) : (
+            <span className="font-medium text-fg">{r.name}</span>
+          )}
+          {r.repo ? <WrapId value={r.repo} className="text-xs text-fg-subtle" /> : null}
         </div>
       ),
     },
@@ -544,44 +558,25 @@ function ProvenancePanel({ data }: { data: Dataset }) {
       cell: (r) => <HashChip value={r.revision} head={10} tail={0} />,
     },
     {
-      id: "url",
-      header: "URL",
-      sortable: false,
-      cell: (r) =>
-        r.url ? (
-          <a
-            href={r.url}
-            target="_blank"
-            rel="noreferrer noopener"
-            className="inline-flex max-w-[200px] items-center gap-1 truncate text-accent hover:underline"
-          >
-            <span className="truncate">{r.url.replace(/^https?:\/\//, "")}</span>
-            <ExternalLink className="h-3.5 w-3.5 shrink-0" aria-hidden />
-          </a>
-        ) : (
-          <NotAvailable />
-        ),
-    },
-    {
       id: "licence",
-      header: "Licence",
+      header: "Licence / downloaded",
       accessor: (r) => r.licence,
-      cell: (r) =>
-        r.licence ? (
-          <SimpleTooltip content={<span className="block max-w-md">{r.licence}</span>}>
-            <span tabIndex={0} className="line-clamp-2 block max-w-[220px] text-fg-muted">
-              {r.licence}
-            </span>
-          </SimpleTooltip>
-        ) : (
-          <NotAvailable />
-        ),
-    },
-    {
-      id: "date",
-      header: "Downloaded",
-      accessor: (r) => r.download_date,
-      cell: (r) => <span className="whitespace-nowrap">{formatDate(r.download_date, { dateOnly: true })}</span>,
+      cell: (r) => (
+        <div className="flex min-w-[140px] max-w-[220px] flex-col gap-0.5">
+          {r.licence ? (
+            <SimpleTooltip content={<span className="block max-w-md">{r.licence}</span>}>
+              <span tabIndex={0} className="line-clamp-2 block text-fg-muted">
+                {r.licence}
+              </span>
+            </SimpleTooltip>
+          ) : (
+            <NotAvailable />
+          )}
+          <span className="whitespace-nowrap text-xs text-fg-subtle">
+            {r.download_date ? `downloaded ${formatDate(r.download_date, { dateOnly: true })}` : "download date not recorded"}
+          </span>
+        </div>
+      ),
     },
   ];
   return (
@@ -604,7 +599,7 @@ function ProvenancePanel({ data }: { data: Dataset }) {
         empty={<NotAvailable label="provenance not available" missing={data.missing} />}
       />
       {rows.length === 0 ? null : (
-        <p className="mt-3 flex items-center gap-2 text-sm text-fg-subtle">
+        <p className="mt-3 flex items-center gap-2 text-base text-fg-muted">
           <Database className="h-4 w-4" aria-hidden />
           Files read include duplicates; the funnel above starts from raw unique sources across all corpora.
         </p>

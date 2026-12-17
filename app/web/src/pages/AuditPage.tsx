@@ -154,7 +154,15 @@ function DemoList({ demos, value, onChange }: { demos: DemoContract[]; value: st
   );
 }
 
-function AuditInput({ onStarted, busy }: { onStarted: (r: AuditStarted) => void; busy: boolean }) {
+function AuditInput({
+  onStarted,
+  busy,
+  onReplay,
+}: {
+  onStarted: (r: AuditStarted) => void;
+  busy: boolean;
+  onReplay: (runId: string | null) => void;
+}) {
   const demos = useDemoContracts();
   const avail = useAvailableModels();
   const start = useStartAudit();
@@ -207,7 +215,25 @@ function AuditInput({ onStarted, busy }: { onStarted: (r: AuditStarted) => void;
     start.mutate(req, { onSuccess: (r) => onStarted(r) });
   };
 
-  const startError = start.error
+  // 503 from POST /api/audit: a service the real pipeline needs (Ollama, Docker) is not available.
+  const unavailable =
+    start.error instanceof ApiError && start.error.status === 503
+      ? (() => {
+          try {
+            const b = JSON.parse(start.error.body) as {
+              error?: string;
+              missing?: { component: string; detail: string }[];
+              replay_run_id?: string | null;
+            };
+            return Array.isArray(b.missing) ? b : null;
+          } catch {
+            return null;
+          }
+        })()
+      : null;
+  const startError = unavailable
+    ? null
+    : start.error
     ? start.error instanceof ApiError
       ? (() => {
           try {
@@ -340,9 +366,31 @@ function AuditInput({ onStarted, busy }: { onStarted: (r: AuditStarted) => void;
           {start.isPending ? <Loader2 className="animate-spin" aria-hidden /> : <ScanSearch aria-hidden />}
           {busy ? "A run is in progress" : "Run audit"}
         </Button>
-        <p className="text-xs text-fg-subtle">
+        <p className="help-text measure text-sm text-fg-muted">
           Starts the real pipeline on this machine (scanner, ranking model, generation model, verifier). A run can take several minutes.
         </p>
+        {unavailable ? (
+          <div role="alert" className="flex flex-col gap-3 rounded-md border border-dashed border-unknown/60 bg-unknown/5 px-4 py-3">
+            <p className="flex items-start gap-2 text-base font-semibold text-unknown-fg">
+              <TriangleAlert className="mt-1 h-4 w-4 shrink-0" aria-hidden />
+              {unavailable.error ?? "The audit was not started: a required service is not available."}
+            </p>
+            <ul className="flex flex-col gap-1 pl-6 text-sm text-fg">
+              {(unavailable.missing ?? []).map((m) => (
+                <li key={m.component}>
+                  <span className="font-semibold">{m.component}:</span> <span className="text-fg-muted">{m.detail}</span>
+                </li>
+              ))}
+            </ul>
+            <p className="measure text-base text-fg-muted">No run was started and nothing was recorded. You can show a recorded run instead (labelled as a replay).</p>
+            <div>
+              <Button size="sm" variant="secondary" onClick={() => onReplay(unavailable.replay_run_id ?? null)}>
+                <History aria-hidden />
+                Replay a recorded run
+              </Button>
+            </div>
+          </div>
+        ) : null}
         {startError ? (
           <p role="alert" className="flex items-start gap-2 text-sm text-unknown-fg">
             <TriangleAlert className="mt-0.5 h-4 w-4 shrink-0" aria-hidden />
@@ -496,7 +544,7 @@ function ProgressColumn({
 function AttemptsPanel({ folded }: { folded: ReturnType<typeof foldEvents> | null }) {
   return (
     <Panel title="Agent attempts" icon={Radio} description="Each try of a check sequence, with the verifier's outcome.">
-      {folded ? <AttemptList attempts={folded.attempts} /> : <p className="text-sm text-fg-subtle">Attempts appear here once a run starts.</p>}
+      {folded ? <AttemptList attempts={folded.attempts} /> : <p className="text-base text-fg-muted">Attempts appear here once a run starts.</p>}
     </Panel>
   );
 }
@@ -637,6 +685,7 @@ export default function AuditPage() {
                     setStarted(r);
                     setParams(new URLSearchParams({ run: r.run_id }), { replace: false });
                   }}
+                  onReplay={(id) => setParams(new URLSearchParams(id ? { replay: id } : { mode: "replay" }), { replace: false })}
                 />
               </Panel>
             ) : (

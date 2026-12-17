@@ -16,10 +16,18 @@ import {
   VerdictLegend,
   type Column,
   type PillTone,
+  WrapId,
 } from "@/components";
 import { Input } from "@/components/ui/input";
 import { SimpleTooltip } from "@/components/ui/tooltip";
-import { useVerification, type CaseSide, type LabelSnapshot, type Verification, type VerificationCase } from "@/lib/api";
+import {
+  useVerification,
+  type CaseSide,
+  type LabelSnapshot,
+  type RerunTarget,
+  type Verification,
+  type VerificationCase,
+} from "@/lib/api";
 import { formatDate, formatInt, formatPct, formatShare, isAvailable } from "@/lib/format";
 import { cn } from "@/lib/utils";
 
@@ -145,6 +153,99 @@ function SideCell({ side }: { side: CaseSide | null }) {
   );
 }
 
+/** One side (faulty or patched) of the newest reference re-run: one badge when every target agrees. */
+function RerunSideCell({ targets }: { targets: RerunTarget[] | undefined }) {
+  if (!targets || targets.length === 0) return <span className="text-xs text-fg-muted">no attempt for this side</span>;
+  const key = (t: RerunTarget) => `${t.verdict ?? ""}|${t.execution_status ?? ""}|${t.reason_code ?? ""}`;
+  const same = targets.every((t) => key(t) === key(targets[0]));
+  const names = targets.map((t) => t.target ?? "?").join(", ");
+  if (same) {
+    const t = targets[0];
+    return (
+      <div className="flex flex-wrap items-center gap-x-2 gap-y-1" title={targets.map((x) => x.attempt_id).join("\n")}>
+        <VerdictBadge verdict={t.verdict} execution_status={t.execution_status} reason_code={t.reason_code} size="sm" />
+        <span className="tabular text-xs text-fg-muted">
+          {formatInt(targets.length)} of {formatInt(targets.length)} ({names})
+        </span>
+      </div>
+    );
+  }
+  return (
+    <div className="flex flex-col gap-1">
+      {targets.map((t) => (
+        <div key={t.attempt_id ?? t.target} className="flex flex-wrap items-center gap-2" title={t.attempt_id ?? undefined}>
+          <span className="w-9 font-mono text-xs text-fg-muted">{t.target ?? "?"}</span>
+          <VerdictBadge verdict={t.verdict} execution_status={t.execution_status} reason_code={t.reason_code} size="sm" />
+        </div>
+      ))}
+    </div>
+  );
+}
+
+function TriggerCell({ c, earlierRun }: { c: VerificationCase; earlierRun: string | null }) {
+  const rr = c.rerun;
+  return (
+    <div className="flex min-w-[250px] flex-col gap-2">
+      {rr ? (
+        <div className="grid grid-cols-[56px_1fr] items-center gap-x-2 gap-y-1.5">
+          <span className="text-xs font-medium text-fg-muted">faulty</span>
+          <RerunSideCell targets={rr.faulty} />
+          <span className="text-xs font-medium text-fg-muted">patched</span>
+          <RerunSideCell targets={rr.patched} />
+        </div>
+      ) : (
+        <span className="text-sm text-fg-muted">Not in latest rerun</span>
+      )}
+      {c.faulty || c.patched ? (
+        <details className="text-xs">
+          <summary className="cursor-pointer select-none text-fg-muted hover:text-fg">
+            Earlier run (before review){earlierRun ? <span className="whitespace-nowrap font-mono"> · {earlierRun}</span> : null}
+          </summary>
+          <div className="mt-2 grid grid-cols-[56px_1fr] items-center gap-x-2 gap-y-1.5">
+            <span className="text-xs font-medium text-fg-muted">faulty</span>
+            <SideCell side={c.faulty} />
+            <span className="text-xs font-medium text-fg-muted">patched</span>
+            <SideCell side={c.patched} />
+          </div>
+        </details>
+      ) : null}
+    </div>
+  );
+}
+
+/** Auto-validated earlier but the criteria are not met now: say when it was validated and which checks fail. */
+function AutoCriteriaCell({ c }: { c: VerificationCase }) {
+  const av = c.auto_validation;
+  if (!av || av.qualifies === null || av.qualifies === undefined) return <NotAvailable />;
+  const failed = Array.isArray(av.failed) ? av.failed : [];
+  if (av.qualifies) return <StatusPill status="ok" label="meets criteria" tone="accent" />;
+  const detail = isObj(av.failed_detail) ? (av.failed_detail as Record<string, string | null>) : {};
+  const drifted = c.review_status === "AUTO_VALIDATED";
+  return (
+    <div className="flex min-w-[200px] max-w-[250px] flex-col gap-1 text-xs">
+      {drifted ? (
+        <span className="text-fg">
+          Validated {typeof c.review_date === "string" ? c.review_date : "(date not recorded)"}
+          {typeof c.reviewer === "string" ? ` by ${c.reviewer}` : ""}; current criteria not met
+          {typeof av.checked_at === "string" ? ` (checked ${formatDate(av.checked_at, { dateOnly: true })})` : ""}:
+        </span>
+      ) : (
+        <span className="text-fg-muted">not met:</span>
+      )}
+      {failed.length ? (
+        failed.map((f) => (
+          <span key={f} className="text-fg-muted before:mr-1 before:text-fg-subtle before:content-['·']">
+            {f.replace(/_/g, " ")}
+            {drifted && detail[f] ? <span className="block break-words pl-3 text-fg-subtle">{detail[f]}</span> : null}
+          </span>
+        ))
+      ) : (
+        <span className="text-fg-subtle">no criteria listed</span>
+      )}
+    </div>
+  );
+}
+
 function CasesPanel({ data, cases, note }: { data: Verification; cases: VerificationCase[]; note: string | null }) {
   const [query, setQuery] = React.useState("");
   const [status, setStatus] = React.useState<string | null>(null);
@@ -157,14 +258,16 @@ function CasesPanel({ data, cases, note }: { data: Verification; cases: Verifica
   });
 
   const cm = data.case_manifest;
+  const rr = data.reference_rerun ?? null;
   const columns: Column<VerificationCase>[] = [
     {
-      id: "case",
-      header: "Case",
-      accessor: (c) => c.case_id,
+      id: "review",
+      header: "Case / review",
+      title: "Case id, class and review status (sorted by review status)",
+      accessor: (c) => c.review_status,
       cell: (c) => (
-        <div className="flex min-w-[160px] max-w-[240px] flex-col gap-0.5">
-          <span className="font-mono text-[13.5px] text-fg">{c.case_id}</span>
+        <div className="flex min-w-[170px] max-w-[210px] flex-col gap-0.5">
+          <span className="font-mono text-[length:calc(13.5px+var(--fs-bump))] text-fg">{c.case_id}</span>
           <span className="text-xs text-fg-muted">{c.class ?? "class not available"}</span>
           {typeof c.description === "string" ? (
             <SimpleTooltip content={<span className="block max-w-md">{c.description}</span>}>
@@ -173,24 +276,17 @@ function CasesPanel({ data, cases, note }: { data: Verification; cases: Verifica
               </span>
             </SimpleTooltip>
           ) : null}
-        </div>
-      ),
-    },
-    {
-      id: "review",
-      header: "Review",
-      accessor: (c) => c.review_status,
-      cell: (c) => (
-        <div className="flex flex-col items-start gap-1">
-          <StatusPill
-            status={REVIEW_TONE[c.review_status ?? ""] === "accent" ? "ok" : c.review_status}
-            label={REVIEW_LABEL[c.review_status ?? ""] ?? c.review_status ?? "Unknown"}
-            tone={REVIEW_TONE[c.review_status ?? ""] ?? "unknown"}
-          />
-          <span className="max-w-[170px] font-mono text-xs text-fg-subtle">
-            {c.reviewer ?? "no reviewer"}
-            {typeof c.review_date === "string" ? ` · ${c.review_date}` : ""}
-          </span>
+          <div className="mt-1.5 flex flex-col items-start gap-1">
+            <StatusPill
+              status={REVIEW_TONE[c.review_status ?? ""] === "accent" ? "ok" : c.review_status}
+              label={REVIEW_LABEL[c.review_status ?? ""] ?? c.review_status ?? "Unknown"}
+              tone={REVIEW_TONE[c.review_status ?? ""] ?? "unknown"}
+            />
+            <span className="flex flex-col text-xs text-fg-subtle">
+              {c.reviewer ? <WrapId value={c.reviewer} coarse className="font-sans" /> : <span>no reviewer</span>}
+              {typeof c.review_date === "string" ? <span className="whitespace-nowrap tabular">{c.review_date}</span> : null}
+            </span>
+          </div>
         </div>
       ),
     },
@@ -199,50 +295,24 @@ function CasesPanel({ data, cases, note }: { data: Verification; cases: Verifica
       header: (
         <span className="flex flex-col gap-0.5">
           <span>Reference trigger: faulty / patched</span>
-          <span className="font-mono text-[12px] normal-case tracking-normal text-fg-subtle">
-            {cm?.run_id ? `run ${cm.run_id}` : "recording run not available"}
-            {cm?.written_at ? ` · ${formatDate(cm.written_at, { dateOnly: true })}` : ""}
+          <span className="font-mono text-[length:calc(12px+var(--fs-bump))] normal-case tracking-normal text-fg-subtle">
+            {rr?.run_id ? `re-run ${rr.run_id}` : "re-run not available"}
+            {rr?.written_at ? ` · ${formatDate(rr.written_at, { dateOnly: true })}` : ""}
           </span>
         </span>
       ),
-      title: cm?.run_id
-        ? `Outcome of the reference trigger on the faulty and on the patched fixture, as recorded by the case manifest run ${cm.run_id} (before review)`
+      title: rr?.run_id
+        ? `Outcome of the reference trigger on the faulty and on the patched fixture (base and pinned variants), from the reference re-run ${rr.run_id}`
         : "Outcome of the reference trigger on the faulty and on the patched fixture",
       sortable: false,
-      cell: (c) => (
-        <div className="grid min-w-[240px] grid-cols-[52px_1fr] items-center gap-x-2 gap-y-1.5">
-          <span className="text-xs font-medium text-fg-subtle">faulty</span>
-          <SideCell side={c.faulty} />
-          <span className="text-xs font-medium text-fg-subtle">patched</span>
-          <SideCell side={c.patched} />
-        </div>
-      ),
+      cell: (c) => <TriggerCell c={c} earlierRun={cm?.run_id ?? null} />,
     },
     {
       id: "auto",
       header: "Auto criteria",
       title: "Automated validation criteria (auto_validation.json)",
       accessor: (c) => (c.auto_validation?.qualifies === null || c.auto_validation?.qualifies === undefined ? null : c.auto_validation.qualifies),
-      cell: (c) => {
-        const av = c.auto_validation;
-        if (!av || av.qualifies === null || av.qualifies === undefined) return <NotAvailable />;
-        const failed = Array.isArray(av.failed) ? av.failed : [];
-        if (av.qualifies) return <StatusPill status="ok" label="meets criteria" tone="accent" />;
-        return (
-          <div className="flex max-w-[150px] flex-col gap-0.5 text-xs" title={failed.join(", ")}>
-            <span className="text-fg-muted">not met:</span>
-            {failed.length ? (
-              failed.map((f) => (
-                <span key={f} className="text-fg-muted before:mr-1 before:text-fg-subtle before:content-['·']">
-                  {f.replace(/_/g, " ")}
-                </span>
-              ))
-            ) : (
-              <span className="text-fg-subtle">no criteria listed</span>
-            )}
-          </div>
-        );
-      },
+      cell: (c) => <AutoCriteriaCell c={c} />,
     },
     {
       id: "variants",
@@ -268,19 +338,32 @@ function CasesPanel({ data, cases, note }: { data: Verification; cases: Verifica
       icon={ShieldCheck}
       description={
         <>
-          Each case runs its reference trigger on the faulty and the patched fixture. The trigger outcomes were recorded by the case
-          manifest run{" "}
-          {cm?.run_id ? <span className="font-mono text-fg-muted">{cm.run_id}</span> : <NotAvailable />}
-          {cm?.written_at ? ` on ${formatDate(cm.written_at)}` : ""}, before any review. An unreviewed recipe cannot confirm, so a
-          faulty fixture can show UNCONFIRMED / EVIDENCE_INCOMPLETE there; the replay count shows how many replays observed the
-          violation. The review status comes from case.json and is never set from this console.
+          Outcomes of the reference trigger on each case's faulty and patched fixture, from the re-run{" "}
+          {rr?.run_id ? <span className="whitespace-nowrap font-mono text-fg">{rr.run_id}</span> : <NotAvailable label="re-run not available" />}.
+        </>
+      }
+      about={
+        <>
+          <p>
+            The primary column is the newest reference re-run
+            {rr?.run_id ? <> (<span className="font-mono">{rr.run_id}</span>, {formatDate(rr.written_at)}, policy {rr.policy ?? "not recorded"})</> : null}
+            , over the validated cases and their pinned variants. A case that was not part of that re-run shows "Not in latest rerun";
+            that is not a result.
+          </p>
+          <p>
+            The earlier outcomes, recorded by the case manifest run{" "}
+            {cm?.run_id ? <span className="font-mono">{cm.run_id}</span> : "(not available)"}
+            {cm?.written_at ? ` on ${formatDate(cm.written_at)}` : ""} before any review, are kept under "Earlier run (before review)"
+            in each row. An unreviewed recipe cannot confirm, so a faulty fixture can show UNCONFIRMED / EVIDENCE_INCOMPLETE there.
+          </p>
+          <p>The review status comes from case.json and is never set from this console.</p>
         </>
       }
       footer={<SourcesFootnote response={data} />}
     >
       <div className="flex flex-col gap-4">
         <VerdictLegend />
-        {note ? <p className="text-sm text-fg-muted">{note}</p> : null}
+        {note ? <p className="measure text-base text-fg-muted">{note}</p> : null}
         <DataTable
           rows={filtered}
           columns={columns}
@@ -614,7 +697,7 @@ function GeneratedPanel({ data }: { data: Verification }) {
                 {kv(sel.stage_a_skip_reasons).length ? (
                   <div className="rounded-md border border-border p-4">
                     <h4 className="mb-1 text-sm font-semibold text-fg">Candidates skipped before generation (stage A)</h4>
-                    <p className="mb-2 text-xs text-fg-subtle">No recipe was built for these: no verdict, unknown.</p>
+                    <p className="mb-2 text-sm text-fg-muted">No recipe was built for these: no verdict, unknown.</p>
                     <BarChart
                       data={kv(sel.stage_a_skip_reasons).map((r) => ({ ...r, muted: true }))}
                       orientation="horizontal"
@@ -627,7 +710,7 @@ function GeneratedPanel({ data }: { data: Verification }) {
                 {kv(sel.stage_c_outcomes).length ? (
                   <div className="rounded-md border border-border p-4">
                     <h4 className="mb-1 text-sm font-semibold text-fg">Generation outcomes (stage C)</h4>
-                    <p className="mb-2 text-xs text-fg-subtle">GENERATED means a recipe was built, not that anything was confirmed.</p>
+                    <p className="mb-2 text-sm text-fg-muted">GENERATED means a recipe was built, not that anything was confirmed.</p>
                     <BarChart
                       data={kv(sel.stage_c_outcomes).map((r) => ({ ...r, muted: r.label !== "generated" }))}
                       orientation="horizontal"

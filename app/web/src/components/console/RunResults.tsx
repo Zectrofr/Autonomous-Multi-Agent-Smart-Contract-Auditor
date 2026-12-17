@@ -20,6 +20,7 @@ import {
   TriangleAlert,
 } from "lucide-react";
 import {
+  About,
   CodeViewer,
   DataTable,
   EmptyState,
@@ -33,6 +34,7 @@ import {
   VerdictBadge,
   VerdictLegend,
   type Column,
+  WrapId,
 } from "@/components";
 import { Button } from "@/components/ui/button";
 import {
@@ -133,7 +135,7 @@ function VerdictCard({
             >
               {t.title}
             </h2>
-            <p className="max-w-3xl text-sm text-fg-muted">{t.sub}</p>
+            <p className="measure text-base text-fg-muted">{t.sub}</p>
             {exitCode !== null && exitCode !== undefined && exitCode !== 0 ? (
               <p className="text-sm text-unknown-fg">
                 The run process exited with code {exitCode}; stages that did not finish carry no result.
@@ -145,7 +147,7 @@ function VerdictCard({
           {meta.map((m) => (
             <div key={m.label} className="flex min-w-0 flex-col">
               <dt className="text-xs text-fg-subtle">{m.label}</dt>
-              <dd className="min-w-0 break-all text-fg">{m.value}</dd>
+              <dd className="min-w-0 break-words text-fg">{m.value}</dd>
             </div>
           ))}
         </dl>
@@ -219,8 +221,8 @@ function FindingsTable({
       header: "Finding id",
       accessor: (r) => r.finding_id,
       cell: (r) => (
-        <span className="block min-w-[160px] max-w-[220px] break-all font-mono text-sm 2xl:max-w-[340px]" title={r.finding_id}>
-          {r.finding_id}
+        <span className="block min-w-[160px] max-w-[220px] text-sm 2xl:max-w-[340px]">
+          <WrapId value={r.finding_id} coarse />
         </span>
       ),
     },
@@ -229,12 +231,13 @@ function FindingsTable({
       header: "Category / check",
       accessor: (r) => r.category,
       cell: (r) => (
-        <span className="flex min-w-0 max-w-[190px] flex-col 2xl:max-w-[320px]">
+        <span className="flex min-w-0 max-w-[160px] flex-col 2xl:max-w-[320px]">
           <span className="truncate text-sm text-fg">{r.category ?? <NotAvailable />}</span>
-          <span className="truncate font-mono text-xs text-fg-subtle" title={`${r.scanner ?? ""}${r.check ? ` / ${r.check}` : ""}`}>
-            {r.scanner ?? "scanner not recorded"}
-            {r.check ? ` / ${r.check}` : ""}
-          </span>
+          <WrapId
+            value={`${r.scanner ?? "scanner not recorded"}${r.check ? ` / ${r.check}` : ""}`}
+            coarse
+            className="text-xs text-fg-subtle"
+          />
         </span>
       ),
     },
@@ -243,7 +246,7 @@ function FindingsTable({
       header: (
         <span className="inline-flex flex-col leading-tight">
           Model score
-          <span className="text-[11px] font-normal normal-case tracking-normal text-fg-subtle">not a verdict</span>
+          <span className="text-[length:calc(11px+var(--fs-bump))] font-normal normal-case tracking-normal text-fg-subtle">not a verdict</span>
         </span>
       ),
       title: "Ranking prediction from the ranking model; it is not a verdict.",
@@ -563,7 +566,8 @@ export function RunResults({ runId, exitCode }: { runId: string; exitCode?: numb
   const attempts = attemptsOf(attemptsQ.data);
   const lines = findingLines(source.data);
   const selLines = selected ? lines.get(selected.finding_id) : undefined;
-  const highlights = Array.from(lines.entries()).map(([id, l]) => ({
+  // A selected finding without a line range highlights nothing (other findings' lines would mislead).
+  const highlights = selected && !selLines ? [] : Array.from(lines.entries()).map(([id, l]) => ({
     start: l.start,
     end: l.end,
     label: id === selected?.finding_id ? `rank ${selected.rank ?? "?"}` : undefined,
@@ -596,9 +600,9 @@ export function RunResults({ runId, exitCode }: { runId: string; exitCode?: numb
         })()
       : { label: typeof prov === "string" ? prov : "not recorded", full: null };
   const meta = [
-    { label: "Contract", value: <span className="font-mono text-xs" title={report.contract?.path ?? undefined}>{report.contract?.path ?? "not recorded"}</span> },
+    { label: "Contract", value: report.contract?.path ? <WrapId value={report.contract.path} className="text-xs" /> : "not recorded" },
     { label: "Generation model", value: <span title={providerModel.full ?? undefined}>{providerModel.label}</span> },
-    { label: "Ranker", value: <span className="font-mono text-xs" title={rankerId ?? undefined}>{rankerId ?? "not recorded"}</span> },
+    { label: "Ranker", value: rankerId ? <WrapId value={rankerId} coarse className="text-xs" /> : "not recorded" },
     { label: "Wall time", value: <span className="tabular">{formatMs((report as Record<string, unknown>).total_ms_before_report as number | null ?? res?.wall_time_ms ?? null)}</span> },
     { label: "Model calls", value: <span className="tabular">{formatInt(res?.llm_calls ?? null)}</span> },
     { label: "Written", value: formatDate(report.written_at) },
@@ -625,7 +629,11 @@ export function RunResults({ runId, exitCode }: { runId: string; exitCode?: numb
         <div className="flex flex-col gap-4">
           <FindingsTable rows={rows} selectedId={selected?.finding_id ?? null} onSelect={(r) => setSelectedId(r.finding_id)} />
           <VerdictLegend compact={false} />
-          {typeof report.disclaimer === "string" ? <p className="text-xs text-fg-subtle">{report.disclaimer}</p> : null}
+          {typeof report.disclaimer === "string" ? (
+            <About label="About these results">
+              <p>{report.disclaimer}</p>
+            </About>
+          ) : null}
         </div>
       </Panel>
 
@@ -640,11 +648,11 @@ export function RunResults({ runId, exitCode }: { runId: string; exitCode?: numb
                 <span>
                   Lines {selLines.start}
                   {selLines.end !== selLines.start ? `-${selLines.end}` : ""} for{" "}
-                  <span className="font-mono text-xs">{selected.finding_id}</span>
+                  <WrapId value={selected.finding_id} coarse className="text-xs" />
                 </span>
               ) : (
                 <span>
-                  No line range recorded for <span className="font-mono text-xs">{selected.finding_id}</span>
+                  No line range recorded for this finding (<WrapId value={selected.finding_id} coarse className="text-xs" />)
                 </span>
               )
             ) : undefined

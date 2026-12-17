@@ -2,7 +2,8 @@
 
 AST scan (module level and inside functions) of the first-party source folders. Standard-library modules
 (sys.stdlib_module_names) and first-party packages are skipped; every other top-level import name is mapped to
-its distribution name and must appear in requirements.txt or triage/requirements-ml.txt.
+its distribution name and must appear in requirements.txt, triage/requirements-ml.txt or app/requirements-app.txt
+(the console: fastapi, uvicorn, httpx).
 
     python tools/check_requirements.py          # prints the import -> distribution table, exit 1 if undeclared
 """
@@ -15,9 +16,9 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-SCAN_DIRS = ("agent", "verification", "evidence", "pipeline", "data", "triage", "auditor", "schemas",
+SCAN_DIRS = ("agent", "verification", "evidence", "pipeline", "data", "triage", "auditor", "schemas", "app",
              "dashboard", "eval", "exploits", "tests", "tools")
-REQUIREMENT_FILES = ("requirements.txt", "triage/requirements-ml.txt")
+REQUIREMENT_FILES = ("requirements.txt", "triage/requirements-ml.txt", "app/requirements-app.txt")
 
 # Import name -> distribution name, where they differ.
 IMPORT_TO_DIST = {

@@ -8,6 +8,7 @@ import json
 import os
 import re
 import subprocess
+import threading
 import sys
 from pathlib import Path
 from typing import Any, Dict, List, Optional
@@ -105,6 +106,41 @@ def list_runs() -> List[Dict[str, Any]]:
     for s in out:
         s.pop("_mtime", None)
     return out
+
+
+def latest_real_run(all_runs: List[Dict[str, Any]]) -> Optional[Dict[str, Any]]:
+    """Figures of the newest run with a report that was not started with the stub pipeline: tested findings
+    (attempts) and their verdicts counted from report rows, and the registry check (the console check in
+    report/registry-verify.json if one exists, else the run's recorded report/verification.json)."""
+    for s in all_runs:
+        if not s.get("has_report") or s.get("stub") is True:
+            continue
+        d = run_dir(s["run_id"])
+        rep = _report(d) if d is not None else None
+        if rep is None:
+            continue
+        tested = [r for r in rep["rows"] if r.get("job_id")]
+        verdicts: Dict[str, int] = {}
+        for r in tested:
+            o = r.get("outcome") or {}
+            key = o.get("verdict") if o.get("verdict") in VERDICTS else (o.get("execution_status") or "no_verdict")
+            verdicts[key] = verdicts.get(key, 0) + 1
+        ev = next((x for x in rep.get("stages") or [] if x.get("stage") == "evidence"), {})
+        cv = registry_verify_result(d)
+        rec = _safe_json(d / "report" / "verification.json")
+        if cv is not None:
+            reg = {"ok": cv.get("ok"), "records": len(cv.get("records") or []), "checked_at": cv.get("verified_at"),
+                   "source": "report/registry-verify.json"}
+        elif isinstance(rec, dict):
+            reg = {"ok": rec.get("ok"), "records": len(rec.get("records") or []), "checked_at": None,
+                   "source": "report/verification.json"}
+        else:
+            reg = {"ok": ev.get("registry_ok"), "records": ev.get("records"), "checked_at": None,
+                   "source": "report.json#stages.evidence"}
+        return {"run_id": s["run_id"], "written_at": s.get("written_at"), "findings": rep.get("findings"),
+                "attempts": len(tested), "tries": (rep.get("jobs") or {}).get("resources", {}).get("tries"),
+                "verdicts": verdicts, "registry": reg}
+    return None
 
 
 def detail(run_id: str) -> Optional[Dict[str, Any]]:
@@ -279,21 +315,52 @@ def registry(run_id: str) -> Optional[Dict[str, Any]]:
                         "ok": ver.get("ok") if isinstance(ver, dict) else None,
                         "bundle_valid": v.get("bundle_valid"), "revoked": v.get("revoked"),
                         "superseded_by": v.get("superseded_by")})
-    return ctx.wrap({"run_id": run_id, "records": records, "commitments": com, "verification": ver})
+    rv = ctx.load(d / "report" / REGISTRY_VERIFY_FILE) if (d / "report" / REGISTRY_VERIFY_FILE).is_file() else None
+    return ctx.wrap({"run_id": run_id, "records": records, "commitments": com, "verification": ver,
+                     "console_verify": rv if isinstance(rv, dict) else None})
 
 
 # ------------------------------------------------------------------------------------------- real checks
 
+_VERIFY_LOCK = threading.Lock()
+REGISTRY_VERIFY_FILE = "registry-verify.json"
+
+
 def verify_registry(run_id: str, timeout_s: float = 300.0) -> Optional[Dict[str, Any]]:
     """Runs `python -m agent.report verify` (the verify_run the pipeline's evidence stage calls). It re-derives
-    every hash, re-validates each evidence bundle and reads the run's local registry (anvil state). Note: it
-    rewrites report/verification.json with its result."""
+    every hash, re-validates each evidence bundle and reads the run's local registry (anvil state).
+
+    The command writes report/verification.json; the run's recorded file is restored byte for byte afterwards
+    (or removed if the run had none), and this check's result goes to report/registry-verify.json with a
+    timestamp."""
     d = run_dir(run_id)
     if d is None:
         return None
     cmd = [sys.executable, "-m", "agent.report", "verify", "--run-id", run_id,
            "--artifacts-root", str(C.artifacts_root()), "--registry-dir", str(d / "registry")]
-    return _run_check(cmd, timeout_s, parse_json=True)
+    recorded = d / "report" / "verification.json"
+    with _VERIFY_LOCK:
+        before = recorded.read_bytes() if recorded.is_file() else None
+        try:
+            res = _run_check(cmd, timeout_s, parse_json=True)
+        finally:
+            if before is None:
+                if recorded.is_file():
+                    recorded.unlink()
+            elif not recorded.is_file() or recorded.read_bytes() != before:
+                recorded.write_bytes(before)
+    res["verified_at"] = _dt.datetime.now(_dt.timezone.utc).isoformat(timespec="seconds")
+    out = d / "report" / REGISTRY_VERIFY_FILE
+    out.parent.mkdir(parents=True, exist_ok=True)
+    out.write_text(json.dumps(res, indent=2, sort_keys=True) + "\n", encoding="utf-8", newline="\n")
+    res["written_to"] = C.show(out)
+    return res
+
+
+def registry_verify_result(d: Path) -> Optional[Dict[str, Any]]:
+    """The newest console registry check of a run (report/registry-verify.json), or None."""
+    r = _safe_json(d / "report" / REGISTRY_VERIFY_FILE)
+    return r if isinstance(r, dict) else None
 
 
 def validate_manifest(run_id: str, attempt_id: str, timeout_s: float = 120.0) -> Optional[Dict[str, Any]]:

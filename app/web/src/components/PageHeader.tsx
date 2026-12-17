@@ -32,7 +32,7 @@ export function PageHeader({ title, description, eyebrow, actions, subtitle, chi
         <div className="flex min-w-0 max-w-4xl flex-col gap-2">
           {eyebrow ? <div className="eyebrow text-accent">{eyebrow}</div> : null}
           <h1 className="text-title text-fg">{title}</h1>
-          {description ? <p className="text-base text-fg-muted">{description}</p> : null}
+          {description ? <p className="measure text-base text-fg-muted">{description}</p> : null}
         </div>
         {actions ? <div className="flex shrink-0 flex-wrap items-center gap-2">{actions}</div> : null}
       </div>

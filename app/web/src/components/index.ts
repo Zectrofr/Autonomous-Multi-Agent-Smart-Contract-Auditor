@@ -14,3 +14,4 @@ export * from "./JsonViewer";
 export * from "./verdict";
 export * from "./charts";
 export * from "./Markdown";
+export * from "./WrapId";

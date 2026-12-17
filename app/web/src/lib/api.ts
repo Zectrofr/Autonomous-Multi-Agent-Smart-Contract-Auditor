@@ -92,6 +92,16 @@ export interface Overview extends Sourced {
   kpis: OverviewKpis;
   case_status_counts?: Record<string, number>;
   recent_runs: RunSummary[];
+  /** Newest run with a report that was not started with the stub pipeline (null: none). */
+  latest_run?: {
+    run_id: string;
+    written_at: string | null;
+    findings: number | null;
+    attempts: number | null;
+    tries: number | null;
+    verdicts: Record<string, number>;
+    registry: { ok: boolean | null; records: number | null; checked_at: string | null; source: string };
+  } | null;
 }
 
 /** One entry of corpus provenance.json (GET /api/dataset `sources_list`). */
@@ -187,6 +197,14 @@ export interface CaseSide {
   [k: string]: unknown;
 }
 
+export interface RerunTarget {
+  target: string | null;
+  verdict: Verdict | null;
+  execution_status?: ExecutionStatus | null;
+  reason_code?: ReasonCode | null;
+  attempt_id?: string | null;
+}
+
 export interface VerificationCase {
   case_id: string;
   class: string | null;
@@ -194,7 +212,20 @@ export interface VerificationCase {
   reviewer: string | null;
   faulty: CaseSide | null;
   patched: CaseSide | null;
-  auto_validation: { qualifies: boolean | null; failed?: string[] | boolean | null; [k: string]: unknown } | null;
+  auto_validation: {
+    qualifies: boolean | null;
+    failed?: string[] | boolean | null;
+    /** Copied reason per failed criterion (stale recipe hash, no job in the seed runs). */
+    failed_detail?: Record<string, string | null> | null;
+    policy?: string | null;
+    checked_at?: string | null;
+    seed_runs?: string[] | null;
+    [k: string]: unknown;
+  } | null;
+  /** Attempts of this case in the newest reference re-run, per side (null: case not in that re-run). */
+  rerun?: Partial<Record<"faulty" | "patched", RerunTarget[]>> | null;
+  review_note?: string | null;
+  review_checked?: string[] | null;
   variants: { total: number | null; pinned: number | null } | null;
   [k: string]: unknown;
 }
@@ -214,6 +245,14 @@ export interface Verification extends Sourced {
   status_counts: Record<string, number>;
   /** The case manifest run that recorded the per-side reference trigger outcomes (before review). */
   case_manifest: { run_id: string | null; written_at: string | null; path: string } | null;
+  /** The newest reference-trigger re-run (artifacts/auto-val-*), primary outcome source. */
+  reference_rerun?: {
+    run_id: string | null;
+    policy: string | null;
+    path: string;
+    written_at: string | null;
+    totals: Record<string, Record<string, number>>;
+  } | null;
   snapshots: LabelSnapshot[];
   generated: {
     selection: Record<string, unknown> | null;
@@ -390,6 +429,8 @@ export interface RunRegistry extends Sourced {
   commitments: unknown;
   verification: unknown;
   records?: RegistryRecord[];
+  /** Last registry check started from the console (report/registry-verify.json), or null. */
+  console_verify?: unknown;
   [k: string]: unknown;
 }
 

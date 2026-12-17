@@ -31,6 +31,7 @@ import {
   SourcesFootnote,
   VerdictBadge,
   useTopBar,
+  WrapId,
 } from "@/components";
 import { Button } from "@/components/ui/button";
 import { PipelineDiagram, type PipelineNode } from "@/components/console/PipelineDiagram";
@@ -56,7 +57,7 @@ function Hero({ replayRunId }: { replayRunId: string | undefined }) {
       <div className="relative flex flex-wrap items-end justify-between gap-8">
         <div className="flex min-w-0 max-w-3xl flex-col gap-4">
           <motion.h1
-            className="text-[56px] font-bold leading-none tracking-[0.14em] text-fg"
+            className="text-[length:calc(56px+var(--fs-bump))] font-bold leading-none tracking-[0.14em] text-fg"
             initial={reduce ? false : { opacity: 0, y: 6 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.4 }}
@@ -69,7 +70,7 @@ function Hero({ replayRunId }: { replayRunId: string | undefined }) {
             <span className="text-fg">verify by fresh replay</span>, <span className="text-fg">record</span>,{" "}
             <span className="text-fg">learn</span>.
           </p>
-          <p className="max-w-2xl text-sm text-fg-subtle">
+          <p className="measure text-base text-fg-muted">
             Every figure on this console is read from the recorded artifacts. Model scores rank findings; only the
             independent oracle plus a fresh replay confirms one. Untested or failed work stays unknown.
           </p>
@@ -186,6 +187,16 @@ export default function OverviewPage() {
   const normalised = indexStats?.unique_normalised_total ?? null;
   const replayRun = newestConfirmedRun(runs.data ?? overview.data?.recent_runs);
   const loading = overview.isPending;
+  const lr = overview.data?.latest_run ?? null;
+  const verdictText = (v: Record<string, number> | undefined) =>
+    Object.entries(v ?? {})
+      .map(([k, c]) => `${k} ${formatInt(c)}`)
+      .join(", ") || "no verdict recorded";
+  const runLine = lr ? (
+    <>
+      run <WrapId value={lr.run_id} />
+    </>
+  ) : null;
 
   const nodes: PipelineNode[] = [
     {
@@ -202,8 +213,9 @@ export default function OverviewPage() {
       title: "Rank",
       caption: "A trained model orders findings by score (a prediction, not a verdict).",
       icon: ListOrdered,
-      value: c1?.model_id ?? null,
-      valueLabel: c1?.model_id ? "promoted C1 ranking model" : "promoted model: not available",
+      value: c1?.model_id ? "C1 XGBoost (promoted)" : null,
+      valueLabel: c1?.model_id ? "ranking model" : "promoted model: not available",
+      detail: c1?.model_id ? <WrapId value={c1.model_id} coarse /> : null,
       source: pick(paths, "registry.json"),
     },
     {
@@ -211,8 +223,10 @@ export default function OverviewPage() {
       title: "Check sequence",
       caption: "An agent proposes a check sequence for an actor against the target.",
       icon: Workflow,
-      value: null,
-      valueLabel: "Recorded per run: see Runs and Audit",
+      value: lr && isAvailable(lr.attempts) ? `${formatInt(lr.attempts)} ${lr.attempts === 1 ? "attempt" : "attempts"}` : null,
+      valueLabel: lr && isAvailable(lr.attempts) ? `${verdictText(lr.verdicts)}${isAvailable(lr.tries) ? `; ${formatInt(lr.tries)} ${lr.tries === 1 ? "try" : "tries"}` : ""}` : "Recorded per run: see Runs and Audit",
+      detail: runLine,
+      source: lr ? `artifacts/${lr.run_id}/report.json` : undefined,
     },
     {
       id: "verify",
@@ -228,8 +242,12 @@ export default function OverviewPage() {
       title: "Registry",
       caption: "Evidence manifests are hashed and committed on chain, then re-verified.",
       icon: Stamp,
-      value: null,
-      valueLabel: "Recorded per run: see Runs and Audit",
+      value: lr ? (lr.registry.ok === true ? "verified: yes" : lr.registry.ok === false ? "verified: no" : "verified: unknown") : null,
+      valueLabel: lr
+        ? `${isAvailable(lr.registry.records) ? `${formatInt(lr.registry.records)} ${lr.registry.records === 1 ? "record" : "records"}` : "records not recorded"}${lr.registry.checked_at ? `, checked ${formatDate(lr.registry.checked_at, { dateOnly: true })}` : ""}`
+        : "Recorded per run: see Runs and Audit",
+      detail: runLine,
+      source: lr ? `artifacts/${lr.run_id}/${lr.registry.source}` : undefined,
     },
     {
       id: "learn",

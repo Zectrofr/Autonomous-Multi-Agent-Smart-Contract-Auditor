@@ -7,6 +7,7 @@ import { AnimatePresence, motion } from "framer-motion";
 import { Check, CircleDashed, Hourglass, Loader2, SkipForward, TriangleAlert } from "lucide-react";
 import { VerdictBadge } from "@/components/verdict";
 import { StatusPill } from "@/components/StatusPill";
+import { WrapId } from "@/components/WrapId";
 import { formatInt, formatMs } from "@/lib/format";
 import { STAGE_LABEL, STAGE_ORDER, type AttemptEvent, type FoldedEvents, type StageState } from "@/lib/run";
 import { cn } from "@/lib/utils";
@@ -139,11 +140,11 @@ function StageRow({ name, s, elapsedMs, last }: { name: string; s: StageState | 
             {chips.map((c) => (
               <span
                 key={c.k}
-                className="inline-flex max-w-full items-center gap-1 truncate rounded-sm border border-border bg-surface-2 px-1.5 text-xs text-fg-muted"
+                className="inline-flex max-w-full items-baseline gap-1 rounded-sm border border-border bg-surface-2 px-1.5 text-xs text-fg-muted"
                 title={`${c.k}: ${c.v}`}
               >
-                <span className="text-fg-subtle">{c.k}</span>
-                <span className="truncate font-mono text-fg">{c.v}</span>
+                <span className="shrink-0 text-fg-subtle">{c.k}</span>
+                <WrapId value={String(c.v)} coarse className="min-w-0 text-fg" />
               </span>
             ))}
           </div>
@@ -167,7 +168,7 @@ export function StageTimeline({ folded, elapsedMs }: { folded: FoldedEvents; ela
 
 export function AttemptList({ attempts }: { attempts: AttemptEvent[] }) {
   if (!attempts.length)
-    return <p className="text-sm text-fg-subtle">No attempt has reported yet. Attempts appear here as the verifier writes them.</p>;
+    return <p className="measure text-base text-fg-muted">No attempt has reported yet. Attempts appear here as the verifier writes them.</p>;
   return (
     <ul className="flex flex-col gap-2">
       <AnimatePresence initial={false}>

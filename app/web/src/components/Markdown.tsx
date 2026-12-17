@@ -186,7 +186,7 @@ export function Markdown({ source, className }: { source: string; className?: st
             );
           }
           case "para":
-            return <p key={k}>{inline(b.text, k)}</p>;
+            return <p key={k} className="max-w-[90ch]">{inline(b.text, k)}</p>;
           case "rule":
             return <hr key={k} className="border-border" />;
           case "list": {
@@ -194,7 +194,7 @@ export function Markdown({ source, className }: { source: string; className?: st
             return (
               <Tag key={k} className={cn("flex flex-col gap-1.5 pl-6", b.ordered ? "list-decimal" : "list-disc")}>
                 {b.items.map((it, j) => (
-                  <li key={j} className="break-words pl-1 marker:text-fg-subtle">
+                  <li key={j} className="max-w-[90ch] break-words pl-1 marker:text-fg-subtle">
                     {inline(it, `${k}-${j}`)}
                   </li>
                 ))}
@@ -203,7 +203,7 @@ export function Markdown({ source, className }: { source: string; className?: st
           }
           case "code":
             return (
-              <pre key={k} className="overflow-x-auto rounded-md border border-border bg-surface-2 px-4 py-3 font-mono text-[13px] leading-5 text-fg">
+              <pre key={k} className="overflow-x-auto rounded-md border border-border bg-surface-2 px-4 py-3 font-mono text-[length:calc(13px+var(--fs-bump))] leading-5 text-fg">
                 {b.text}
               </pre>
             );

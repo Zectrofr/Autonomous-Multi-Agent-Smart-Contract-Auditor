@@ -18,6 +18,7 @@ import {
   TriangleAlert,
 } from "lucide-react";
 import {
+  About,
   DataTable,
   ErrorState,
   HashChip,
@@ -34,6 +35,7 @@ import {
   VerdictBadge,
   VerdictLegend,
   type Column,
+  WrapId,
 } from "@/components";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -213,7 +215,7 @@ function ContextPanel({ run }: { run: RunView }) {
     <Panel title="Run context" icon={Fingerprint} footer={<SourcesFootnote sources={run.sources.filter((s): s is string => typeof s === "string")} missing={run.missing} />}>
       <dl className="grid grid-cols-1 gap-x-8 gap-y-4 xl:grid-cols-3">
         <Field label="Contract">
-          <span className="block break-all font-mono text-[13px]">{str(contract.path) ?? "not available"}</span>
+          <span className="block text-[length:calc(13px+var(--fs-bump))]">{str(contract.path) ? <WrapId value={str(contract.path)!} coarse /> : "not available"}</span>
           <span className="mt-1 block">
             <HashChip value={str(contract.source_id) ?? str(contract.sha256)} label="source" />
           </span>
@@ -240,8 +242,8 @@ function ContextPanel({ run }: { run: RunView }) {
         <Field label="Ranker">
           {ranker ? (
             <div className="flex flex-col gap-1">
-              <span className="break-all font-mono text-[13px]">
-                {str(ranker.kind)}: {str(ranker.model_id) ?? "not available"}
+              <span className="text-[length:calc(13px+var(--fs-bump))]">
+                <WrapId value={`${str(ranker.kind)}: ${str(ranker.model_id) ?? "not available"}`} coarse />
               </span>
               <HashChip value={str(ranker.model_sha256)} label="model" />
               {str(ranker.note) ? <span className="text-xs text-fg-subtle">{str(ranker.note)}</span> : null}
@@ -257,7 +259,7 @@ function ContextPanel({ run }: { run: RunView }) {
             <ul className="flex flex-col gap-1">
               {targets.map((t, i) => (
                 <li key={i} className="flex flex-wrap items-center gap-2">
-                  <span className="font-mono text-[13px]">{str(t.case_id)}</span>
+                  <span className="font-mono text-[length:calc(13px+var(--fs-bump))]">{str(t.case_id)}</span>
                   <StatusPill
                     status={t.reviewed === true ? "ok" : str(t.review_status)}
                     label={str(t.review_status) ?? "unknown"}
@@ -272,7 +274,9 @@ function ContextPanel({ run }: { run: RunView }) {
         </Field>
       </dl>
       {str(r.disclaimer) ? (
-        <p className="mt-5 rounded-md border border-border bg-surface-2/50 px-4 py-3 text-sm text-fg-muted">{str(r.disclaimer)}</p>
+        <About label="About these results" className="mt-5">
+          <p>{str(r.disclaimer)}</p>
+        </About>
       ) : null}
     </Panel>
   );
@@ -358,7 +362,7 @@ function FindingsPanel({ run, onSelectAttempt }: { run: RunView; onSelectAttempt
       accessor: (r) => r.finding_id,
       cell: (r) => (
         <div className="flex min-w-[160px] max-w-[240px] flex-col gap-0.5 2xl:max-w-[300px]">
-          <span className="break-all font-mono text-[13px] text-fg">{r.finding_id}</span>
+          <span className="text-[length:calc(13px+var(--fs-bump))] text-fg"><WrapId value={r.finding_id} coarse /></span>
           <span className="text-xs text-fg-subtle">
             {r.category ?? "no category"} · {r.scanner ?? "no scanner"}
             {r.check && r.check !== r.category ? ` · ${r.check}` : ""}
@@ -413,7 +417,7 @@ function FindingsPanel({ run, onSelectAttempt }: { run: RunView; onSelectAttempt
       cell: (r) =>
         r.case_id ? (
           <div className="flex flex-col items-start gap-1">
-            <span className="whitespace-nowrap font-mono text-[13px]">{r.case_id}</span>
+            <span className="whitespace-nowrap font-mono text-[length:calc(13px+var(--fs-bump))]">{r.case_id}</span>
             {r.review_status ? (
               <StatusPill
                 status={r.review_status === "UNREVIEWED" ? "UNREVIEWED" : "ok"}
@@ -476,7 +480,7 @@ function StepsTable({ steps }: { steps: unknown[] }) {
           {steps.map((s, i) => {
             const o = isObj(s) ? s : {};
             return (
-              <tr key={i} className="border-t border-border/60 font-mono text-[13px]">
+              <tr key={i} className="border-t border-border/60 font-mono text-[length:calc(13px+var(--fs-bump))]">
                 <td className="px-3 py-1.5 text-fg-subtle">{i + 1}</td>
                 <td className="px-3 py-1.5 text-accent">{str(o.op) ?? "?"}</td>
                 <td className="px-3 py-1.5">{str(o.to) ?? str(o.source) ?? ""}</td>
@@ -600,7 +604,7 @@ function AttemptCard({
         <Field label="Oracle">
           {a.oracle_id ? (
             <SimpleTooltip content={<code className="break-all font-mono text-xs">{a.oracle_id}</code>}>
-              <span tabIndex={0} className="block truncate font-mono text-[13px]">
+              <span tabIndex={0} className="block truncate font-mono text-[length:calc(13px+var(--fs-bump))]">
                 {a.property_id ?? a.oracle_id.split("@")[0]}
               </span>
             </SimpleTooltip>
@@ -613,7 +617,7 @@ function AttemptCard({
         </Field>
       </dl>
       {a.proposal_description ? (
-        <p className="text-sm text-fg-muted">
+        <p className="measure text-base text-fg-muted">
           <span className="text-fg-subtle">Proposal{a.proposal_author ? ` (${a.proposal_author})` : ""}: </span>
           {a.proposal_description}
         </p>
@@ -662,7 +666,7 @@ function AttemptsPanel({
         ) : q.isError ? (
           <ErrorState compact title="Could not load attempts" error={q.error} onRetry={() => void q.refetch()} />
         ) : attempts.length === 0 ? (
-          <p className="text-sm text-fg-muted">No attempts were recorded for this run. Findings without attempts carry no verdict.</p>
+          <p className="measure text-base text-fg-muted">No attempts were recorded for this run. Findings without attempts carry no verdict.</p>
         ) : (
           <div className="flex flex-col gap-4">
             {attempts.map((a, i) => (
@@ -684,7 +688,7 @@ function AttemptsPanel({
         footer={manifest.data ? <SourcesFootnote response={manifest.data} /> : undefined}
       >
         {!effective ? (
-          <p className="text-sm text-fg-muted">No attempt with a manifest in this run.</p>
+          <p className="text-base text-fg-muted">No attempt with a manifest in this run.</p>
         ) : manifest.isPending ? (
           <SkeletonBlock height={240} />
         ) : manifest.isError ? (
@@ -731,7 +735,7 @@ function RegistryPanel({ runId, verify }: { runId: string; verify: VerifyMutatio
       id: "finding",
       header: "Finding",
       accessor: (r) => str(r.finding_id),
-      cell: (r) => <span className="block min-w-[180px] max-w-[260px] break-all font-mono text-[13px]">{str(r.finding_id) ?? "not available"}</span>,
+      cell: (r) => <span className="block min-w-[180px] max-w-[260px] text-[length:calc(13px+var(--fs-bump))]">{str(r.finding_id) ? <WrapId value={str(r.finding_id)!} coarse /> : "not available"}</span>,
     },
     { id: "block", header: "Block", align: "right", accessor: (r) => r.block, mono: true },
     {
@@ -778,7 +782,9 @@ function RegistryPanel({ runId, verify }: { runId: string; verify: VerifyMutatio
     },
   ];
 
-  const result = verify.data as (Obj & { ok?: boolean | null }) | undefined;
+  // The result of this session's check, else the last console check saved in report/registry-verify.json.
+  const saved = isObj(q.data?.console_verify) ? (q.data!.console_verify as Obj) : undefined;
+  const result = (verify.data as (Obj & { ok?: boolean | null }) | undefined) ?? (saved as (Obj & { ok?: boolean | null }) | undefined);
   const ok = result?.ok;
   const problems = result && Array.isArray(result.problems) ? (result.problems as unknown[]) : [];
 
@@ -831,7 +837,14 @@ function RegistryPanel({ runId, verify }: { runId: string; verify: VerifyMutatio
               {Array.isArray(result.records) ? (
                 <span className="text-xs text-fg-subtle">{formatInt(result.records.length)} {result.records.length === 1 ? "record" : "records"} checked</span>
               ) : null}
+              {typeof result.verified_at === "string" ? (
+                <span className="text-xs text-fg-subtle">checked {formatDate(result.verified_at)}</span>
+              ) : null}
             </div>
+            <span className="text-xs text-fg-muted">
+              Saved to <code className="font-mono">report/registry-verify.json</code>; the run's recorded report/verification.json is
+              left unchanged.
+            </span>
             {typeof result.command === "string" ? <code className="break-all text-xs text-fg-subtle">{result.command}</code> : null}
             {problems.length ? (
               <ul className="list-disc pl-5 text-fg-muted">
@@ -863,7 +876,7 @@ function RegistryPanel({ runId, verify }: { runId: string; verify: VerifyMutatio
               getRowId={(r) => String(r.record_id)}
               caption="Registry records"
               empty={
-                <p className="text-sm text-fg-muted">
+                <p className="measure text-base text-fg-muted">
                   No registry records for this run. Records are written only for confirmed findings.
                 </p>
               }

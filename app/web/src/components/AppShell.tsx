@@ -1,6 +1,6 @@
 import * as React from "react";
 import { NavLink, Outlet, useLocation } from "react-router-dom";
-import { GitCommitHorizontal, ShieldCheck } from "lucide-react";
+import { GitCommitHorizontal, Presentation, ShieldCheck } from "lucide-react";
 import { useHealth } from "@/lib/api";
 import { NAV, navForPath } from "@/nav";
 import { cn } from "@/lib/utils";
@@ -14,8 +14,8 @@ function Wordmark() {
       <div className="relative flex h-9 w-9 items-center justify-center rounded-md bg-accent/10 ring-1 ring-accent/40">
         <ShieldCheck className="h-5 w-5 text-accent" aria-hidden />
       </div>
-      <div className="flex flex-col leading-none">
-        <span className="text-[17px] font-bold tracking-[0.12em] text-fg">AMASCA</span>
+      <div className="hidden flex-col leading-none min-[1200px]:flex">
+        <span className="text-[length:calc(17px+var(--fs-bump))] font-bold tracking-[0.12em] text-fg">AMASCA</span>
         <span className="mt-1 text-xs font-medium tracking-[0.04em] text-fg-subtle">Console</span>
       </div>
     </div>
@@ -39,16 +39,16 @@ function Sidebar() {
 
   return (
     <aside
-      className="fixed inset-y-0 left-0 z-30 flex w-sidebar flex-col border-r border-border bg-surface/80 backdrop-blur"
+      className="fixed inset-y-0 left-0 z-30 flex w-[72px] flex-col min-[1200px]:w-sidebar border-r border-border bg-surface/80 backdrop-blur"
       aria-label="Primary"
     >
-      <div className="flex h-16 items-center border-b border-border px-4">
+      <div className="flex h-16 items-center border-b border-border px-3 min-[1200px]:px-4">
         <NavLink to="/" aria-label="AMASCA Console, overview" className="rounded-md">
           <Wordmark />
         </NavLink>
       </div>
       <nav className="flex-1 overflow-y-auto px-3 py-4">
-        <div className="mb-2 px-3 eyebrow">Workspace</div>
+        <div className="mb-2 hidden px-3 eyebrow min-[1200px]:block">Workspace</div>
         <ul ref={listRef} onKeyDown={onKeyDown} className="flex flex-col gap-1">
           {NAV.map((item) => (
             <li key={item.to}>
@@ -59,7 +59,7 @@ function Sidebar() {
                 title={item.hint}
                 className={({ isActive }) =>
                   cn(
-                    "group relative flex h-11 items-center gap-3 rounded-md px-3 text-[15px] font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent",
+                    "group relative flex h-11 items-center gap-3 rounded-md px-3 text-[length:calc(15px+var(--fs-bump))] font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent",
                     isActive ? "bg-accent/10 text-fg" : "text-fg-muted hover:bg-surface-2 hover:text-fg",
                   )
                 }
@@ -72,7 +72,7 @@ function Sidebar() {
                     <item.icon
                       className={cn("h-5 w-5 shrink-0", isActive ? "text-accent" : "text-fg-subtle group-hover:text-fg-muted")}
                     />
-                    <span>{item.label}</span>
+                    <span className="sr-only min-[1200px]:not-sr-only">{item.label}</span>
                   </>
                 )}
               </NavLink>
@@ -80,7 +80,7 @@ function Sidebar() {
           ))}
         </ul>
       </nav>
-      <div className="border-t border-border px-5 py-4 text-xs leading-5 text-fg-subtle">
+      <div className="help-text hidden border-t border-border px-5 py-4 text-xs leading-5 text-fg-subtle min-[1200px]:block">
         Scan, rank, generate a check sequence, verify, learn.
         <br />
         Unknown is never shown as safe.
@@ -121,12 +121,58 @@ function RepoHead() {
   );
 }
 
+const PRESENTATION_KEY = "amasca.console.presentation";
+
+function readPresentation(): boolean {
+  try {
+    return window.localStorage.getItem(PRESENTATION_KEY) === "1";
+  } catch {
+    return false;
+  }
+}
+
+/** Presentation mode: +2px on every type size and secondary help text hidden; stored in localStorage. */
+function usePresentation(): [boolean, (on: boolean) => void] {
+  const [on, setOn] = React.useState<boolean>(readPresentation);
+  React.useEffect(() => {
+    document.documentElement.classList.toggle("presentation", on);
+  }, [on]);
+  const set = React.useCallback((v: boolean) => {
+    setOn(v);
+    try {
+      window.localStorage.setItem(PRESENTATION_KEY, v ? "1" : "0");
+    } catch {
+      /* storage unavailable (private mode, policy): the mode still applies for this page view */
+    }
+  }, []);
+  return [on, set];
+}
+
+function PresentationToggle() {
+  const [on, set] = usePresentation();
+  return (
+    <button
+      type="button"
+      aria-pressed={on}
+      onClick={() => set(!on)}
+      title="Presentation mode: larger text, secondary help hidden, all figures kept"
+      className={cn(
+        "inline-flex h-9 items-center gap-2 rounded-md border px-3 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent",
+        on ? "border-accent/50 bg-accent/10 text-accent" : "border-border-strong text-fg-muted hover:bg-surface-2 hover:text-fg",
+      )}
+    >
+      <Presentation className="h-4 w-4" aria-hidden />
+      Presentation
+    </button>
+  );
+}
+
 function TopBar() {
   const { pathname } = useLocation();
   const item = navForPath(pathname);
   const { subtitle, actions } = useTopBarContent();
   return (
-    <header className="sticky top-0 z-20 flex h-16 items-center justify-between gap-4 border-b border-border bg-bg/85 px-8 backdrop-blur">
+    <header className="sticky top-0 z-20 flex h-16 items-center justify-between gap-4 border-b border-border bg-bg/85 px-6 backdrop-blur min-[1200px]:px-8">
       <div className="flex min-w-0 items-center gap-3">
         {item ? <item.icon className="h-5 w-5 shrink-0 text-accent" aria-hidden /> : null}
         <span className="shrink-0 text-lg font-semibold text-fg">{item?.label ?? "AMASCA Console"}</span>
@@ -141,6 +187,7 @@ function TopBar() {
       </div>
       <div className="flex shrink-0 items-center gap-4">
         {actions}
+        <PresentationToggle />
         <RepoHead />
       </div>
     </header>
@@ -158,9 +205,9 @@ export function AppShell() {
         Skip to content
       </a>
       <Sidebar />
-      <div className="pl-sidebar">
+      <div className="pl-[72px] min-[1200px]:pl-sidebar">
         <TopBar />
-        <main id="main" tabIndex={-1} className="mx-auto w-full max-w-[1600px] px-8 py-8 focus:outline-none">
+        <main id="main" tabIndex={-1} className="mx-auto w-full max-w-[1600px] px-6 py-8 focus:outline-none min-[1200px]:px-8">
           <Outlet />
         </main>
       </div>

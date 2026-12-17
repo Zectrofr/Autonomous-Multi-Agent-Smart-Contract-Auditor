@@ -124,7 +124,9 @@ class ReadEndpoints(EnvCase):
         self.assertEqual(a["faulty"]["verdict"], "CONFIRMED")
         self.assertEqual(a["patched"]["verdict"], "UNCONFIRMED")
         self.assertEqual(a["variants"], {"total": 2, "pinned": 1})
-        self.assertEqual(a["auto_validation"], {"qualifies": True, "failed": []})
+        self.assertEqual({k: a["auto_validation"][k] for k in ("qualifies", "failed")}, {"qualifies": True, "failed": []})
+        self.assertIsNone(v["reference_rerun"])               # no re-run file in the fixture tree
+        self.assertIsNone(a["rerun"])
         self.assertIsNone(b["faulty"]["verdict"])            # timeout stays a null verdict
         self.assertEqual(b["faulty"]["execution_status"], "TIMEOUT")
         self.assertIsNone(b["patched"])                      # not recorded -> null, never a negative
@@ -470,6 +472,137 @@ class RealArtifactsSmoke(unittest.TestCase):
         for k, v in o["kpis"].items():
             if v is None:
                 self.assertTrue(o["missing"], k)   # every null comes with a missing path
+
+
+class PolishChecks(EnvCase):
+    """Console polish: reference re-run source, criteria drift reason, latest real run, registry check file,
+    preflight of Ollama / Docker."""
+
+    def _rerun(self, run_id, cases, mtime):
+        attempts = []
+        for cid in cases:
+            for side, verdict, reason in (("faulty", "CONFIRMED", "PROPERTY_VIOLATION_REPLAYED"),
+                                          ("patched", "UNCONFIRMED", "NO_VIOLATION_ESTABLISHED")):
+                for target in ("base", "v1", "v2"):
+                    attempts.append({"attempt_id": f"{cid}.{side}.{target}", "case_id": cid, "side": side,
+                                     "target": target, "verdict": verdict, "execution_status": "COMPLETED",
+                                     "reason_code": reason})
+        p = F.w(self.art / run_id / "auto_validation" / "rerun.json",
+                {"run_id": run_id, "policy": "automated-validation-v1", "attempts": attempts})
+        os.utime(p, (mtime, mtime))
+
+    def test_reference_rerun_is_primary(self):
+        self._rerun("auto-val-old", ["case-a", "case-b"], 1_700_000_000)
+        self._rerun("auto-val-new", ["case-a"], 1_800_000_000)
+        v = self.get("/api/verification")
+        rr = v["reference_rerun"]
+        self.assertEqual(rr["run_id"], "auto-val-new")          # newest file by modification time
+        self.assertEqual(rr["totals"], {"faulty": {"targets": 3, "CONFIRMED": 3},
+                                        "patched": {"targets": 3, "UNCONFIRMED": 3}})
+        self.assertTrue(rr["written_at"].startswith("2027-01-15"))
+        cases = {c["case_id"]: c for c in v["cases"]}
+        self.assertEqual([t["verdict"] for t in cases["case-a"]["rerun"]["faulty"]], ["CONFIRMED"] * 3)
+        self.assertEqual([t["target"] for t in cases["case-a"]["rerun"]["patched"]], ["base", "v1", "v2"])
+        self.assertIsNone(cases["case-b"]["rerun"])               # not in the newest re-run: null, not a result
+        self.assertEqual(cases["case-a"]["faulty"]["verdict"], "CONFIRMED")   # earlier run kept
+
+    def test_auto_validated_case_criteria_reason(self):
+        F.w(self.repo / "verification" / "cases" / "auto_validation.json", {
+            "policy": "automated-validation-v1", "checked_at": "2026-12-10T21:12:24+00:00", "seed_runs": ["s1", "s2"],
+            "cases": [{"case_id": "case-a", "qualifies": False, "failed": ["faulty_replays_violated", "all_seeds"],
+                       "criteria": {
+                           "faulty_replays_violated": {"pass": False, "detail": {
+                               "verdict": "UNCONFIRMED", "reason_code": "EVIDENCE_INCOMPLETE",
+                               "stale": "recipe.faulty.json: run used sha256 aaa, file on disk is bbb"}},
+                           "all_seeds": {"pass": False, "detail": {
+                               "s1": {"faulty": {"detail": "no job"}, "patched": {"detail": "no job"}, "pass": False},
+                               "s2": {"faulty": {"detail": "no job"}, "patched": {"detail": "no job"}, "pass": False}}}}}]})
+        v = self.get("/api/verification")
+        a = {c["case_id"]: c for c in v["cases"]}["case-a"]
+        self.assertEqual(a["review_status"], "AUTO_VALIDATED")    # case.json is read, never changed
+        av = a["auto_validation"]
+        self.assertFalse(av["qualifies"])
+        self.assertEqual(av["checked_at"], "2026-12-10T21:12:24+00:00")
+        self.assertIn("file on disk is bbb", av["failed_detail"]["faulty_replays_violated"])
+        self.assertEqual(av["failed_detail"]["all_seeds"], "no job for this case in seed runs s1, s2")
+        self.assertEqual(a["review_date"], "2026-12-09")
+
+    def test_overview_latest_real_run(self):
+        # a newer stub run is skipped: its outcomes are not real results
+        stub = F.build_run(self.art / "console-stub", run_id="console-stub")
+        rep = json.loads((stub / "report.json").read_text(encoding="utf-8"))
+        rep["written_at"] = "2026-12-18T10:00:00+00:00"
+        F.w(stub / "report.json", rep)
+        F.w(stub / "console-request.json", {"run_id": "console-stub", "stub": True})
+        lr = self.get("/api/overview")["latest_run"]
+        self.assertEqual(lr["run_id"], "demo-run")
+        self.assertEqual(lr["attempts"], 1)
+        self.assertEqual(lr["verdicts"], {"CONFIRMED": 1})
+        self.assertEqual(lr["registry"], {"ok": True, "records": 1, "checked_at": None,
+                                          "source": "report/verification.json"})
+
+    def test_overview_latest_run_none(self):
+        import shutil
+        shutil.rmtree(self.art / "demo-run")
+        self.assertIsNone(self.get("/api/overview")["latest_run"])
+
+    def test_verify_registry_keeps_recorded_file(self):
+        from app.api import runs
+        recorded = self.art / "demo-run" / "report" / "verification.json"
+        before = recorded.read_bytes()
+
+        def fake_check(cmd, timeout_s, *, parse_json):
+            # the real command rewrites report/verification.json
+            recorded.write_text(json.dumps({"ok": False, "rewritten": True}), encoding="utf-8")
+            return {"command": "python -m agent.report verify", "ok": True, "records": [{"record_id": 1}],
+                    "problems": [], "exit_code": 0, "status": "completed", "output": "{}"}
+
+        saved = runs._run_check
+        runs._run_check = fake_check
+        try:
+            r = self.client.post("/api/runs/demo-run/verify-registry")
+        finally:
+            runs._run_check = saved
+        self.assertEqual(r.status_code, 200, r.text[:300])
+        self.assertEqual(recorded.read_bytes(), before)            # recorded result unchanged
+        out = self.art / "demo-run" / "report" / "registry-verify.json"
+        saved_res = json.loads(out.read_text(encoding="utf-8"))
+        self.assertTrue(saved_res["ok"])
+        self.assertIn("verified_at", saved_res)
+        reg = self.get("/api/runs/demo-run/registry")
+        self.assertEqual(reg["console_verify"]["verified_at"], saved_res["verified_at"])
+        self.assertTrue(reg["verification"]["ok"])                 # still the run's own record
+        lr = self.get("/api/overview")["latest_run"]
+        self.assertEqual(lr["registry"]["source"], "report/registry-verify.json")
+
+    def _post_with(self, ollama, docker):
+        os.environ.pop("AMASCA_CONSOLE_STUB", None)
+        saved = (audit.check_ollama, audit.check_docker)
+        audit.check_ollama = lambda model, timeout_s=4.0: ollama
+        audit.check_docker = lambda timeout_s=15.0: docker
+        try:
+            return self.client.post("/api/audit", json={"contract_id": "case-a.faulty", "provider": "ollama"})
+        finally:
+            audit.check_ollama, audit.check_docker = saved
+
+    def test_preflight_blocks_without_ollama_or_docker(self):
+        dirs_before = sorted(p.name for p in self.art.iterdir())
+        r = self._post_with("Ollama is not reachable at http://localhost:11434", "the Docker engine is not running")
+        self.assertEqual(r.status_code, 503, r.text[:300])
+        body = r.json()
+        self.assertEqual([m["component"] for m in body["missing"]], ["Ollama", "Docker"])
+        self.assertIn("Ollama, Docker are not available", body["error"])
+        self.assertEqual(body["replay_run_id"], "demo-run")       # a recorded run with a CONFIRMED row
+        self.assertEqual(sorted(p.name for p in self.art.iterdir()), dirs_before)   # nothing started
+
+        r = self._post_with(None, "the Docker engine is not running")
+        self.assertEqual(r.status_code, 503)
+        self.assertEqual([m["component"] for m in r.json()["missing"]], ["Docker"])
+
+    def test_preflight_unknown_contract_is_input_error(self):
+        os.environ.pop("AMASCA_CONSOLE_STUB", None)
+        r = self.client.post("/api/audit", json={"contract_id": "nope", "provider": "ollama"})
+        self.assertEqual(r.status_code, 400)
 
 
 if __name__ == "__main__":

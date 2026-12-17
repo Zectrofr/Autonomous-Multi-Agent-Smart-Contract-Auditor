@@ -63,8 +63,10 @@ def create_app() -> FastAPI:
 
     @app.get("/api/overview")
     def overview():
-        recent = runs.list_runs()[:5]
-        return readers.overview(recent_runs=recent)
+        all_runs = runs.list_runs()
+        body = readers.overview(recent_runs=all_runs[:5])
+        body["latest_run"] = runs.latest_real_run(all_runs)
+        return body
 
     @app.get("/api/dataset")
     def dataset():
@@ -144,6 +146,14 @@ def create_app() -> FastAPI:
             return audit.start_audit(body)
         except audit.InputError as exc:
             return JSONResponse(status_code=400, content={"error": str(exc)})
+        except audit.PreflightError as exc:
+            replay = next((r["run_id"] for r in runs.list_runs()
+                           if r.get("has_report") and r.get("stub") is not True
+                           and (r.get("verdict_counts") or {}).get("CONFIRMED")), None)
+            return JSONResponse(status_code=503, content={
+                "error": "The audit was not started: " + ", ".join(m["component"] for m in exc.missing)
+                         + (" is" if len(exc.missing) == 1 else " are") + " not available.",
+                "missing": exc.missing, "replay_run_id": replay})
 
     @app.get("/api/audit/{run_id}/events")
     def audit_events(run_id: str):

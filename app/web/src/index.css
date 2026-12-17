@@ -34,6 +34,18 @@
 
     --chart-grid: 35 44 61;
     --chart-axis: 134 147 167;
+
+    /* Presentation mode adds 2px to every type size (see .presentation below). */
+    --fs-bump: 0px;
+  }
+
+  html.presentation {
+    --fs-bump: 2px;
+  }
+
+  /* Presentation mode hides secondary help text; figures stay. */
+  html.presentation .help-text {
+    display: none !important;
   }
 
   * {
@@ -48,7 +60,7 @@
   body {
     @apply bg-bg text-fg font-sans text-base antialiased;
     font-feature-settings: "cv11", "ss01", "tnum" 0;
-    min-width: 1280px;
+    min-width: 1024px;
   }
 
   code, kbd, samp, pre, .font-mono {
@@ -107,5 +119,12 @@
     display: block;
     min-height: 22px;
     padding-right: 16px;
+  }
+}
+
+@layer utilities {
+  /* Readable line length for explanatory text (about 90 characters). */
+  .measure {
+    max-width: 75ch;
   }
 }

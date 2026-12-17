@@ -143,7 +143,7 @@ function CuratedPanel({ data, comparison }: { data: Models; comparison: Comparis
       accessor: (r) => (typeof r.model_id === "string" ? r.model_id : null),
       cell: (r) =>
         typeof r.model_id === "string" ? (
-          <span className="font-mono text-[13px] text-fg-muted">{r.model_id}</span>
+          <span className="font-mono text-[length:calc(13px+var(--fs-bump))] text-fg-muted">{r.model_id}</span>
         ) : (
           <span className="text-fg-subtle">baseline (from the promoted C1 run manifest)</span>
         ),
@@ -411,7 +411,7 @@ function SnapshotPanel({ data }: { data: Models }) {
           )}
           {latest &&
           promoted.some(({ e }) => e && isObj(e.label_snapshot) && e.label_snapshot.version && e.label_snapshot.version !== latest.version) ? (
-            <p className="text-sm text-fg-muted">
+            <p className="measure text-base text-fg-muted">
               The promoted models use an earlier snapshot than the latest one. See Verification for the counts in each
               snapshot.
             </p>
@@ -437,7 +437,7 @@ function RulesPanel({ data }: { data: Models }) {
         {rules.map(([id, text]) => (
           <li key={id} className="flex flex-col gap-1">
             <span className="font-mono text-sm text-accent">{id}</span>
-            <p className="max-w-5xl text-sm text-fg-muted">{typeof text === "string" ? text : JSON.stringify(text)}</p>
+            <p className="measure text-base text-fg-muted">{typeof text === "string" ? text : JSON.stringify(text)}</p>
           </li>
         ))}
       </ul>

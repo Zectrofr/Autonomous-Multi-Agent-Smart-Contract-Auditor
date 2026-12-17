@@ -295,7 +295,51 @@ def snapshots(ctx: Ctx, reg: Any) -> List[Dict[str, Any]]:
 
 # ------------------------------------------------------------------------------------------- cases
 
-def cases(ctx: Ctx) -> Tuple[List[Dict[str, Any]], Dict[str, int]]:
+def reference_rerun(ctx: Ctx) -> Optional[Dict[str, Any]]:
+    """The newest reference-trigger re-run (artifacts/auto-val-*/auto_validation/rerun.json, by mtime).
+
+    Returns the run id, policy, file path, the file's write time and its attempts grouped per case; counts are
+    counts of records in that file. None when no re-run file exists (recorded in `missing`)."""
+    pattern = C.artifacts_root() / "auto-val-*" / "auto_validation" / "rerun.json"
+    p = newest(str(pattern))
+    data = ctx.load(p, label=C.show(pattern))
+    if not isinstance(data, dict):
+        return None
+    from datetime import datetime, timezone
+    written = datetime.fromtimestamp(os.path.getmtime(p), tz=timezone.utc).isoformat(timespec="seconds")
+    by_case: Dict[str, Dict[str, List[Dict[str, Any]]]] = {}
+    totals: Dict[str, Dict[str, int]] = {}
+    for a in data.get("attempts") or []:
+        if not isinstance(a, dict):
+            continue
+        side = a.get("side")
+        rec = {k: a.get(k) for k in ("target", "verdict", "execution_status", "reason_code", "attempt_id")}
+        by_case.setdefault(a.get("case_id"), {}).setdefault(side, []).append(rec)
+        t = totals.setdefault(side, {"targets": 0})
+        t["targets"] += 1
+        key = a.get("verdict") or a.get("execution_status") or "unknown"
+        t[key] = t.get(key, 0) + 1
+    return {"run_id": data.get("run_id"), "policy": data.get("policy"), "path": C.show(p),
+            "written_at": written, "totals": totals, "by_case": by_case}
+
+
+def _criterion_detail(name: str, crit: Any) -> Optional[str]:
+    """A short, copied explanation of why a criterion failed (stale recipe hash, or no job in the seed runs)."""
+    d = crit.get("detail") if isinstance(crit, dict) else None
+    if isinstance(d, dict) and isinstance(d.get("stale"), str):
+        return d["stale"]
+    if name == "all_seeds" and isinstance(d, dict):
+        no_job = [r for r, v in d.items() if isinstance(v, dict)
+                  and all(isinstance(v.get(s), dict) and v[s].get("detail") == "no job" for s in ("faulty", "patched"))]
+        if no_job and len(no_job) == len(d):
+            return "no job for this case in seed runs " + ", ".join(sorted(no_job))
+    if isinstance(d, dict) and d.get("verdict"):
+        return f"recorded {d.get('verdict')} / {d.get('reason_code')}"
+    return d if isinstance(d, str) else None
+
+
+def cases(ctx: Ctx, rr: Optional[Dict[str, Any]] = None) -> Tuple[List[Dict[str, Any]], Dict[str, int]]:
+    """Case rows; `rr` is the reference re-run from reference_rerun() (None: no per-case re-run outcomes)."""
     cd = C.cases_dir()
     paths = sorted(glob.glob(str(cd / "*" / "case.json")))
     if not paths:
@@ -305,6 +349,8 @@ def cases(ctx: Ctx) -> Tuple[List[Dict[str, Any]], Dict[str, int]]:
     av = ctx.load(cd / "auto_validation.json")
     ref = {c.get("case_id"): c for c in (dig(man, "cases") or [])}
     avc = {c.get("case_id"): c for c in (dig(av, "cases") or [])}
+    av_meta = None if not isinstance(av, dict) else {k: av.get(k) for k in ("policy", "checked_at", "seed_runs",
+                                                                             "case_manifest_run")}
     out, counts = [], {}
     for p in paths:
         case = ctx.load(Path(p)) or {}
@@ -332,15 +378,20 @@ def cases(ctx: Ctx) -> Tuple[List[Dict[str, Any]], Dict[str, int]]:
                     "description": case.get("description"), "review_status": st, "reviewer": rv.get("reviewer"),
                     "review_date": rv.get("date"),
                     "faulty": sides["faulty"], "patched": sides["patched"],
-                    "auto_validation": None if a is None else {"qualifies": a.get("qualifies"),
-                                                               "failed": a.get("failed")},
+                    "review_note": rv.get("note"), "review_checked": rv.get("checked"),
+                    "auto_validation": None if a is None else {
+                        "qualifies": a.get("qualifies"), "failed": a.get("failed"),
+                        "failed_detail": {f: _criterion_detail(f, dig(a, "criteria", f)) for f in (a.get("failed") or [])},
+                        **(av_meta or {})},
+                    "rerun": None if rr is None else (rr["by_case"].get(cid)),
                     "variants": {"total": len(vfiles), "pinned": pinned} if vdir.is_dir() else None})
     return out, counts
 
 
 def verification(ctx: Optional[Ctx] = None) -> Dict[str, Any]:
     ctx = ctx or Ctx()
-    case_rows, counts = cases(ctx)
+    rr = reference_rerun(ctx)
+    case_rows, counts = cases(ctx, rr)
     reg = ctx.load(registry_path())
     snaps = snapshots(ctx, reg)
     ar = C.artifacts_root()
@@ -372,7 +423,9 @@ def verification(ctx: Optional[Ctx] = None) -> Dict[str, Any]:
     case_manifest = None if not isinstance(man, dict) else {"run_id": man.get("run_id"),
                                                             "written_at": man.get("written_at"),
                                                             "path": C.show(C.cases_dir() / "manifest.json")}
+    rerun = None if rr is None else {k: rr[k] for k in ("run_id", "policy", "path", "written_at", "totals")}
     return ctx.wrap({"cases": case_rows, "status_counts": counts, "case_manifest": case_manifest,
+                     "reference_rerun": rerun,
                      "snapshots": snaps, "generated": {"selection": selection, "batch": batch},
                      "note": "UNCONFIRMED means no violation was established within the budget; it is not "
                              "evidence of safety. Missing outcomes are unknown, not negative."})
