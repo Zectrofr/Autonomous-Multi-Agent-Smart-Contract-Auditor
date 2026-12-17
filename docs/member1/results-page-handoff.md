@@ -110,3 +110,26 @@ v4 (1,629 records, POSITIVE 0 / NEGATIVE_SCOPE 0 / UNLABELED 1,629; by split tra
 unassigned 433), the finished batch `gen-batch-20261217` (28 not accepted), and the trace from the 14B demo run
 `demo-multiowned-faulty` (rank 1, score 0.7412 -> CONFIRMED / PROPERTY_VIOLATION_REPLAYED -> registry record,
 verify ok). The "batch still running" limitation above no longer applies.
+
+## Rebuild after snapshot v5 (2026-12-17, branch `blockchain/results-page-v5`)
+
+Change: the label section marks the highest version built as `(latest)`, next to `(current)` (the snapshot the
+promoted models were trained on). Before, a newer snapshot that no model uses yet carried no marker.
+Test: `test_every_number_comes_from_an_input` also checks the `(latest)` marker.
+
+```
+.venv\Scripts\python.exe -B -m dashboard.results.build --artifacts C:/MajorProject/AMASCA/artifacts ^
+    --corpus C:/MajorProject/corpus --cases-dir C:/MajorProject/AMASCA/verification/cases ^
+    --out C:/MajorProject/AMASCA/artifacts/results-page/index.html
+```
+
+Output `artifacts/results-page/index.html` (gitignored): 102,081 bytes, 38 inputs read, sha256
+`7ba317e4b30ddacb4cd460b84327eae443a79aba2bac85c487886addebf31d63`. It parses as one HTML document, with no script
+and no external URL. Checked against `docs/status.md`:
+- funnel 776,201 / 100,000 / compiled 95,136 / scanned 94,875 / findings 4,054,554 (status P4.1 / P4.2a);
+- promoted C1 / C2 `p5-retrain-v3` on snapshot v3 `(current)`, C1 validation / test PR-AUC 0.8930 / 0.8913,
+  C2 1.0000 / 0.9688 (status P5.2);
+- snapshot v5 `(latest)`: POSITIVE 15, NEGATIVE_SCOPE 0, UNLABELED 1,614; by split test 8 / 82, unassigned 7 / 426,
+  train 0 / 596, validation 0 / 510 (status P5.1, [case-positives-v5-handoff.md](case-positives-v5-handoff.md));
+- cases 6 AUTO_VALIDATED, 17 UNREVIEWED (status P6.1); generated batch `gen-batch-20261217` 28 not accepted
+  (status P5.1+); trace from demo run `demo-multiowned-faulty` (CONFIRMED, status P3.3).
