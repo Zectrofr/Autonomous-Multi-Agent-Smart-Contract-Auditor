@@ -272,19 +272,51 @@ local; plus 11-13 kept). Overflow report of the final run: no shot with page-lev
 loop: 2 fix rounds (mid-word id breaks, Overview pipeline at 1280, Verification table width, Dataset sources
 table, disclaimer and report-dialog line length, KPI label clipping in Presentation mode).
 
-### Unresolved (time-boxed)
+### Unresolved after the polish pass
 
-- Dataset "Sources and provenance" at 1280: the table still scrolls inside its panel and the
-  "Licence / downloaded" column is cut; the licence text runs to about 4 lines.
-- Audit ranked-findings table in Presentation mode at 1366 is slightly too wide (badges touch the right edge);
-  `fd-…` ids wrap at their hyphen.
-- Models "Promotion rules" text (7 lines, recorded registry content) stays visible rather than behind
-  "About this".
-- Run ids in the Overview steps wrap at hyphens; a closed select box truncates a long run id (full text on
-  hover).
-- Live-run shots 11-13 are from the 2026-12-17 version of the UI; they need a real run to re-shoot (no run was
-  started for this pass).
-- The overflow check only detects page-level horizontal scroll, not a table scrolling inside its own panel.
+All closed in the finish pass below except the overflow-check gap (fixed: the screenshot script now also
+reports tables and other containers scrolling inside the page).
+
+## Finish pass (2026-12-18, branch `blockchain/console-finish`)
+
+- **Tables.** `DataTable` has an expandable row detail (`renderDetail`, chevron button with `aria-expanded`).
+  Dataset sources: revision, licence, download date and URL moved into the row detail (Source, Status, Files read,
+  Unique raw stay as columns; same figures). Audit ranked findings: test status text, scanner / check and reason
+  code moved into the row detail (the verdict badge stays). Run detail: recipe / case and note, and the registry
+  report hash / manifest sha256 / transaction, moved into row details.
+- **Run ids on Overview.** `RunIdChip`: short id (`<contract> · MM-DD HH:MM` for console runs), full id in a
+  tooltip, copy button; never wraps.
+- **Models.** "Promotion rules" shows the promoted C1 / C2 with model id and curated test PR-AUC; the rule
+  text is behind "About this".
+- **Default replay.** The Audit page (and the Overview "Replay a recorded run" button) defaults to the newest
+  console run, not a stub run, with a CONFIRMED row (`defaultReplayRun`, read from `/api/runs`).
+- **Live shots 11-13 re-shot** with `node e2e/live.mjs` (new script: one real audit from the Audit page, never
+  retried). Run `console-20261218-011557-sb-multiowned-fa`: sb-multiowned faulty, ollama `qwen2.5-coder:14b`,
+  top-k 5. Rank 1 `case:access-control:sb-multiowned:faulty` (model score 0.741) CONFIRMED /
+  PROPERTY_VIOLATION_REPLAYED; ranks 2-5 not testable (UNSUPPORTED_TARGET, no verdict). Stage ms: source 25,
+  scan 12,857, features 3, rank 3,162, select 5, warmup 20,027, agent 53,019, evidence 7,322, export 50, report 6
+  (total 96,476 ms). 1 LLM call, 1,308 prompt + 256 completion tokens, 1 try, verifier 15,129 ms; registry ok,
+  1 record. The first attempt of the script stopped at the model menu before any run was started (selector
+  fix, then the single run above).
+- **Presenter path:** [console-demo-path.md](console-demo-path.md) (10 clicks, figures as on screen, fallback
+  when Ollama / Docker is down).
+- **Cold start:** server stopped, `python -m app.serve` started fresh; `node e2e/smoke.mjs` loaded all eight
+  views (Overview, Audit, Audit replay, Dataset, Models, Verification, Runs, run detail): no console errors, no
+  failed requests; default replay banner "Replay of console-20261218-011557-sb-multiowned-fa".
+
+Checks: `tests/app` 31 OK; typecheck clean; build OK. Re-shot pages 01, 03, 04, 05, 06, 09, 10 at 1920 / 1366 /
+1280 / Presentation 1366 / 125% zoom, plus 11-13 (90 files in the folder; shots 04 and 09 now show the new
+run). Overflow report (page level and inside tables): none, except the run report dialog at Presentation 1366,
+where the markdown table of `report.md` scrolls inside its own scroll box (by design; code viewers and that
+box may scroll).
+
+### Unresolved
+
+- Run report dialog, Presentation mode at 1366: the report.md findings table scrolls sideways inside its box.
+- The demo-contract note on the Audit page still quotes the reference trigger outcome of the earlier case
+  manifest run `p6-cases-20261208` (UNCONFIRMED / EVIDENCE_INCOMPLETE for sb-multiowned faulty), not the re-run.
+- Pages 02, 07 and 08 were not re-shot in this pass (no change on them); they still show the 2026-12-18 polish
+  version.
 
 ## Limitations
 

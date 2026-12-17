@@ -31,13 +31,14 @@ import {
   SourcesFootnote,
   VerdictBadge,
   useTopBar,
+  RunIdChip,
   WrapId,
 } from "@/components";
 import { Button } from "@/components/ui/button";
 import { PipelineDiagram, type PipelineNode } from "@/components/console/PipelineDiagram";
 import { sourcePaths, useDataset, useOverview, useRuns, type RunSummary } from "@/lib/api";
 import { formatDate, formatInt, formatInterval, formatMs, formatRelative, formatShare, isAvailable } from "@/lib/format";
-import { newestConfirmedRun } from "@/lib/run";
+import { defaultReplayRun } from "@/lib/run";
 
 /** First source path containing `needle` (so KPI tooltips name the real file read). */
 function pick(paths: string[], needle: string): string | undefined {
@@ -185,7 +186,7 @@ export default function OverviewPage() {
   const c2 = k?.promoted?.C2 ?? null;
   const indexStats = (dataset.data?.index_stats ?? null) as Record<string, number | null> | null;
   const normalised = indexStats?.unique_normalised_total ?? null;
-  const replayRun = newestConfirmedRun(runs.data ?? overview.data?.recent_runs);
+  const replayRun = defaultReplayRun(runs.data ?? overview.data?.recent_runs);
   const loading = overview.isPending;
   const lr = overview.data?.latest_run ?? null;
   const verdictText = (v: Record<string, number> | undefined) =>
@@ -193,9 +194,9 @@ export default function OverviewPage() {
       .map(([k, c]) => `${k} ${formatInt(c)}`)
       .join(", ") || "no verdict recorded";
   const runLine = lr ? (
-    <>
-      run <WrapId value={lr.run_id} />
-    </>
+    <span className="flex min-w-0 items-center gap-1">
+      run <RunIdChip value={lr.run_id} />
+    </span>
   ) : null;
 
   const nodes: PipelineNode[] = [

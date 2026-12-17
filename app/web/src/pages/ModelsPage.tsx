@@ -1,5 +1,6 @@
 import { BrainCircuit, GitCommitVertical, History, Layers, ScrollText, Tags } from "lucide-react";
 import {
+  About,
   DataTable,
   ErrorState,
   HashChip,
@@ -11,6 +12,7 @@ import {
   SourcesFootnote,
   StatusPill,
   type Column,
+  WrapId,
   type IntervalDatum,
 } from "@/components";
 import { useModels, useVerification, type ComparisonRow, type Models, type RegistryEntry } from "@/lib/api";
@@ -431,16 +433,54 @@ function sourcePathsOf(r: { sources?: unknown }): string[] {
 function RulesPanel({ data }: { data: Models }) {
   const rules = isObj(data.rules) ? Object.entries(data.rules) : [];
   if (!rules.length) return null;
+  const prom = isObj(data.promoted) ? (data.promoted as Record<string, unknown>) : {};
+  const kinds = (["C1", "C2"] as const).filter((k) => isObj(prom[k]));
   return (
-    <Panel title="Promotion rules" icon={ScrollText} footer={<SourcesFootnote response={data} />}>
-      <ul className="flex flex-col gap-3">
-        {rules.map(([id, text]) => (
-          <li key={id} className="flex flex-col gap-1">
-            <span className="font-mono text-sm text-accent">{id}</span>
-            <p className="measure text-base text-fg-muted">{typeof text === "string" ? text : JSON.stringify(text)}</p>
-          </li>
-        ))}
-      </ul>
+    <Panel
+      title="Promotion rules"
+      icon={ScrollText}
+      description="The promoted model per kind and its curated test PR-AUC; the recorded rule text is under About this."
+      footer={<SourcesFootnote response={data} />}
+    >
+      <div className="flex flex-col gap-4">
+        {kinds.length ? (
+          <ul className="flex flex-col gap-2">
+            {kinds.map((k) => {
+              const e = prom[k] as Record<string, unknown>;
+              const pr = isObj(e.curated_pr_auc) ? (e.curated_pr_auc as { mean?: number | null; ci95?: number[] | null }) : null;
+              return (
+                <li key={k} className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
+                  <span className="text-sm font-semibold text-fg">{k} promoted</span>
+                  <WrapId value={String(e.model_id ?? "model id not recorded")} coarse className="text-sm text-fg" />
+                  <span className="text-sm text-fg-muted">
+                    curated test PR-AUC{" "}
+                    {pr && isAvailable(pr.mean) ? (
+                      <>
+                        <span className="tabular font-semibold text-fg">{formatScore(pr.mean)}</span>{" "}
+                        <span className="tabular">({formatInterval(pr.ci95 ?? null)})</span>
+                      </>
+                    ) : (
+                      <NotAvailable />
+                    )}
+                  </span>
+                </li>
+              );
+            })}
+          </ul>
+        ) : (
+          <NotAvailable label="no promoted model recorded" />
+        )}
+        <About>
+          <ul className="flex flex-col gap-3">
+            {rules.map(([id, text]) => (
+              <li key={id} className="flex flex-col gap-1">
+                <span className="font-mono text-sm text-accent">{id}</span>
+                <p>{typeof text === "string" ? text : JSON.stringify(text)}</p>
+              </li>
+            ))}
+          </ul>
+        </About>
+      </div>
     </Panel>
   );
 }

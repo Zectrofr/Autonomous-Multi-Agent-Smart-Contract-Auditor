@@ -551,33 +551,6 @@ function ProvenancePanel({ data }: { data: Dataset }) {
           <NotAvailable label={isObtained(r) ? "not available" : "not obtained"} className="whitespace-nowrap" />
         ),
     },
-    {
-      id: "revision",
-      header: "Revision",
-      sortable: false,
-      cell: (r) => <HashChip value={r.revision} head={10} tail={0} />,
-    },
-    {
-      id: "licence",
-      header: "Licence / downloaded",
-      accessor: (r) => r.licence,
-      cell: (r) => (
-        <div className="flex min-w-[140px] max-w-[220px] flex-col gap-0.5">
-          {r.licence ? (
-            <SimpleTooltip content={<span className="block max-w-md">{r.licence}</span>}>
-              <span tabIndex={0} className="line-clamp-2 block text-fg-muted">
-                {r.licence}
-              </span>
-            </SimpleTooltip>
-          ) : (
-            <NotAvailable />
-          )}
-          <span className="whitespace-nowrap text-xs text-fg-subtle">
-            {r.download_date ? `downloaded ${formatDate(r.download_date, { dateOnly: true })}` : "download date not recorded"}
-          </span>
-        </div>
-      ),
-    },
   ];
   return (
     <Panel
@@ -585,7 +558,7 @@ function ProvenancePanel({ data }: { data: Dataset }) {
       icon={Table2}
       description={
         rows.length
-          ? `${formatInt(obtained)} of ${formatInt(rows.length)} listed corpora were obtained. A corpus that was not obtained contributes no files; its size is unknown, not zero. Hover a status for the recorded reason.`
+          ? `${formatInt(obtained)} of ${formatInt(rows.length)} listed corpora were obtained. A corpus that was not obtained contributes no files; its size is unknown, not zero. Hover a status for the recorded reason; expand a row for revision, licence and download date.`
           : "Corpus provenance as recorded at download time."
       }
       footer={<SourcesFootnote response={data} />}
@@ -596,6 +569,27 @@ function ProvenancePanel({ data }: { data: Dataset }) {
         getRowId={(r) => r.name}
         initialSort={{ id: "files", dir: "desc" }}
         caption="Corpus sources and provenance"
+        detailLabel="Show revision, licence and download date"
+        renderDetail={(r) => (
+          <dl className="grid grid-cols-1 gap-x-8 gap-y-2 text-sm md:grid-cols-[auto_1fr]">
+            <dt className="text-fg-subtle">Revision</dt>
+            <dd className="min-w-0">{r.revision ? <HashChip value={r.revision} head={10} tail={0} /> : <NotAvailable />}</dd>
+            <dt className="text-fg-subtle">Licence</dt>
+            <dd className="measure min-w-0 text-fg-muted">{r.licence ?? <NotAvailable />}</dd>
+            <dt className="text-fg-subtle">Downloaded</dt>
+            <dd className="text-fg-muted">
+              {r.download_date ? formatDate(r.download_date, { dateOnly: true }) : "download date not recorded"}
+            </dd>
+            {r.url ? (
+              <>
+                <dt className="text-fg-subtle">URL</dt>
+                <dd className="min-w-0">
+                  <WrapId value={r.url} className="text-xs text-fg-muted" />
+                </dd>
+              </>
+            ) : null}
+          </dl>
+        )}
         empty={<NotAvailable label="provenance not available" missing={data.missing} />}
       />
       {rows.length === 0 ? null : (
