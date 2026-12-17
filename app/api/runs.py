@@ -1,0 +1,430 @@
+"""Readers for recorded pipeline runs (artifacts/<run_id>/) and the replay reconstruction."""
+
+from __future__ import annotations
+
+import datetime as _dt
+import glob
+import json
+import os
+import re
+import subprocess
+import sys
+from pathlib import Path
+from typing import Any, Dict, List, Optional
+
+from . import config as C
+from .readers import Ctx, load_json
+
+VERDICTS = ("CONFIRMED", "UNCONFIRMED", "VERIFIED_NEGATIVE_SCOPE")
+TRY_RE = re.compile(r"^(?P<job>.+)\.t(?P<n>\d+)$")
+
+
+def parse_ts(value: Optional[str]) -> Optional[_dt.datetime]:
+    if not value:
+        return None
+    try:
+        d = _dt.datetime.fromisoformat(str(value).replace("Z", "+00:00"))
+    except ValueError:
+        return None
+    return d if d.tzinfo else d.replace(tzinfo=_dt.timezone.utc)
+
+
+def run_dir(run_id: str) -> Optional[Path]:
+    if not C.safe_id(run_id):
+        return None
+    d = C.artifacts_root() / run_id
+    return d if d.is_dir() else None
+
+
+def _safe_json(p: Path) -> Any:
+    try:
+        return load_json(p)
+    except (OSError, ValueError):
+        return None
+
+
+def _report(d: Path) -> Optional[Dict[str, Any]]:
+    r = _safe_json(d / "report.json")
+    return r if isinstance(r, dict) and isinstance(r.get("rows"), list) else None
+
+
+def verdict_counts(rows: List[Dict[str, Any]]) -> Dict[str, int]:
+    """Counted from report rows. A row without a verdict is counted under no_verdict (unknown), never as a
+    negative."""
+    out: Dict[str, int] = {}
+    for row in rows:
+        v = (row.get("outcome") or {}).get("verdict")
+        key = v if v in VERDICTS else "no_verdict"
+        out[key] = out.get(key, 0) + 1
+    return out
+
+
+def summary(d: Path) -> Optional[Dict[str, Any]]:
+    rep = _report(d)
+    events = d / "console-events.jsonl"
+    if rep is None and not events.is_file():
+        return None
+    if rep is None:
+        req = _safe_json(d / "console-request.json") or {}
+        return {"run_id": d.name, "written_at": req.get("requested_at"), "contract_path": req.get("contract_path"),
+                "contract_sha256": None, "model": req.get("model"), "provider": req.get("provider"),
+                "verdict_counts": None, "stage_ms_total": None, "has_report": False, "console": True,
+                "findings": None, "stage_status": None}
+    c = rep.get("contract") or {}
+    sid = c.get("source_id") or ""
+    stages = rep.get("stages") or []
+    ms = [s.get("ms") for s in stages if isinstance(s.get("ms"), (int, float))]
+    prov = rep.get("provider") or {}
+    return {"run_id": rep.get("run_id") or d.name, "written_at": rep.get("written_at"),
+            "contract_path": c.get("path"), "contract_sha256": sid.split(":", 1)[1] if ":" in sid else (sid or None),
+            "model": prov.get("model_id"), "provider": prov.get("provider"),
+            "verdict_counts": verdict_counts(rep["rows"]), "stage_ms_total": sum(ms) if ms else None,
+            "has_report": True, "console": events.is_file(), "findings": rep.get("findings"),
+            "stage_status": {s.get("stage"): s.get("status") for s in stages}}
+
+
+def list_runs() -> List[Dict[str, Any]]:
+    root = C.artifacts_root()
+    out = []
+    for d in root.iterdir() if root.is_dir() else []:
+        if not d.is_dir() or not C.safe_id(d.name):
+            continue
+        s = summary(d)
+        if s is None:
+            continue
+        s["_mtime"] = max((p.stat().st_mtime for p in (d / "report.json", d / "console-events.jsonl")
+                           if p.is_file()), default=0.0)
+        out.append(s)
+
+    def key(s):
+        t = parse_ts(s.get("written_at"))
+        return t.timestamp() if t else s["_mtime"]
+    out.sort(key=key, reverse=True)
+    for s in out:
+        s.pop("_mtime", None)
+    return out
+
+
+def detail(run_id: str) -> Optional[Dict[str, Any]]:
+    d = run_dir(run_id)
+    if d is None:
+        return None
+    ctx = Ctx()
+    rep = ctx.load(d / "report.json")
+    if rep is None:
+        return ctx.wrap({"run_id": run_id, "report": None, "stages": [], "has_report": False})
+    t0 = None
+    stages = []
+    for s in rep.get("stages") or []:
+        st = parse_ts(s.get("started_at"))
+        if t0 is None and st is not None:
+            t0 = st
+        stages.append({"stage": s.get("stage"), "status": s.get("status"), "ms": s.get("ms"),
+                       "started_at": s.get("started_at"), "note": s.get("note"), "error": s.get("error"),
+                       "detail": stage_detail(s),
+                       "offset_ms": int((st - t0).total_seconds() * 1000) if st and t0 else None})
+    return ctx.wrap({"run_id": run_id, "report": rep, "stages": stages, "has_report": True})
+
+
+# ------------------------------------------------------------------------------------------- source
+
+def _resolve_contract(path: str) -> Optional[Path]:
+    """Only .sol files inside the repo, the code checkout or the artifacts root are served."""
+    if not path or not str(path).lower().endswith(".sol"):
+        return None
+    p = Path(path)
+    cands = [p] if p.is_absolute() else [C.repo_root() / p, C.CODE_ROOT / p]
+    roots = (C.repo_root(), C.artifacts_root(), C.CODE_ROOT)
+    for c in cands:
+        try:
+            r = c.resolve()
+        except OSError:
+            continue
+        if r.is_file() and any(r.is_relative_to(x) for x in roots):
+            return r
+    return None
+
+
+def source(run_id: str) -> Optional[Dict[str, Any]]:
+    d = run_dir(run_id)
+    if d is None:
+        return None
+    ctx = Ctx()
+    rep = ctx.load(d / "report.json")
+    c = (rep or {}).get("contract") or {}
+    path = c.get("path")
+    if path is None:
+        req = _safe_json(d / "console-request.json") or {}
+        path = req.get("contract_path")
+    resolved = _resolve_contract(path) if path else None
+    text = None
+    if resolved is None:
+        ctx.add_missing(str(path) if path else C.show(d / "report.json") + "#contract.path")
+    else:
+        text = resolved.read_text(encoding="utf-8", errors="replace")
+        ctx.sources.append(C.show(resolved))
+    findings = []
+    internal = ctx.load(d / "scan" / "findings.json") if (d / "scan" / "findings.json").is_file() else None
+    for f in internal or []:
+        loc = f.get("location") or {}
+        lines = [x for x in (loc.get("lines") or []) if isinstance(x, int)]
+        sc = f.get("scanner") or {}
+        findings.append({"finding_id": f.get("finding_id"), "category": f.get("category"), "check": sc.get("check"),
+                         "scanner": sc.get("name"), "impact": sc.get("impact"), "function": loc.get("function"),
+                         "contract": loc.get("contract"), "path": loc.get("path"),
+                         "lines": [min(lines), max(lines)] if lines else None})
+    sid = c.get("source_id") or ""
+    return ctx.wrap({"run_id": run_id, "path": path, "text": text, "solc": c.get("solc"),
+                     "sha256": sid.split(":", 1)[1] if ":" in sid else None, "findings": findings})
+
+
+# ------------------------------------------------------------------------------------------- attempts
+
+def _proposal(d: Path, job_id: Optional[str], n: Optional[int], attempt_id: str, ctx: Ctx) -> Optional[Dict[str, Any]]:
+    cands = []
+    if job_id and n is not None:
+        cands.append(d / "agent" / job_id / f"t{n}" / "proposal" / "proposal.json")
+    cands.append(d / "verification" / attempt_id / "inputs" / "proposal" / "proposal.json")
+    for p in cands:
+        if p.is_file():
+            return ctx.load(p)
+    return None
+
+
+def attempts(run_id: str) -> Optional[Dict[str, Any]]:
+    d = run_dir(run_id)
+    if d is None:
+        return None
+    ctx = Ctx()
+    out = []
+    seen = set()
+    for jp in sorted(glob.glob(str(d / "jobs" / "*.json"))):
+        job = ctx.load(Path(jp)) or {}
+        jid = job.get("job_id") or Path(jp).stem
+        for t in job.get("tries") or []:
+            aid = t.get("attempt_id")
+            n = t.get("n")
+            rp = d / "verification" / str(aid) / "attempt_result.json"
+            res = ctx.load(rp) if aid and C.safe_id(aid) and rp.is_file() else None
+            prop = _proposal(d, jid, n, aid, ctx) if aid and C.safe_id(aid) else None
+            out.append(_attempt_row(jid, n, aid, t, res, prop, d))
+            seen.add(aid)
+    # attempts on disk without a job record yet (e.g. a run still in progress)
+    for ap in sorted(glob.glob(str(d / "verification" / "*" / "attempt_result.json"))):
+        aid = Path(ap).parent.name
+        if aid in seen:
+            continue
+        res = ctx.load(Path(ap)) or {}
+        m = TRY_RE.match(aid)
+        jid, n = (m.group("job"), int(m.group("n"))) if m else (None, None)
+        out.append(_attempt_row(jid, n, aid, {}, res, _proposal(d, jid, n, aid, ctx), d))
+    return ctx.wrap({"run_id": run_id, "attempts": out})
+
+
+def _attempt_row(jid, n, aid, t, res, prop, d: Path) -> Dict[str, Any]:
+    res = res or {}
+    ref = res.get("evidence_manifest_ref") or {}
+    return {"job_id": jid, "try": n, "attempt_id": aid,
+            "verdict": res.get("verdict", t.get("verdict")),
+            "execution_status": res.get("execution_status", t.get("execution_status")),
+            "reason_code": res.get("reason_code", t.get("reason_code")),
+            "label": t.get("label"), "feedback": t.get("feedback"),
+            "ms": (res.get("resources") or {}).get("wall_time_ms"), "verifier_ms": t.get("verifier_ms"),
+            "prompt_tokens": t.get("prompt_tokens"), "completion_tokens": t.get("completion_tokens"),
+            "oracle_id": res.get("oracle_id"),
+            "manifest_sha256": ref.get("sha256"), "manifest_valid_at_write": ref.get("valid"),
+            "has_manifest": bool(aid) and (d / "verification" / str(aid) / "manifest.json").is_file(),
+            "property_id": (prop or {}).get("property_id"), "proposal_author": (prop or {}).get("author"),
+            "proposal_description": (prop or {}).get("description"),
+            "proposal_steps": (prop or {}).get("steps") or []}
+
+
+def manifest(run_id: str, attempt_id: str) -> Optional[Dict[str, Any]]:
+    d = run_dir(run_id)
+    if d is None or not C.safe_id(attempt_id):
+        return None
+    p = d / "verification" / attempt_id / "manifest.json"
+    if not p.is_file():
+        return None
+    return load_json(p)
+
+
+def registry(run_id: str) -> Optional[Dict[str, Any]]:
+    d = run_dir(run_id)
+    if d is None:
+        return None
+    ctx = Ctx()
+    com = ctx.load(d / "report" / "commitments.json")
+    ver = ctx.load(d / "report" / "verification.json")
+    by_rec = {r.get("record_id"): r for r in (ver or {}).get("records") or []}
+    records = []
+    for c in com or []:
+        v = by_rec.get(c.get("record_id")) or {}
+        records.append({"record_id": c.get("record_id"), "finding_id": c.get("finding_id"), "block": c.get("block"),
+                        "report_hash": c.get("report_hash"), "manifest_sha256": c.get("manifest_sha256"),
+                        "target_id": c.get("target_id"), "tx": c.get("tx"), "registry": c.get("registry"),
+                        "issuer": c.get("issuer"), "supersedes": c.get("supersedes"),
+                        "ok": ver.get("ok") if isinstance(ver, dict) else None,
+                        "bundle_valid": v.get("bundle_valid"), "revoked": v.get("revoked"),
+                        "superseded_by": v.get("superseded_by")})
+    return ctx.wrap({"run_id": run_id, "records": records, "commitments": com, "verification": ver})
+
+
+# ------------------------------------------------------------------------------------------- real checks
+
+def verify_registry(run_id: str, timeout_s: float = 300.0) -> Optional[Dict[str, Any]]:
+    """Runs `python -m agent.report verify` (the verify_run the pipeline's evidence stage calls). It re-derives
+    every hash, re-validates each evidence bundle and reads the run's local registry (anvil state). Note: it
+    rewrites report/verification.json with its result."""
+    d = run_dir(run_id)
+    if d is None:
+        return None
+    cmd = [sys.executable, "-m", "agent.report", "verify", "--run-id", run_id,
+           "--artifacts-root", str(C.artifacts_root()), "--registry-dir", str(d / "registry")]
+    return _run_check(cmd, timeout_s, parse_json=True)
+
+
+def validate_manifest(run_id: str, attempt_id: str, timeout_s: float = 120.0) -> Optional[Dict[str, Any]]:
+    """Runs `python -m evidence.validate <attempt_dir>` (independent manifest validator, read-only)."""
+    d = run_dir(run_id)
+    if d is None or not C.safe_id(attempt_id) or not (d / "verification" / attempt_id).is_dir():
+        return None
+    cmd = [sys.executable, "-m", "evidence.validate", str(d / "verification" / attempt_id)]
+    res = _run_check(cmd, timeout_s, parse_json=False)
+    lines = res["output"].splitlines()
+    res["problems"] = [ln.strip()[2:] for ln in lines if ln.strip().startswith("- ")]
+    first = next((ln.strip() for ln in lines if ln.strip()), "")
+    res["ok"] = True if (res["exit_code"] == 0 and first == "VALID") else (False if first == "INVALID" else None)
+    return res
+
+
+def _run_check(cmd: List[str], timeout_s: float, *, parse_json: bool) -> Dict[str, Any]:
+    started = _dt.datetime.now(_dt.timezone.utc).isoformat(timespec="seconds")
+    base = {"command": " ".join(["python"] + cmd[1:]), "started_at": started, "records": [], "problems": []}
+    try:
+        cp = subprocess.run(cmd, cwd=str(C.CODE_ROOT), env=C.child_env(), capture_output=True, text=True,
+                            encoding="utf-8", errors="replace", timeout=timeout_s, stdin=subprocess.DEVNULL)
+    except subprocess.TimeoutExpired:
+        return {**base, "ok": None, "exit_code": None, "status": "timeout",
+                "output": f"timed out after {timeout_s} s (unknown, not a failed check)"}
+    out = (cp.stdout or "") + (("\n" + cp.stderr) if (cp.stderr or "").strip() else "")
+    res: Dict[str, Any] = {**base, "exit_code": cp.returncode, "status": "completed", "output": out.strip()}
+    if parse_json:
+        try:
+            body = json.loads(cp.stdout)
+            res.update(ok=body.get("ok"), records=body.get("records") or [], problems=body.get("problems") or [])
+        except ValueError:
+            # no JSON: the command failed before producing a result -> unknown, not a failed verification
+            res["ok"] = None
+    return res
+
+
+# ------------------------------------------------------------------------------------------- replay
+
+def _iso(t: _dt.datetime) -> str:
+    return t.astimezone(_dt.timezone.utc).isoformat(timespec="milliseconds")
+
+
+DETAIL_KEYS = ("findings", "scanner_status", "records", "registry_ok", "jobs", "llm_calls", "tokens", "verifier_ms",
+               "model", "warmed", "agent_ms_excl_verifier")
+
+
+def stage_detail(rec: Dict[str, Any]) -> Dict[str, Any]:
+    out = {k: rec.get(k) for k in DETAIL_KEYS if k in rec}
+    rk = rec.get("ranker")
+    if isinstance(rk, dict):
+        out["ranker"] = {"kind": rk.get("kind"), "model_id": rk.get("model_id")}
+    return out
+
+
+def _merge(stage_events: List[Dict[str, Any]], attempt_events: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
+    """Stage events are already in order. Each attempt goes before the first stage event later than it, but
+    inside the agent stage (after its running event, not after its final event)."""
+    out = list(stage_events)
+    for a in sorted(attempt_events, key=lambda e: e["offset_ms"]):
+        idx = [i for i, e in enumerate(out) if e["type"] == "stage" and e.get("stage") == "agent"]
+        pos = next((i for i, e in enumerate(out) if e["type"] == "stage" and e["offset_ms"] > a["offset_ms"]),
+                   len(out))
+        if len(idx) == 2:
+            pos = min(max(pos, idx[0] + 1), idx[1])
+        out.insert(pos, a)
+    return out
+
+
+def replay(run_id: str) -> Optional[Dict[str, Any]]:
+    """Event list of a recorded run, same schema as the live stream, with offset_ms from the run start.
+
+    A run started from the console returns its recorded console-events.jsonl as is. Otherwise the events are
+    rebuilt from report.json: stage start = max(started_at - run start, end of the previous stage) (started_at
+    has 1 s resolution, ms is exact), stage end = start + ms. Attempts are placed at their attempt_result.json
+    modification time, clamped into the agent stage window (time_source says which)."""
+    d = run_dir(run_id)
+    if d is None:
+        return None
+    ctx = Ctx()
+    ev_path = d / "console-events.jsonl"
+    if ev_path.is_file():
+        ctx.sources.append(C.show(ev_path))
+        return ctx.wrap({"run_id": run_id, "timing_source": "console-events.jsonl", "events": read_events(ev_path)})
+    rep = ctx.load(d / "report.json")
+    if rep is None:
+        return ctx.wrap({"run_id": run_id, "timing_source": None, "events": []})
+    stages = rep.get("stages") or []
+    t0 = next((parse_ts(s.get("started_at")) for s in stages if parse_ts(s.get("started_at"))), None)
+    if t0 is None:
+        ctx.add_missing(C.show(d / "report.json") + "#stages[].started_at")
+        return ctx.wrap({"run_id": run_id, "timing_source": None, "events": []})
+    events: List[Dict[str, Any]] = []
+    prev_end = 0
+    agent_window = None
+    for s in stages:
+        st = parse_ts(s.get("started_at"))
+        start = max(int((st - t0).total_seconds() * 1000) if st else prev_end, prev_end)
+        end = start + int(s.get("ms") or 0)
+        if s.get("status") != "skipped":   # as in the live stream: a skipped stage never ran
+            events.append({"type": "stage", "stage": s.get("stage"), "status": "running", "offset_ms": start,
+                           "t": _iso(t0 + _dt.timedelta(milliseconds=start))})
+        events.append({"type": "stage", "stage": s.get("stage"), "status": s.get("status"), "ms": s.get("ms"),
+                       "note": s.get("note"), "error": s.get("error"), "detail": stage_detail(s),
+                       "offset_ms": end, "t": _iso(t0 + _dt.timedelta(milliseconds=end))})
+        if s.get("stage") == "agent":
+            agent_window = (start, end)
+        prev_end = end
+    attempt_events: List[Dict[str, Any]] = []
+    for ap in sorted(glob.glob(str(d / "verification" / "*" / "attempt_result.json"))):
+        res = ctx.load(Path(ap)) or {}
+        aid = res.get("attempt_id") or Path(ap).parent.name
+        m = TRY_RE.match(aid)
+        mt = _dt.datetime.fromtimestamp(os.path.getmtime(ap), _dt.timezone.utc)
+        off = int((mt - t0).total_seconds() * 1000)
+        src = "attempt_result.json modification time"
+        if agent_window and not (agent_window[0] <= off <= agent_window[1]):
+            off = agent_window[1]
+            src = "agent stage end (file time outside the agent stage window)"
+        attempt_events.append({"type": "attempt", "job_id": m.group("job") if m else None, "attempt_id": aid,
+                               "try": int(m.group("n")) if m else None, "verdict": res.get("verdict"),
+                               "execution_status": res.get("execution_status"),
+                               "reason_code": res.get("reason_code"), "offset_ms": off, "time_source": src,
+                               "t": _iso(t0 + _dt.timedelta(milliseconds=off))})
+    events = _merge(events, attempt_events)
+    ok = all(s.get("status") in ("ok", "skipped") for s in stages)
+    events.append({"type": "done", "run_id": run_id, "exit_code": 0 if ok else 1, "offset_ms": prev_end,
+                   "derived": "exit code derived from the stage statuses (pipeline.run main rule)",
+                   "t": _iso(t0 + _dt.timedelta(milliseconds=prev_end))})
+    return ctx.wrap({"run_id": run_id, "timing_source": "report.json stages (started_at + ms)", "events": events})
+
+
+def read_events(path: Path, start: int = 0) -> List[Dict[str, Any]]:
+    out = []
+    try:
+        data = path.read_bytes()[start:]
+    except OSError:
+        return out
+    for line in data.decode("utf-8", errors="replace").splitlines():
+        line = line.strip()
+        if line:
+            try:
+                out.append(json.loads(line))
+            except ValueError:
+                continue
+    return out

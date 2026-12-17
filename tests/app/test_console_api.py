@@ -1,0 +1,445 @@
+"""AMASCA Console API tests (fixture trees, stubbed pipeline child: no Docker, no model, no chain).
+
+Run: .venv\\Scripts\\python -m unittest discover -s tests/app -v
+"""
+
+from __future__ import annotations
+
+import json
+import os
+import subprocess
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+ROOT = HERE.parents[1]
+for p in (str(ROOT), str(HERE)):
+    if p not in sys.path:
+        sys.path.insert(0, p)
+
+import fixtures as F  # noqa: E402
+from app.api import audit, config as C  # noqa: E402
+from app.api.main import create_app  # noqa: E402
+from app.api.testing import TestClient  # noqa: E402
+
+VERDICTS = {"CONFIRMED", "UNCONFIRMED", "VERIFIED_NEGATIVE_SCOPE", None}
+ENV_KEYS = ("AMASCA_CONSOLE_REPO", "AMASCA_CONSOLE_ARTIFACTS", "AMASCA_CONSOLE_CORPUS", "AMASCA_CONSOLE_STUB",
+            "AMASCA_CONSOLE_STUB_DELAY")
+NEGATIVE_WORDS = ("NEGATIVE_SCOPE", "safe", "SAFE", "pass", "PASS")
+
+
+class EnvCase(unittest.TestCase):
+    """Temp repo / artifacts / corpus trees, selected through the AMASCA_CONSOLE_* variables."""
+
+    build = True
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        base = Path(self.tmp.name)
+        self.repo = base / "repo"
+        self.art = base / "artifacts"
+        self.corpus = base / "corpus"
+        for d in (self.repo, self.art, self.corpus):
+            d.mkdir()
+        if self.build:
+            F.build_repo(self.repo)
+            F.build_artifacts(self.art)
+            F.build_corpus(self.corpus)
+        self.saved = {k: os.environ.get(k) for k in ENV_KEYS}
+        os.environ.update(AMASCA_CONSOLE_REPO=str(self.repo), AMASCA_CONSOLE_ARTIFACTS=str(self.art),
+                          AMASCA_CONSOLE_CORPUS=str(self.corpus))
+        self.client = TestClient(create_app())
+
+    def tearDown(self):
+        for k, v in self.saved.items():
+            if v is None:
+                os.environ.pop(k, None)
+            else:
+                os.environ[k] = v
+        self.tmp.cleanup()
+
+    def get(self, url, status=200):
+        r = self.client.get(url)
+        self.assertEqual(r.status_code, status, r.text[:500])
+        return r.json()
+
+
+class ReadEndpoints(EnvCase):
+    def test_health(self):
+        h = self.get("/api/health")
+        self.assertTrue(h["ok"])
+        self.assertIn("repo_head", h)
+
+    def test_overview_kpis_from_files(self):
+        o = self.get("/api/overview")
+        k = o["kpis"]
+        self.assertEqual(k["inventory"], 8117)
+        self.assertEqual(k["scan_set"], 1000)
+        self.assertEqual(k["scanned"], 940)
+        self.assertEqual(k["findings"], 12345)
+        self.assertEqual(k["validated_cases"], 1)
+        self.assertEqual(k["cases_total"], 2)
+        self.assertEqual(k["verifier_positives"], 5)       # latest snapshot v2
+        self.assertEqual(k["latest_snapshot"], "v2")
+        self.assertEqual(k["promoted"]["C1"]["model_id"], "C1:run1/unmatched_as_0")   # latest promoted C1
+        self.assertEqual(k["promoted"]["C1"]["curated_pr_auc"]["mean"], 0.72)
+        self.assertEqual(k["promoted"]["C2"]["curated_pr_auc"]["ci95"], [0.64, 0.84])
+        self.assertEqual(o["missing"], [])
+        self.assertEqual(o["recent_runs"][0]["run_id"], "demo-run")
+        self.assertTrue(o["sources"])
+
+    def test_dataset(self):
+        d = self.get("/api/dataset")
+        self.assertEqual(d["funnel"]["raw_unique"], 8117)
+        self.assertEqual(d["funnel"]["inventory"], 5000)
+        self.assertEqual(d["funnel"]["compiled"], 950)
+        self.assertEqual(d["by_split"]["train"]["scan_set"], 800)
+        self.assertEqual(d["statuses"]["scan_timeout"], 10)
+        names = {s["name"]: s for s in d["sources_list"]}
+        self.assertEqual(names["smartbugs-curated"]["count"], 143)
+        self.assertEqual(names["smartbugs-curated"]["licence"], "Apache-2.0")
+        self.assertIsNone(names["smartbugs-curated"]["status"])   # not recorded -> unknown, not "ok"
+        self.assertEqual(names["disl"]["status"], "not obtained")
+
+    def test_models_comparison(self):
+        m = self.get("/api/models")
+        self.assertEqual(len(m["entries"]), 3)
+        self.assertEqual(m["promoted"]["C1"]["seq"], 1)
+        arms = {(c["arm"], c["pool"]): c for c in m["comparison"]}
+        self.assertEqual(arms[("C1 XGBoost", "curated_test")]["mean"], 0.72)
+        self.assertEqual(arms[("C2 GNN", "test")]["mean"], 0.97)
+        self.assertEqual(arms[("severity baseline", "curated_test")]["mean"], 0.28)
+        self.assertEqual(arms[("severity baseline", "curated_test")]["n_seeds"], 1)
+        self.assertEqual(arms[("random baseline", "validation")]["ci95"], [0.04, 0.09])
+        self.assertIn("promotion-v1", m["rules"])
+        self.assertEqual(m["missing"], [])
+
+    def test_verification(self):
+        v = self.get("/api/verification")
+        cases = {c["case_id"]: c for c in v["cases"]}
+        a, b = cases["case-a"], cases["case-b"]
+        self.assertEqual(a["review_status"], "AUTO_VALIDATED")
+        self.assertEqual(a["faulty"]["verdict"], "CONFIRMED")
+        self.assertEqual(a["patched"]["verdict"], "UNCONFIRMED")
+        self.assertEqual(a["variants"], {"total": 2, "pinned": 1})
+        self.assertEqual(a["auto_validation"], {"qualifies": True, "failed": []})
+        self.assertIsNone(b["faulty"]["verdict"])            # timeout stays a null verdict
+        self.assertEqual(b["faulty"]["execution_status"], "TIMEOUT")
+        self.assertIsNone(b["patched"])                      # not recorded -> null, never a negative
+        self.assertIsNone(b["variants"])
+        self.assertEqual(v["status_counts"], {"AUTO_VALIDATED": 1, "UNREVIEWED": 1})
+        snaps = {s["version"]: s for s in v["snapshots"]}
+        self.assertTrue(snaps["v1"]["current"])
+        self.assertFalse(snaps["v1"]["latest"])
+        self.assertTrue(snaps["v2"]["latest"])
+        self.assertEqual(v["generated"]["selection"]["stage_c_outcomes"], {"generated": 4})
+        self.assertIsNone(v["generated"]["batch"]["entries"][0]["confirm"])
+
+    def test_runs_list_and_detail(self):
+        rs = self.get("/api/runs")
+        self.assertEqual([r["run_id"] for r in rs], ["demo-run"])
+        r = rs[0]
+        self.assertEqual(r["verdict_counts"], {"CONFIRMED": 1, "no_verdict": 2})
+        self.assertEqual(r["contract_sha256"], "e" * 64)
+        self.assertEqual(r["model"], "qwen2.5-coder:14b")
+        self.assertEqual(r["stage_ms_total"], 8 + 3046 + 1 + 1086 + 4 + 0 + 49364 + 7138 + 24 + 6)
+        d = self.get("/api/runs/demo-run")
+        self.assertEqual(d["report"]["run_id"], "demo-run")
+        self.assertEqual(d["stages"][1]["offset_ms"], 0)
+        self.assertEqual(d["stages"][6]["offset_ms"], 21000)
+        self.get("/api/runs/no-such-run", 404)
+        self.get("/api/runs/..%2F..%2Fetc", 404)
+
+    def test_source_attempts_manifest_registry(self):
+        s = self.get("/api/runs/demo-run/source")
+        self.assertEqual(s["text"], F.FAULTY_SOL)
+        self.assertEqual(s["findings"][0]["lines"], [1, 1])
+        a = self.get("/api/runs/demo-run/attempts")["attempts"]
+        self.assertEqual(len(a), 1)
+        self.assertEqual(a[0]["verdict"], "CONFIRMED")
+        self.assertEqual(a[0]["try"], 1)
+        self.assertEqual(a[0]["proposal_steps"][0]["function"], "f()")
+        m = self.get("/api/runs/demo-run/manifest/job-001-case-a.faulty.t1")
+        self.assertEqual(m["schema"], "amasca.evidence-manifest/v1")
+        self.get("/api/runs/demo-run/manifest/nope", 404)
+        reg = self.get("/api/runs/demo-run/registry")
+        self.assertEqual(reg["records"][0]["record_id"], 1)
+        self.assertTrue(reg["records"][0]["bundle_valid"])
+        self.assertEqual(reg["records"][0]["block"], 3)
+
+    def test_replay_ordering(self):
+        rp = self.get("/api/runs/demo-run/replay")
+        ev = rp["events"]
+        offs = [e["offset_ms"] for e in ev]
+        self.assertEqual(offs, sorted(offs))
+        self.assertEqual(ev[0], {**ev[0], "type": "stage", "stage": "source", "status": "running", "offset_ms": 0})
+        self.assertEqual(ev[-1]["type"], "done")
+        self.assertEqual(ev[-1]["exit_code"], 0)
+        names = [(e.get("stage"), e.get("status")) for e in ev if e["type"] == "stage"]
+        for stage in ("source", "scan", "agent", "report"):
+            self.assertLess(names.index((stage, "running")), names.index((stage, [s for n, s in names if n == stage][1])))
+        i_run = next(i for i, e in enumerate(ev) if e.get("stage") == "agent" and e["status"] == "running")
+        i_end = next(i for i, e in enumerate(ev) if e.get("stage") == "agent" and e["status"] != "running")
+        i_att = next(i for i, e in enumerate(ev) if e["type"] == "attempt")
+        self.assertTrue(i_run < i_att < i_end)
+        self.assertEqual(ev[i_att]["offset_ms"], 51000)      # 23:10:40 - 23:09:49
+        self.assertEqual(ev[i_end]["offset_ms"], 21000 + 49364)
+        # a skipped stage has only its final event (as in the live stream)
+        w = [e for e in ev if e.get("stage") == "warmup"]
+        self.assertEqual([e["status"] for e in w], ["skipped"])
+
+    def test_demo_contracts_and_models_available(self):
+        dc = self.get("/api/demo-contracts")
+        ids = [d["id"] for d in dc]
+        self.assertIn("case-a.faulty", ids)
+        self.assertIn("case-a.patched", ids)
+        self.assertNotIn("case-b.faulty", ids)     # UNREVIEWED case is not offered
+        self.assertIn("demo-Pool", ids)
+        pool = next(d for d in dc if d["id"] == "demo-Pool")
+        self.assertEqual(pool["expected_note"], "A demo pool for the walkthrough. Second line.")
+        fa = next(d for d in dc if d["id"] == "case-a.faulty")
+        self.assertIn("CONFIRMED / PROPERTY_VIOLATION_REPLAYED", fa["expected_note"])
+        self.assertEqual(len(fa["sha256"]), 64)
+        ma = self.get("/api/models/available")
+        self.assertIn("ollama", ma["providers"])
+        from pipeline import run as R
+        self.assertEqual(ma["default_models"]["ollama"], R.DEFAULT_OLLAMA_MODEL)
+        self.assertEqual(ma["models_seen_in_runs"]["ollama"], ["qwen2.5-coder:14b"])
+
+    def test_spa_fallback_without_frontend(self):
+        r = self.client.get("/")
+        self.assertEqual(r.status_code, 200)
+        self.assertIn("AMASCA Console", r.text)
+        self.assertEqual(self.client.get("/api/nope").status_code, 404)
+
+
+class MissingInputs(EnvCase):
+    build = False
+
+    def test_overview_nulls_and_missing(self):
+        o = self.get("/api/overview")
+        k = o["kpis"]
+        for key in ("inventory", "scan_set", "scanned", "findings", "validated_cases", "cases_total",
+                    "verifier_positives", "latest_snapshot"):
+            self.assertIsNone(k[key], key)
+        self.assertEqual(k["promoted"], {"C1": None, "C2": None})
+        miss = " ".join(o["missing"])
+        for frag in ("index_stats.json", "funnel.json", "case.json", "registry.json", "labels"):
+            self.assertIn(frag, miss)
+
+    def test_dataset_models_verification_missing(self):
+        d = self.get("/api/dataset")
+        self.assertIsNone(d["funnel"]["inventory"])
+        self.assertIsNone(d["funnel"]["raw_unique"])
+        self.assertIsNone(d["sources_list"])
+        self.assertTrue(any("provenance.json" in m for m in d["missing"]))
+        m = self.get("/api/models")
+        self.assertIsNone(m["entries"])
+        self.assertEqual(m["comparison"], [])
+        self.assertTrue(any("registry.json" in x for x in m["missing"]))
+        v = self.get("/api/verification")
+        self.assertEqual(v["cases"], [])
+        self.assertIsNone(v["generated"]["selection"])
+        self.assertTrue(any("gen-sel-" in x for x in v["missing"]))
+        self.assertEqual(self.get("/api/runs"), [])
+
+    def test_missing_positive_key_is_null(self):
+        F.w(self.art / "labels" / "v1" / "manifest.json", {"counts": {"by_label_value": {"UNLABELED": 4}}})
+        o = self.get("/api/overview")
+        self.assertIsNone(o["kpis"]["verifier_positives"])
+        self.assertTrue(any("by_label_value.POSITIVE" in m for m in o["missing"]))
+
+    def test_baseline_missing_listed(self):
+        F.build_artifacts(self.art)
+        (self.art / "models" / "run1" / "manifest.json").unlink()
+        m = self.get("/api/models")
+        self.assertFalse([c for c in m["comparison"] if "baseline" in c["arm"]])
+        self.assertTrue(any("run1" in x and "manifest.json" in x for x in m["missing"]))
+
+
+class NeverNegative(EnvCase):
+    def test_untested_rows_never_negative(self):
+        runs = self.get("/api/runs")
+        for r in runs:
+            self.assertNotIn("NEGATIVE", json.dumps(r["verdict_counts"]))
+        for url in ("/api/runs/demo-run/attempts", "/api/runs/demo-run/replay", "/api/verification"):
+            body = self.get(url)
+            for obj in _walk(body):
+                if "verdict" in obj:
+                    self.assertIn(obj["verdict"], VERDICTS, url)
+                    if obj["verdict"] is None:
+                        self.assertNotIn(obj.get("label"), NEGATIVE_WORDS)
+        rows = self.get("/api/runs/demo-run")["report"]["rows"]
+        for row in rows[1:]:
+            self.assertIsNone(row["outcome"]["verdict"])
+        # a timed-out reference outcome stays a null verdict, a missing side stays null
+        b = next(c for c in self.get("/api/verification")["cases"] if c["case_id"] == "case-b")
+        self.assertIsNone(b["faulty"]["verdict"])
+        self.assertIsNone(b["patched"])
+
+    def test_summary_counts_unknown_as_no_verdict(self):
+        from app.api.runs import verdict_counts
+        rows = [{"outcome": {"verdict": None, "execution_status": s}} for s in
+                ("TIMEOUT", "INFRA_ERROR", "NOT_TESTED", "UNSUPPORTED", "REJECTED", "BUILD_ERROR")]
+        self.assertEqual(verdict_counts(rows), {"no_verdict": 6})
+
+
+def _walk(o):
+    if isinstance(o, dict):
+        yield o
+        for v in o.values():
+            yield from _walk(v)
+    elif isinstance(o, list):
+        for v in o:
+            yield from _walk(v)
+
+
+class AuditInput(EnvCase):
+    def post(self, body, status):
+        r = self.client.post("/api/audit", json=body)
+        self.assertEqual(r.status_code, status, r.text)
+        return r.json()
+
+    def test_rejects_bad_input(self):
+        before = set(os.listdir(self.art))
+        self.assertIn(".sol", self.post({"source_text": "contract A {}", "filename": "a.txt"}, 400)["error"])
+        big = "// x\n" * (C_MAX // 5 + 10)
+        self.assertIn("limit", self.post({"source_text": big, "filename": "a.sol"}, 400)["error"])
+        self.assertIn("unknown contract_id", self.post({"contract_id": "../../etc/passwd"}, 400)["error"])
+        self.assertIn("unknown contract_id", self.post({"contract_id": "case-b.faulty"}, 400)["error"])
+        self.post({"contract_id": "case-a.faulty", "source_text": "contract A {}"}, 400)
+        self.post({"contract_id": "case-a.faulty", "provider": "other"}, 400)
+        self.post({"contract_id": "case-a.faulty", "model": "x; rm -rf /"}, 400)
+        self.post({"contract_id": "case-a.faulty", "top_k": 0}, 400)
+        self.assertEqual(set(os.listdir(self.art)), before)   # nothing created for rejected input
+
+    def test_run_id_format(self):
+        rid = audit.new_run_id("Case A / faulty.sol")
+        self.assertRegex(rid, r"^console-\d{8}-\d{6}-case-a-faulty-so")
+        self.assertTrue(C.safe_id(rid))
+
+
+C_MAX = audit.MAX_SOURCE_BYTES
+
+
+class StubRun(EnvCase):
+    """POST /api/audit -> background child in stub mode -> SSE stream until done."""
+
+    def setUp(self):
+        super().setUp()
+        os.environ["AMASCA_CONSOLE_STUB"] = "1"
+        os.environ["AMASCA_CONSOLE_STUB_DELAY"] = "0.3"
+        self.old_idle = audit.IDLE_LIMIT_S
+        audit.IDLE_LIMIT_S = 120
+
+    def tearDown(self):
+        audit.IDLE_LIMIT_S = self.old_idle
+        for p in audit.PROCS.values():
+            if p.poll() is None:
+                p.kill()
+            p.wait(timeout=30)
+        audit.PROCS.clear()
+        super().tearDown()
+
+    def stream(self, run_id):
+        events = []
+        with self.client.stream("GET", f"/api/audit/{run_id}/events") as r:
+            self.assertEqual(r.status_code, 200)
+            self.assertTrue(r.headers["content-type"].startswith("text/event-stream"))
+            for line in r.iter_lines():
+                if line.startswith("data: "):
+                    events.append(json.loads(line[6:]))
+        return events
+
+    def check_events(self, run_id, events):
+        log = (self.art / run_id / "console-child.log")
+        msg = log.read_text(encoding="utf-8", errors="replace")[-3000:] if log.is_file() else ""
+        self.assertEqual(events[-1]["type"], "done", msg)
+        self.assertEqual(events[-1]["exit_code"], 0, msg)
+        self.assertFalse([e for e in events if e["type"] == "error"], msg)
+        from pipeline import run as R
+        finals = [e["stage"] for e in events if e["type"] == "stage" and e["status"] != "running"
+                  and not e.get("update")]
+        self.assertEqual(finals, list(R.STAGES))
+        running = [e["stage"] for e in events if e["type"] == "stage" and e["status"] == "running"]
+        self.assertEqual(running, list(R.STAGES))
+        att = [e for e in events if e["type"] == "attempt"]
+        self.assertEqual(sorted(a["attempt_id"] for a in att), sorted(set(a["attempt_id"] for a in att)))  # dedupe
+        by = {a["attempt_id"]: a for a in att}
+        t1, t2 = (by[k] for k in sorted(by))
+        self.assertIsNone(t1["verdict"])
+        self.assertEqual(t1["execution_status"], "BUILD_ERROR")
+        self.assertEqual(t2["verdict"], "UNCONFIRMED")
+        self.assertEqual(t2["try"], 2)
+        for e in events:
+            self.assertIn("t", e)
+
+    def test_demo_contract_stream(self):
+        r = self.client.post("/api/audit", json={"contract_id": "case-a.faulty", "top_k": 3,
+                                                 "provider": "ollama", "model": "qwen2.5-coder:7b"})
+        self.assertEqual(r.status_code, 200, r.text)
+        run_id = r.json()["run_id"]
+        self.assertTrue(run_id.startswith("console-"))
+        events = self.stream(run_id)
+        self.check_events(run_id, events)
+        self.assertTrue((self.art / run_id / "report.json").is_file())
+        # the finished console run is listed and replays from its recorded events
+        runs = {x["run_id"]: x for x in self.get("/api/runs")}
+        self.assertTrue(runs[run_id]["has_report"])
+        rp = self.get(f"/api/runs/{run_id}/replay")
+        self.assertEqual(rp["timing_source"], "console-events.jsonl")
+        offs = [e["offset_ms"] for e in rp["events"]]
+        self.assertEqual(offs, sorted(offs))
+        self.assertEqual(rp["events"][-1]["type"], "done")
+
+    def test_pasted_source_stream(self):
+        r = self.client.post("/api/audit", json={"source_text": F.FAULTY_SOL, "filename": "My Token.sol", "top_k": 2})
+        self.assertEqual(r.status_code, 200, r.text)
+        run_id = r.json()["run_id"]
+        self.assertTrue((self.art / run_id / "input" / "My_Token.sol").is_file())
+        self.check_events(run_id, self.stream(run_id))
+
+    def test_child_direct(self):
+        rid = "console-direct"
+        contract = self.repo / "verification" / "cases" / "case-a" / "faulty.sol"
+        cp = subprocess.run([sys.executable, "-m", "app.api.run_child", "--contract", str(contract), "--run-id", rid,
+                             "--artifacts-root", str(self.art)], cwd=str(C.CODE_ROOT), env=C.child_env(),
+                            capture_output=True, text=True, timeout=300)
+        self.assertEqual(cp.returncode, 0, cp.stdout[-2000:] + cp.stderr[-2000:])
+        lines = [json.loads(x) for x in (self.art / rid / "console-events.jsonl").read_text(encoding="utf-8").splitlines()]
+        self.assertEqual(lines[-1], {**lines[-1], "type": "done", "exit_code": 0})
+        self.assertEqual(lines[0]["type"], "stage")
+        self.assertEqual(json.loads((self.art / rid / "console-child.json").read_text(encoding="utf-8"))["stub"], True)
+
+
+@unittest.skipUnless((C.CODE_ROOT / "artifacts" / "models" / "registry.json").is_file(),
+                     "real artifacts/models/registry.json not present")
+class RealArtifactsSmoke(unittest.TestCase):
+    def setUp(self):
+        self.saved = {k: os.environ.pop(k, None) for k in ENV_KEYS}
+        self.client = TestClient(create_app())
+
+    def tearDown(self):
+        for k, v in self.saved.items():
+            if v is not None:
+                os.environ[k] = v
+
+    def test_real_endpoints(self):
+        for url in ("/api/overview", "/api/dataset", "/api/models", "/api/verification", "/api/runs"):
+            r = self.client.get(url)
+            self.assertEqual(r.status_code, 200, url)
+        m = self.client.get("/api/models").json()
+        self.assertTrue(m["entries"])
+        self.assertIsNotNone(m["promoted"]["C1"])
+        o = self.client.get("/api/overview").json()
+        self.assertEqual(set(o["kpis"]), {"inventory", "scan_set", "scanned", "findings", "validated_cases",
+                                          "cases_total", "verifier_positives", "latest_snapshot", "promoted"})
+        for k, v in o["kpis"].items():
+            if v is None:
+                self.assertTrue(o["missing"], k)   # every null comes with a missing path
+
+
+if __name__ == "__main__":
+    unittest.main()
