@@ -1,6 +1,6 @@
 # AMASCA status
 
-Last updated: 2026-12-17 (after PR #46-#53, generated batch, snapshot v4, 14B demo runs)
+Last updated: 2026-12-17 (after PR #46-#54, generated batch, snapshot v4, 14B demo runs; case re-run, snapshot v5)
 
 Shared file (Member 1 and Member 2). One row per guide deliverable P0.1-P8.3, plus the `docs/status.md` requirement
 itself. Rows are taken from the Phase-1 completion audit ([phase1-audit.md](member1/phase1-audit.md), audit of `main`
@@ -19,6 +19,9 @@ Status values (as in the audit): **done** (gate evidence on main: merged PR plus
 - P6.1: 6 of 23 cases AUTO_VALIDATED after three 14B seed runs (PR #40, [auto-validation-14b-handoff.md](member1/auto-validation-14b-handoff.md)).
 - P5.1: verifier labels from verifier exports, batch over the 40 accepted targets, label snapshot v3: 15 POSITIVE,
   0 NEGATIVE_SCOPE, 214 UNLABELED, 0 conflicts (PR #42, [verifier-labels-handoff.md](member1/verifier-labels-handoff.md)).
+  Re-established under the current lock on 2026-12-17: batch `batch-20261217c` (40 accepted targets, 15 CONFIRMED,
+  0 on patched targets), snapshot **v5**: 15 POSITIVE, 0 NEGATIVE_SCOPE, 1,614 UNLABELED, 0 conflicts
+  ([case-positives-v5-handoff.md](member1/case-positives-v5-handoff.md)).
 - P5.2: retrain on benchmark + snapshot v3, model registry with `promotion-v1`, C1 and C2 promoted (delta +0.0000),
   `pipeline.run` uses the promoted C1 model; demo `sb-multiowned` faulty CONFIRMED (PR #43,
   [p5-retrain-handoff.md](member1/p5-retrain-handoff.md)).
@@ -64,8 +67,7 @@ fills a property template from the scan (generated recipe, kind shown in the rep
 - X1 / X2 are planned after P7 (see the note below the table); the current claim is T1 until they are delivered.
 
 **Next gate.** Accepted generated recipes on train-split contracts, so verifier labels reach training (larger
-batch, more templates or a larger context for the 6 oversized prompts); re-establish the case positives under the
-current lock; then freeze and the four-arm runs (P6.2 / P7.2) -> report and release (P7.3 / P8). Resume notes at
+batch, more templates or a larger context for the 6 oversized prompts); then freeze and the four-arm runs (P6.2 / P7.2) -> report and release (P7.3 / P8). Resume notes at
 the end of this file.
 
 ## Deliverables
@@ -88,7 +90,7 @@ the end of this file.
 | P4.2a | Corpus scan of the 100,000-source scan set (compiled -> scanned -> findings) | done (run complete; funnel write-up pending) | PR #29, #31, #35; [p42-scan-handoff.md](member1/p42-scan-handoff.md). Run finished 2026-12-11 00:52:27 (DONE marker; `C:/MajorProject/corpus/scan/progress.log` END line): 100,000 / 100,000 sources; scanned 94,875; compile_failed 3,476; compile_blocked 1,388; scan_failed 260; scan_timeout 1; 4,054,554 findings; compiled 95.1 % | Add the funnel table from `results.jsonl` to the P4 handoff (non-`scanned` statuses stay unknown) |
 | P4.2b | C1 XGBoost, random / severity baselines, seed labels from reviewed fixtures and execution, reproducible hashes | partial (retrained on benchmark + verifier labels; verifier labels add 0 training rows) | PR #25, #37, #43; [p43-first-training-handoff.md](member1/p43-first-training-handoff.md), [p5-retrain-handoff.md](member1/p5-retrain-handoff.md): run `p5-retrain-v3`, C1 validation PR-AUC 0.893, test 0.891 (unchanged from P4.3c); input sha256 and label snapshot recorded | Train-split verifier labels (P5.1+); label-sufficiency / class-coverage note |
 | P4.3 | Slice GNN on the same split, extraction failures, metadata fallback, C1 / C2 comparison incl. yield and cost | partial | PR #25, #37; [p43-first-training-handoff.md](member1/p43-first-training-handoff.md): test PR-AUC C1 0.891, C2 0.969 (`unmatched_as_0`); Curated intervals overlap; 44 % metadata fallback | Live-Slither slice extractor; ranking-yield comparison under the same executor budget; wire C2 into the pipeline |
-| P5.1 | Immutable label batches, exploration fraction, selection probabilities logged, leakage checks | partial (label batches and exploration logging done; no train-split label yet) | PR #42, #48; `evidence/labels.py`, `pipeline/batch.py`, `pipeline/select_generated.py` (policy `generated-selection-v2`: 120 by rank + 30 uniform exploration, rank / score / selection probability logged, test split excluded); snapshots `artifacts/labels/v<N>/`: v3 = 15 POSITIVE / 0 NEGATIVE_SCOPE / 214 UNLABELED (test 8 POSITIVE, unassigned 7); v4 = 0 POSITIVE / 0 NEGATIVE_SCOPE / 1,629 UNLABELED (train 596, validation 510, test 90, unassigned 433) | Accepted generated recipes on train-split contracts; re-establish the case positives under the current lock |
+| P5.1 | Immutable label batches, exploration fraction, selection probabilities logged, leakage checks | partial (label batches and exploration logging done; no train-split label yet) | PR #42, #48; `evidence/labels.py`, `pipeline/batch.py`, `pipeline/select_generated.py` (policy `generated-selection-v2`: 120 by rank + 30 uniform exploration, rank / score / selection probability logged, test split excluded); snapshots `artifacts/labels/v<N>/`: v3 = 15 POSITIVE / 0 NEGATIVE_SCOPE / 214 UNLABELED (test 8 POSITIVE, unassigned 7); v4 = 0 POSITIVE / 0 NEGATIVE_SCOPE / 1,629 UNLABELED (train 596, validation 510, test 90, unassigned 433; v3 evidence fails the current lock); v5 (case re-run `batch-20261217c` + `gen-batch-20261217`, [case-positives-v5-handoff.md](member1/case-positives-v5-handoff.md)) = 15 POSITIVE / 0 NEGATIVE_SCOPE / 1,614 UNLABELED (test 8 POSITIVE, unassigned 7) | Accepted generated recipes on train-split contracts |
 | P5.2 | Retrain on the new batch, preregistered promotion rule, promote or reject with rollback metadata | done (one cycle; no-change candidate) | PR #43, #53; `triage/p5_retrain.py` (corpus verifier rows, `--dry-run`, `--compare-manifest`), `triage/model_registry.py` (rule `promotion-v1`, `compare`), registry `artifacts/models/registry.json`; promoted C1 / C2 = `p5-retrain-v3` (C1 validation PR-AUC 0.8930, test 0.8913; C2 1.0000 / 0.9688). v4 dry run: 0 verifier rows in every split, inputs equal to v3, so no v4 retrain | Repeat the cycle once verifier labels reach train; C2 has almost no margin at validation PR-AUC 1.000 |
 | P5.3 | Single-attempt vs trace-guided revision on the same tasks and budget | partial | PR #9, #10, #15; [p5-model-compare-handoff.md](member1/p5-model-compare-handoff.md), [p5-fix-losses-handoff.md](member1/p5-fix-losses-handoff.md), [p5-multiseed-handoff.md](member1/p5-multiseed-handoff.md), [p5-job-outcome-handoff.md](member1/p5-job-outcome-handoff.md) | Run max-tries 1 vs bounded revision with feedback at the same total budget |
 | P6.1 | Validated paired variants: target 30 base cases x 2 variants, evidence per variant, rejected variants disclosed | partial (6 of 23 cases confirm-eligible) | PR #14, #16, #17, #19, #40 ([auto-validation-14b-handoff.md](member1/auto-validation-14b-handoff.md)): 6 cases AUTO_VALIDATED (sb-multiowned, sb-unprotected0, eth-telephone, sb-simple-dao, sbe-delegatecall-1, swc-simple-ether-drain) with 12 pinned variants; reference re-run 18/18 faulty CONFIRMED, 18/18 patched UNCONFIRMED; 17 cases fail only the all-seeds criterion; [p6-case-growth-handoff.md](member1/p6-case-growth-handoff.md), [p6-variants-handoff.md](member1/p6-variants-handoff.md), [p6-variant-pinning-handoff.md](member1/p6-variant-pinning-handoff.md), [auto-validation-handoff.md](member1/auto-validation-handoff.md): 23 base cases / 21 families, 46 variants accepted, 2 cases AUTO_VALIDATED. Audit 2026-12-10: partial | More accepted cases (auto-validation or owner review), `lock --write`; add base cases or disclose the shortfall against 30 |
@@ -149,9 +151,9 @@ The current claim is T1 until X1 and X2 are delivered. X3-X6 / T3 are out of sco
   `gen-batch-20261217` (+ `_aside-truncated-prompt`, the stopped first target), label snapshot **v4** (latest;
   0 POSITIVE), retrain dry run `models-dry/p5-v4-dry`, 14B demo runs `demo-multiowned-faulty`,
   `demo-multiowned-patched`, `demo-rewardpool`, results page `artifacts/results-page/index.html`.
-- Use snapshot v3 for the 15 case positives until the case batches are re-run under the current lock; v4 drops them
-  (their evidence fails validation after the trusted-code change in PR #48).
-- Next steps, in order: (1) re-run the case batches (`batch-20261211b`, `batch-20261211d` equivalents) under the
-  current lock and build v5; (2) raise generated-recipe yield (deploy gas, SOLC_NOT_PINNED replacements, context
-  size for the 6 oversized prompts) and run a second generated batch; (3) freeze record and four-arm runner
-  (P6.2 / P7.2); (4) Member 2 PRs #39, #33, #23 need a keep / close decision.
+- Case re-run (later on 2026-12-17): batch `batch-20261217c` (40 accepted targets under the current lock) and label
+  snapshot **v5** (latest: 15 POSITIVE, 1,614 UNLABELED). Use v5, not v3: v3's evidence fails the current lock
+  (trusted-file change in PR #48 / #50). Any further trusted-file change needs the same re-run.
+- Next steps, in order: (1) raise generated-recipe yield (deploy gas, SOLC_NOT_PINNED replacements, context
+  size for the 6 oversized prompts) and run a second generated batch; (2) freeze record and four-arm runner
+  (P6.2 / P7.2); (3) Member 2 PRs #39, #33, #23 need a keep / close decision.
