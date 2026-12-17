@@ -1,0 +1,707 @@
+import * as React from "react";
+import { useSearchParams } from "react-router-dom";
+import {
+  ClipboardPaste,
+  FastForward,
+  FileUp,
+  FlaskConical,
+  History,
+  ListChecks,
+  Loader2,
+  Pause,
+  Play,
+  PlayCircle,
+  Radio,
+  RotateCcw,
+  ScanSearch,
+  TriangleAlert,
+  Upload,
+} from "lucide-react";
+import { EmptyState, ErrorState, PageHeader, Panel, SkeletonBlock, SourcesFootnote } from "@/components";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Textarea } from "@/components/ui/textarea";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { AttemptList, ElapsedClock, StageTimeline } from "@/components/console/StageTimeline";
+import { RunResults } from "@/components/console/RunResults";
+import {
+  ApiError,
+  useAvailableModels,
+  useDemoContracts,
+  useEventStream,
+  useReplay,
+  useReplayPlayer,
+  useRuns,
+  useStartAudit,
+  type AuditRequest,
+  type DemoContract,
+  type EventStreamState,
+  type ReplaySpeed,
+  type RunSummary,
+} from "@/lib/api";
+import { formatBytes, formatDate, formatInt, formatMs } from "@/lib/format";
+import { eventsForPlayer, foldEvents, modelChoicesOf, newestConfirmedRun } from "@/lib/run";
+import { cn } from "@/lib/utils";
+
+type Mode = "audit" | "replay";
+
+/* ------------------------------------------------------------------ */
+/* Input panel                                                          */
+/* ------------------------------------------------------------------ */
+
+type SourceTab = "file" | "paste" | "demo";
+
+interface InputState {
+  tab: SourceTab;
+  file: { name: string; text: string; bytes: number } | null;
+  pasteName: string;
+  pasteText: string;
+  demoId: string | null;
+  topK: string;
+  provider: string;
+  model: string;
+}
+
+function DropZone({ value, onFile }: { value: InputState["file"]; onFile: (f: File) => void }) {
+  const [over, setOver] = React.useState(false);
+  const inputRef = React.useRef<HTMLInputElement>(null);
+  return (
+    <div
+      onDragOver={(e) => {
+        e.preventDefault();
+        setOver(true);
+      }}
+      onDragLeave={() => setOver(false)}
+      onDrop={(e) => {
+        e.preventDefault();
+        setOver(false);
+        const f = e.dataTransfer.files?.[0];
+        if (f) onFile(f);
+      }}
+      className={cn(
+        "flex flex-col items-center justify-center gap-3 rounded-card border border-dashed px-6 py-8 text-center transition-colors",
+        over ? "border-accent bg-accent/5" : "border-border-strong bg-surface-2/40",
+      )}
+    >
+      <Upload className="h-7 w-7 text-fg-subtle" aria-hidden />
+      {value ? (
+        <div className="flex flex-col gap-0.5">
+          <span className="font-mono text-sm text-fg">{value.name}</span>
+          <span className="text-xs text-fg-subtle">
+            {formatBytes(value.bytes)} · {formatInt(value.text.split("\n").length)} lines
+          </span>
+        </div>
+      ) : (
+        <p className="text-sm text-fg-muted">Drop a Solidity file here (.sol, at most 200 KB)</p>
+      )}
+      <Button type="button" size="sm" variant="outline" onClick={() => inputRef.current?.click()}>
+        <FileUp aria-hidden />
+        {value ? "Choose another file" : "Choose a file"}
+      </Button>
+      <input
+        ref={inputRef}
+        type="file"
+        accept=".sol"
+        className="sr-only"
+        aria-label="Solidity source file"
+        onChange={(e) => {
+          const f = e.target.files?.[0];
+          if (f) onFile(f);
+          e.target.value = "";
+        }}
+      />
+    </div>
+  );
+}
+
+function DemoList({ demos, value, onChange }: { demos: DemoContract[]; value: string | null; onChange: (id: string) => void }) {
+  return (
+    <div role="radiogroup" aria-label="Demo contracts" className="flex max-h-[340px] flex-col gap-2 overflow-y-auto pr-1">
+      {demos.map((d) => {
+        const sel = d.id === value;
+        const extra = d as DemoContract & { review_status?: string | null; class?: string | null };
+        return (
+          <button
+            key={d.id}
+            type="button"
+            role="radio"
+            aria-checked={sel}
+            onClick={() => onChange(d.id)}
+            className={cn(
+              "flex min-w-0 flex-col gap-1 rounded-md border px-3 py-2 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent",
+              sel ? "border-accent/60 bg-accent/10" : "border-border bg-surface-2/50 hover:bg-surface-3",
+            )}
+          >
+            <span className="flex min-w-0 items-center justify-between gap-2">
+              <span className={cn("truncate text-sm font-semibold", sel ? "text-accent" : "text-fg")}>{d.label}</span>
+              {extra.class ? <span className="shrink-0 rounded-sm bg-surface-3 px-1.5 text-xs text-fg-muted">{extra.class}</span> : null}
+            </span>
+            <span className="truncate font-mono text-xs text-fg-subtle" title={d.path}>
+              {d.path}
+            </span>
+            {sel && d.expected_note ? (
+              <span className="mt-1 text-xs leading-5 text-fg-muted">
+                <span className="font-semibold text-fg-subtle">Expected (from the case record): </span>
+                {d.expected_note}
+              </span>
+            ) : null}
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
+function AuditInput({ onStarted, busy }: { onStarted: (runId: string) => void; busy: boolean }) {
+  const demos = useDemoContracts();
+  const avail = useAvailableModels();
+  const start = useStartAudit();
+  const models = modelChoicesOf(avail.data);
+  const [s, setS] = React.useState<InputState>({
+    tab: "demo",
+    file: null,
+    pasteName: "Contract.sol",
+    pasteText: "",
+    demoId: null,
+    topK: "",
+    provider: "",
+    model: "",
+  });
+  const set = (p: Partial<InputState>) => setS((prev) => ({ ...prev, ...p }));
+
+  // Defaults from the API once loaded.
+  React.useEffect(() => {
+    if (!s.demoId && demos.data?.length) set({ demoId: demos.data[0].id });
+  }, [demos.data]); // eslint-disable-line react-hooks/exhaustive-deps
+  React.useEffect(() => {
+    if (!avail.data) return;
+    const provider = s.provider || models.defaultProvider || "";
+    const def = models.choices.find((c) => c.provider === provider && c.isDefault) ?? models.choices.find((c) => c.provider === provider);
+    setS((prev) => ({
+      ...prev,
+      provider,
+      model: prev.model || def?.model || "",
+      topK: prev.topK || (models.topKDefault !== null ? String(models.topKDefault) : ""),
+    }));
+  }, [avail.data]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const providerModels = models.choices.filter((c) => c.provider === s.provider);
+  const topK = Number(s.topK);
+  const topKValid = Number.isInteger(topK) && topK >= 1 && topK <= 50;
+  const sourceReady =
+    s.tab === "demo" ? !!s.demoId : s.tab === "file" ? !!s.file : s.pasteText.trim().length > 0 && /\.sol$/i.test(s.pasteName);
+  const canRun = sourceReady && topKValid && !!s.provider && !busy && !start.isPending;
+
+  const run = () => {
+    const req: AuditRequest = { top_k: topK, provider: s.provider, model: s.model };
+    if (s.tab === "demo") req.contract_id = s.demoId!;
+    else if (s.tab === "file") {
+      req.source_text = s.file!.text;
+      req.filename = s.file!.name;
+    } else {
+      req.source_text = s.pasteText;
+      req.filename = s.pasteName;
+    }
+    start.mutate(req, { onSuccess: (r) => onStarted(r.run_id) });
+  };
+
+  const startError = start.error
+    ? start.error instanceof ApiError
+      ? (() => {
+          try {
+            const b = JSON.parse(start.error.body) as { error?: string; detail?: string };
+            return b.error ?? b.detail ?? start.error.message;
+          } catch {
+            return start.error.message;
+          }
+        })()
+      : start.error.message
+    : null;
+
+  return (
+    <div className="flex flex-col gap-5">
+      <Tabs value={s.tab} onValueChange={(v) => set({ tab: v as SourceTab })}>
+        <TabsList className="w-full">
+          <TabsTrigger value="file" className="flex-1 px-2">
+            <FileUp className="hidden h-4 w-4 2xl:block" aria-hidden />
+            Drop file
+          </TabsTrigger>
+          <TabsTrigger value="paste" className="flex-1 px-2">
+            <ClipboardPaste className="hidden h-4 w-4 2xl:block" aria-hidden />
+            Paste source
+          </TabsTrigger>
+          <TabsTrigger value="demo" className="flex-1 px-2">
+            <FlaskConical className="hidden h-4 w-4 2xl:block" aria-hidden />
+            Demo contract
+          </TabsTrigger>
+        </TabsList>
+        <TabsContent value="file">
+          <DropZone
+            value={s.file}
+            onFile={async (f) => {
+              const text = await f.text();
+              set({ file: { name: f.name, text, bytes: f.size } });
+            }}
+          />
+          {s.file && !/\.sol$/i.test(s.file.name) ? (
+            <p className="mt-2 text-sm text-unknown-fg">Only .sol files are accepted.</p>
+          ) : null}
+        </TabsContent>
+        <TabsContent value="paste" className="flex flex-col gap-2">
+          <label className="flex flex-col gap-1 text-sm text-fg-muted">
+            File name
+            <Input value={s.pasteName} onChange={(e) => set({ pasteName: e.target.value })} className="font-mono" />
+          </label>
+          <label className="flex flex-col gap-1 text-sm text-fg-muted">
+            Solidity source
+            <Textarea
+              value={s.pasteText}
+              onChange={(e) => set({ pasteText: e.target.value })}
+              rows={9}
+              spellCheck={false}
+              placeholder="pragma solidity ^0.8.0; ..."
+              className="font-mono text-sm"
+            />
+          </label>
+        </TabsContent>
+        <TabsContent value="demo">
+          {demos.isPending ? (
+            <SkeletonBlock lines={4} />
+          ) : demos.isError ? (
+            <ErrorState compact error={demos.error} onRetry={() => void demos.refetch()} />
+          ) : !demos.data?.length ? (
+            <EmptyState compact title="No demo contracts" description="No validated case fixture or docs/demo contract was found." />
+          ) : (
+            <DemoList demos={demos.data} value={s.demoId} onChange={(id) => set({ demoId: id })} />
+          )}
+        </TabsContent>
+      </Tabs>
+
+      <div className="grid grid-cols-[96px_minmax(0,1fr)] gap-3 2xl:grid-cols-[96px_minmax(0,1fr)_minmax(0,1.4fr)]">
+        <label className="flex flex-col gap-1 text-sm text-fg-muted">
+          Top-k
+          <Input
+            type="number"
+            min={1}
+            max={50}
+            inputMode="numeric"
+            value={s.topK}
+            onChange={(e) => set({ topK: e.target.value })}
+            aria-invalid={!topKValid}
+            className="tabular font-mono"
+          />
+        </label>
+        <div className="flex min-w-0 flex-col gap-1 text-sm text-fg-muted">
+          <span id="provider-label">Provider</span>
+          <Select
+            value={s.provider}
+            onValueChange={(v) => {
+              const def = models.choices.find((c) => c.provider === v && c.isDefault) ?? models.choices.find((c) => c.provider === v);
+              set({ provider: v, model: def?.model ?? "" });
+            }}
+          >
+            <SelectTrigger aria-labelledby="provider-label">
+              <SelectValue placeholder={avail.isPending ? "loading" : "choose"} />
+            </SelectTrigger>
+            <SelectContent>
+              {models.providers.map((p) => (
+                <SelectItem key={p} value={p}>
+                  {p}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </div>
+        <div className="col-span-2 flex min-w-0 flex-col gap-1 text-sm text-fg-muted 2xl:col-span-1">
+          <span id="model-label">Model</span>
+          <Select value={s.model || "__default"} onValueChange={(v) => set({ model: v === "__default" ? "" : v })}>
+            <SelectTrigger aria-labelledby="model-label" className="font-mono">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="__default">pipeline default</SelectItem>
+              {providerModels.map((c) => (
+                <SelectItem key={c.model} value={c.model} className="font-mono">
+                  {c.model}
+                  {c.isDefault ? " (default)" : ""}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </div>
+      </div>
+      {!topKValid && s.topK !== "" ? <p className="-mt-3 text-sm text-unknown-fg">Top-k must be a whole number from 1 to 50.</p> : null}
+      {avail.data && (avail.data as { note?: string }).note ? (
+        <p className="-mt-2 text-xs text-fg-subtle">{(avail.data as { note?: string }).note}</p>
+      ) : null}
+
+      <div className="flex flex-col gap-2">
+        <Button size="lg" disabled={!canRun} onClick={run}>
+          {start.isPending ? <Loader2 className="animate-spin" aria-hidden /> : <ScanSearch aria-hidden />}
+          {busy ? "A run is in progress" : "Run audit"}
+        </Button>
+        <p className="text-xs text-fg-subtle">
+          Starts the real pipeline on this machine (scanner, ranking model, generation model, verifier). A run can take several minutes.
+        </p>
+        {startError ? (
+          <p role="alert" className="flex items-start gap-2 text-sm text-unknown-fg">
+            <TriangleAlert className="mt-0.5 h-4 w-4 shrink-0" aria-hidden />
+            Could not start: {startError}
+          </p>
+        ) : null}
+      </div>
+    </div>
+  );
+}
+
+/* ------------------------------------------------------------------ */
+/* Replay                                                               */
+/* ------------------------------------------------------------------ */
+
+function RunPicker({ runs, value, onChange }: { runs: RunSummary[]; value: string; onChange: (id: string) => void }) {
+  return (
+    <Select value={value} onValueChange={onChange}>
+      <SelectTrigger aria-label="Recorded run" className="font-mono">
+        <SelectValue placeholder="choose a recorded run" />
+      </SelectTrigger>
+      <SelectContent>
+        {runs
+          .filter((r) => r.has_report)
+          .map((r) => (
+            <SelectItem key={r.run_id} value={r.run_id} className="font-mono">
+              {r.run_id}
+              {(r.verdict_counts?.CONFIRMED ?? 0) > 0 ? "  · confirmed" : ""}
+            </SelectItem>
+          ))}
+      </SelectContent>
+    </Select>
+  );
+}
+
+function ReplayBanner({
+  runId,
+  recordedAt,
+  player,
+}: {
+  runId: string;
+  recordedAt: string | null | undefined;
+  player: ReturnType<typeof useReplayPlayer>;
+}) {
+  const pct = player.totalMs > 0 ? Math.min(100, (player.elapsedMs / player.totalMs) * 100) : player.finished ? 100 : 0;
+  return (
+    <div className="sticky top-16 z-10 -mx-1 rounded-card border border-accent/50 bg-surface/95 px-5 py-3 shadow-glow backdrop-blur">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="flex min-w-0 items-center gap-3">
+          <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-md bg-accent/15 text-accent">
+            <History className="h-5 w-5" aria-hidden />
+          </span>
+          <div className="min-w-0">
+            <div className="truncate text-base font-semibold text-fg">
+              Replay of <span className="font-mono text-accent">{runId}</span>
+            </div>
+            <div className="text-xs text-fg-muted">
+              Recorded {formatDate(recordedAt)} · played back with its original stage timings, not a new run
+            </div>
+          </div>
+        </div>
+        <div className="flex shrink-0 items-center gap-2">
+          <ElapsedClock ms={player.elapsedMs} label="t" />
+          <span className="text-sm text-fg-subtle">/ {formatMs(player.totalMs)}</span>
+          <Button size="sm" variant="outline" onClick={player.toggle} aria-label={player.playing ? "Pause" : "Play"}>
+            {player.playing ? <Pause aria-hidden /> : <Play aria-hidden />}
+            {player.playing ? "Pause" : player.finished ? "Play again" : "Play"}
+          </Button>
+          <div className="flex rounded-md border border-border-strong p-0.5" role="group" aria-label="Playback speed">
+            {([1, 2, 4] as ReplaySpeed[]).map((sp) => (
+              <button
+                key={sp}
+                type="button"
+                aria-pressed={player.speed === sp}
+                onClick={() => player.setSpeed(sp)}
+                className={cn(
+                  "h-7 rounded-sm px-2 text-xs font-semibold tabular focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent",
+                  player.speed === sp ? "bg-accent/15 text-accent" : "text-fg-muted hover:text-fg",
+                )}
+              >
+                {sp}x
+              </button>
+            ))}
+          </div>
+          <Button size="icon-sm" variant="ghost" onClick={player.restart} aria-label="Restart replay">
+            <RotateCcw aria-hidden />
+          </Button>
+          <Button size="icon-sm" variant="ghost" onClick={() => player.seek(player.totalMs)} aria-label="Skip to the end">
+            <FastForward aria-hidden />
+          </Button>
+        </div>
+      </div>
+      <div className="mt-2 h-1 overflow-hidden rounded-full bg-surface-3" aria-hidden>
+        <div className="h-full rounded-full bg-accent transition-[width] duration-150" style={{ width: `${pct}%` }} />
+      </div>
+    </div>
+  );
+}
+
+/* ------------------------------------------------------------------ */
+/* Progress column (shared by live + replay)                           */
+/* ------------------------------------------------------------------ */
+
+function ProgressColumn({
+  folded,
+  elapsedMs,
+  streamNote,
+}: {
+  folded: ReturnType<typeof foldEvents>;
+  elapsedMs: number;
+  streamNote?: React.ReactNode;
+}) {
+  return (
+    <Panel
+      title="Stage timeline"
+      icon={ListChecks}
+      description="Stages report as the pipeline runs. Failed or timed-out stages leave their results unknown."
+      actions={<ElapsedClock ms={elapsedMs} />}
+    >
+      {streamNote}
+      <StageTimeline folded={folded} elapsedMs={elapsedMs} />
+      {folded.errors.length ? (
+        <div role="alert" className="mt-3 rounded-md border border-dashed border-unknown/70 bg-unknown/5 px-3 py-2 text-sm text-unknown-fg">
+          {folded.errors.map((e, i) => (
+            <p key={i}>Run process error: {e}. The outcome is unknown.</p>
+          ))}
+        </div>
+      ) : null}
+    </Panel>
+  );
+}
+
+function AttemptsPanel({ folded }: { folded: ReturnType<typeof foldEvents> | null }) {
+  return (
+    <Panel title="Agent attempts" icon={Radio} description="Each try of a check sequence, with the verifier's outcome.">
+      {folded ? <AttemptList attempts={folded.attempts} /> : <p className="text-sm text-fg-subtle">Attempts appear here once a run starts.</p>}
+    </Panel>
+  );
+}
+
+function useClock(running: boolean, startWall: number | null) {
+  const [now, setNow] = React.useState(Date.now());
+  React.useEffect(() => {
+    if (!running) return;
+    const id = window.setInterval(() => setNow(Date.now()), 200);
+    return () => window.clearInterval(id);
+  }, [running]);
+  return startWall === null ? 0 : Math.max(0, now - startWall);
+}
+
+function LiveRun({
+  runId,
+  stream,
+  folded,
+  onReset,
+}: {
+  runId: string;
+  stream: EventStreamState;
+  folded: ReturnType<typeof foldEvents>;
+  onReset: () => void;
+}) {
+  const [startWall] = React.useState(() => Date.now());
+  const running = stream.status === "connecting" || stream.status === "open";
+  const clock = useClock(running, startWall);
+  const [frozen, setFrozen] = React.useState<number | null>(null);
+  React.useEffect(() => {
+    if (!running && frozen === null && stream.status !== "idle") setFrozen(Date.now() - startWall);
+  }, [running]); // eslint-disable-line react-hooks/exhaustive-deps
+  const lastOffset = folded.done?.offset ?? null;
+  const elapsed = frozen !== null ? (lastOffset ?? frozen) : clock;
+
+  const note =
+    stream.status === "error" ? (
+      <div role="alert" className="mb-4 rounded-md border border-dashed border-unknown/70 bg-unknown/5 px-3 py-2 text-sm text-unknown-fg">
+        {stream.error ?? "The event stream closed before the run reported completion."} The outcome is unknown.
+      </div>
+    ) : null;
+
+  return (
+    <>
+      <div className="flex flex-wrap items-center justify-between gap-3 rounded-card border border-border bg-surface px-5 py-3">
+        <div className="flex min-w-0 items-center gap-3">
+          <span className={cn("h-2.5 w-2.5 shrink-0 rounded-full", running ? "animate-pulse bg-accent" : stream.status === "done" ? "bg-accent" : "bg-unknown")} aria-hidden />
+          <span className="text-sm text-fg-muted">{running ? "Live run" : stream.status === "done" ? "Run finished" : "Stream ended"}</span>
+          <span className="truncate font-mono text-sm text-fg" title={runId}>
+            {runId}
+          </span>
+        </div>
+        <Button size="sm" variant="ghost" onClick={onReset} disabled={running}>
+          <RotateCcw aria-hidden />
+          New audit
+        </Button>
+      </div>
+      <ProgressColumn folded={folded} elapsedMs={elapsed} streamNote={note} />
+    </>
+  );
+}
+
+/* ------------------------------------------------------------------ */
+/* Page                                                                 */
+/* ------------------------------------------------------------------ */
+
+export default function AuditPage() {
+  const [params, setParams] = useSearchParams();
+  const replayParam = params.get("replay");
+  const liveParam = params.get("run");
+  const mode: Mode = replayParam || params.get("mode") === "replay" ? "replay" : "audit";
+  const runs = useRuns();
+  const defaultReplay = newestConfirmedRun(runs.data?.filter((r) => r.has_report));
+  const replayId = mode === "replay" ? replayParam ?? defaultReplay?.run_id ?? null : null;
+  const liveId = mode === "audit" ? liveParam : null;
+
+  const setMode = (m: Mode) => {
+    const next = new URLSearchParams();
+    if (m === "replay") next.set("mode", "replay");
+    else if (liveParam) next.set("run", liveParam);
+    setParams(next, { replace: true });
+  };
+
+  // Replay
+  const replay = useReplay(replayId ?? undefined);
+  const playerEvents = React.useMemo(() => eventsForPlayer(replay.data?.events), [replay.data]);
+  const player = useReplayPlayer(playerEvents, { autoPlay: true, timeUnit: "ms" });
+  const replayFolded = React.useMemo(() => foldEvents(player.visible), [player.visible]);
+  const replaySummary = runs.data?.find((r) => r.run_id === replayId);
+
+  // Live
+  const liveStream = useEventStream(liveId);
+  const liveFolded = React.useMemo(() => foldEvents(liveStream.events), [liveStream.events]);
+  const liveFinished = liveStream.status === "done";
+  const liveExit = (liveStream.done as { exit_code?: number | null } | null)?.exit_code ?? null;
+
+  return (
+    <>
+      <PageHeader
+        title="Audit"
+        description="Run the pipeline on a contract: scan, rank, generate a check sequence, verify with two fresh replays, record in the registry."
+        subtitle={mode === "replay" ? (replayId ? `Replay of ${replayId}` : "Replay") : liveId ?? "New audit"}
+        actions={
+          <Tabs value={mode} onValueChange={(v) => setMode(v as Mode)}>
+            <TabsList>
+              <TabsTrigger value="audit">
+                <ScanSearch className="h-4 w-4" aria-hidden />
+                New audit
+              </TabsTrigger>
+              <TabsTrigger value="replay">
+                <PlayCircle className="h-4 w-4" aria-hidden />
+                Replay a recorded run
+              </TabsTrigger>
+            </TabsList>
+          </Tabs>
+        }
+      />
+
+      <div className="flex flex-col gap-6">
+        {mode === "replay" && replayId ? (
+          <ReplayBanner runId={replayId} recordedAt={replaySummary?.written_at} player={player} />
+        ) : null}
+
+        <div className="grid grid-cols-1 gap-6 xl:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]">
+          {/* Left: input or replay picker */}
+          <div className="flex min-w-0 flex-col gap-6">
+            {mode === "audit" ? (
+              <Panel title="Contract" icon={ScanSearch} description="Choose the source and the run options.">
+                <AuditInput
+                  busy={!!liveId && (liveStream.status === "open" || liveStream.status === "connecting")}
+                  onStarted={(id) => setParams(new URLSearchParams({ run: id }), { replace: false })}
+                />
+              </Panel>
+            ) : (
+              <Panel
+                title="Recorded run"
+                icon={History}
+                description="Plays the run's recorded events with their original timings."
+                footer={<SourcesFootnote response={replay.data} />}
+              >
+                {runs.isPending ? (
+                  <SkeletonBlock lines={3} />
+                ) : runs.isError ? (
+                  <ErrorState compact error={runs.error} onRetry={() => void runs.refetch()} />
+                ) : !runs.data?.length ? (
+                  <EmptyState compact title="No recorded runs" />
+                ) : (
+                  <div className="flex flex-col gap-4">
+                    <RunPicker
+                      runs={runs.data}
+                      value={replayId ?? ""}
+                      onChange={(id) => setParams(new URLSearchParams({ replay: id }), { replace: true })}
+                    />
+                    {replaySummary ? (
+                      <dl className="grid grid-cols-2 gap-x-4 gap-y-3 text-sm">
+                        <div className="col-span-2 flex min-w-0 flex-col">
+                          <dt className="text-xs text-fg-subtle">Contract</dt>
+                          <dd className="truncate font-mono text-fg" title={replaySummary.contract_path ?? undefined}>
+                            {replaySummary.contract_path ?? "not recorded"}
+                          </dd>
+                        </div>
+                        <div className="flex flex-col">
+                          <dt className="text-xs text-fg-subtle">Model</dt>
+                          <dd className="truncate text-fg">{replaySummary.model ?? "not recorded"}</dd>
+                        </div>
+                        <div className="flex flex-col">
+                          <dt className="text-xs text-fg-subtle">Recorded duration</dt>
+                          <dd className="tabular text-fg">{formatMs(replaySummary.stage_ms_total)}</dd>
+                        </div>
+                        <div className="col-span-2 flex flex-col">
+                          <dt className="text-xs text-fg-subtle">Timing source</dt>
+                          <dd className="text-fg-muted">{String((replay.data as { timing_source?: string } | undefined)?.timing_source ?? "not recorded")}</dd>
+                        </div>
+                      </dl>
+                    ) : null}
+                    {replay.isError ? <ErrorState compact title="Replay not available" error={replay.error} /> : null}
+                    {replay.data && !replay.data.events.length ? (
+                      <EmptyState compact title="This run has no recorded events" />
+                    ) : null}
+                  </div>
+                )}
+              </Panel>
+            )}
+            <AttemptsPanel folded={mode === "replay" ? replayFolded : liveId ? liveFolded : null} />
+          </div>
+
+          {/* Right: progress */}
+          <div className="flex min-w-0 flex-col gap-6">
+            {mode === "replay" ? (
+              replay.isPending && replayId ? (
+                <SkeletonBlock height={520} />
+              ) : (
+                <ProgressColumn folded={replayFolded} elapsedMs={player.elapsedMs} />
+              )
+            ) : liveId ? (
+              <LiveRun key={liveId} runId={liveId} stream={liveStream} folded={liveFolded} onReset={() => setParams(new URLSearchParams(), { replace: false })} />
+            ) : (
+              <Panel title="Stage timeline" icon={ListChecks}>
+                <EmptyState
+                  icon={ScanSearch}
+                  title="No run started"
+                  description="Choose a contract and start an audit, or replay a recorded run to see the stages."
+                  action={
+                    <Button variant="outline" onClick={() => setMode("replay")}>
+                      <PlayCircle aria-hidden />
+                      Replay a recorded run
+                    </Button>
+                  }
+                />
+              </Panel>
+            )}
+          </div>
+        </div>
+
+        {/* Results */}
+        {mode === "replay" && replayId && replayFolded.done ? (
+          <RunResults key={`replay-${replayId}`} runId={replayId} exitCode={replayFolded.done.exit_code} />
+        ) : null}
+        {mode === "audit" && liveId && liveFinished ? (
+          <RunResults key={`live-${liveId}`} runId={liveId} exitCode={liveExit} />
+        ) : null}
+      </div>
+    </>
+  );
+}
