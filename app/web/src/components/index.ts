@@ -15,3 +15,4 @@ export * from "./verdict";
 export * from "./charts";
 export * from "./Markdown";
 export * from "./WrapId";
+export * from "./RunIdChip";

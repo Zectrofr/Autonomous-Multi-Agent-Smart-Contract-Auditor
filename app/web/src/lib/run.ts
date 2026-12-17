@@ -229,3 +229,15 @@ export function newestConfirmedRun<T extends { verdict_counts?: Record<string, n
 ): T | undefined {
   return runs?.find((r) => (r.verdict_counts?.CONFIRMED ?? 0) > 0) ?? runs?.[0];
 }
+
+/** Default replay: the newest console run (not a stub run) with a CONFIRMED row, read from /api/runs (newest
+ * first); falls back to the newest confirmed run of any kind, then the newest run. */
+export function defaultReplayRun<
+  T extends { verdict_counts?: Record<string, number> | null; has_report?: boolean; console?: boolean | null; stub?: boolean | null },
+>(runs: T[] | undefined): T | undefined {
+  const withReport = runs?.filter((r) => r.has_report);
+  return (
+    withReport?.find((r) => r.console === true && r.stub !== true && (r.verdict_counts?.CONFIRMED ?? 0) > 0) ??
+    newestConfirmedRun(withReport)
+  );
+}

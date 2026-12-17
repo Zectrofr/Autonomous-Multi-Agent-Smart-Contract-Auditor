@@ -1,5 +1,5 @@
 import * as React from "react";
-import { ArrowDown, ArrowUp, ArrowUpDown } from "lucide-react";
+import { ArrowDown, ArrowUp, ArrowUpDown, ChevronRight } from "lucide-react";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
@@ -49,6 +49,10 @@ export interface DataTableProps<T> {
   className?: string;
   /** Accessible table caption (visually hidden). */
   caption?: string;
+  /** Lower-priority fields of a row, shown in an expandable detail row under it (keeps the table narrow). */
+  renderDetail?: (row: T) => React.ReactNode;
+  /** Accessible label of the expand button, e.g. "Show provenance details". */
+  detailLabel?: string;
 }
 
 /** Nulls / undefined always sort last, in either direction (unknown is not "smallest"). */
@@ -79,7 +83,18 @@ export function DataTable<T>({
   dense,
   className,
   caption,
+  renderDetail,
+  detailLabel = "Show details",
 }: DataTableProps<T>) {
+  const [open, setOpen] = React.useState<Set<string>>(() => new Set());
+  const toggleOpen = (id: string) =>
+    setOpen((prev) => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+  const span = columns.length + (renderDetail ? 1 : 0);
   const [sort, setSort] = React.useState<{ id: string; dir: SortDir } | null>(initialSort ?? null);
 
   const sorted = React.useMemo(() => {
@@ -111,6 +126,7 @@ export function DataTable<T>({
           {caption ? <caption className="sr-only">{caption}</caption> : null}
           <TableHeader className="sticky top-0 z-10 bg-surface-2 shadow-[0_1px_0_0_rgb(var(--border))]">
             <TableRow className="hover:bg-transparent">
+              {renderDetail ? <TableHead className="w-10 px-2"><span className="sr-only">Details</span></TableHead> : null}
               {columns.map((c) => {
                 const sortable = (c.sortable ?? !!c.accessor) && !!c.accessor;
                 const active = sort?.id === c.id;
@@ -156,6 +172,7 @@ export function DataTable<T>({
             {loading
               ? Array.from({ length: 5 }).map((_, i) => (
                   <TableRow key={`sk-${i}`} className="hover:bg-transparent">
+                    {renderDetail ? <TableCell className="w-10 px-2" /> : null}
                     {columns.map((c) => (
                       <TableCell key={c.id} className={dense ? "py-2" : undefined}>
                         <Skeleton className="h-4 w-full max-w-[160px]" />
@@ -166,9 +183,10 @@ export function DataTable<T>({
               : sorted.map((row, i) => {
                   const id = getRowId(row, i);
                   const selected = selectedId === id;
+                  const expanded = open.has(id);
                   return (
+                    <React.Fragment key={id}>
                     <TableRow
-                      key={id}
                       data-state={selected ? "selected" : undefined}
                       tabIndex={onRowClick ? 0 : undefined}
                       onClick={onRowClick ? () => onRowClick(row) : undefined}
@@ -187,6 +205,23 @@ export function DataTable<T>({
                         selected && "shadow-[inset_3px_0_0_0_rgb(var(--accent))]",
                       )}
                     >
+                      {renderDetail ? (
+                        <TableCell className={cn("w-10 px-2", dense && "py-2")}>
+                          <button
+                            type="button"
+                            aria-expanded={expanded}
+                            aria-label={detailLabel}
+                            title={detailLabel}
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              toggleOpen(id);
+                            }}
+                            className="inline-flex h-7 w-7 items-center justify-center rounded-md text-fg-muted hover:bg-surface-2 hover:text-fg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+                          >
+                            <ChevronRight className={cn("h-4 w-4 transition-transform", expanded && "rotate-90")} aria-hidden />
+                          </button>
+                        </TableCell>
+                      ) : null}
                       {columns.map((c) => {
                         const content = c.cell ? c.cell(row, i) : c.accessor ? formatCell(c.accessor(row)) : null;
                         return (
@@ -204,6 +239,14 @@ export function DataTable<T>({
                         );
                       })}
                     </TableRow>
+                    {renderDetail && expanded ? (
+                      <TableRow className="bg-surface-2/40 hover:bg-surface-2/40">
+                        <TableCell colSpan={span} className="px-6 py-3">
+                          {renderDetail(row)}
+                        </TableCell>
+                      </TableRow>
+                    ) : null}
+                    </React.Fragment>
                   );
                 })}
           </TableBody>

@@ -228,18 +228,9 @@ function FindingsTable({
     },
     {
       id: "category",
-      header: "Category / check",
+      header: "Category",
       accessor: (r) => r.category,
-      cell: (r) => (
-        <span className="flex min-w-0 max-w-[160px] flex-col 2xl:max-w-[320px]">
-          <span className="truncate text-sm text-fg">{r.category ?? <NotAvailable />}</span>
-          <WrapId
-            value={`${r.scanner ?? "scanner not recorded"}${r.check ? ` / ${r.check}` : ""}`}
-            coarse
-            className="text-xs text-fg-subtle"
-          />
-        </span>
-      ),
+      cell: (r) => <span className="block max-w-[180px] break-words text-sm text-fg">{r.category ?? <NotAvailable />}</span>,
     },
     {
       id: "score",
@@ -255,16 +246,6 @@ function FindingsTable({
       align: "right",
       width: 110,
       cell: (r) => formatScore(r.score),
-    },
-    {
-      id: "test",
-      header: "Test status",
-      accessor: (r) => r.test_status,
-      cell: (r) => (
-        <span className="block min-w-[160px] max-w-[240px] text-sm text-fg-muted 2xl:max-w-[360px]" title={r.test_status ?? undefined}>
-          {r.test_status ?? "not recorded"}
-        </span>
-      ),
     },
     {
       id: "verdict",
@@ -293,6 +274,23 @@ function FindingsTable({
       dense
       maxHeight={360}
       caption="Ranked findings of this run"
+      detailLabel="Show test status, scanner and check"
+      renderDetail={(r) => (
+        <dl className="grid grid-cols-[auto_1fr] gap-x-6 gap-y-1.5 text-sm">
+          <dt className="text-fg-subtle">Test status</dt>
+          <dd className="measure min-w-0 text-fg-muted">{r.test_status ?? "not recorded"}</dd>
+          <dt className="text-fg-subtle">Scanner / check</dt>
+          <dd className="min-w-0 text-fg-muted">
+            <WrapId value={`${r.scanner ?? "scanner not recorded"}${r.check ? ` / ${r.check}` : ""}`} coarse />
+          </dd>
+          {r.outcome?.reason_code ? (
+            <>
+              <dt className="text-fg-subtle">Reason code</dt>
+              <dd className="font-mono text-fg-muted">{r.outcome.reason_code}</dd>
+            </>
+          ) : null}
+        </dl>
+      )}
       filter={
         <div className="flex flex-wrap items-center gap-x-6 gap-y-2">
           <FilterChips label="Category" options={countBy(rows, (r) => r.category ?? "unknown")} value={cat} onChange={setCat} />

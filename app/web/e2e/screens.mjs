@@ -2,7 +2,7 @@
 // Presentation mode at 1366x768 (`-1366-presentation`), and 125% browser zoom on 1366x768 (`-1366-zoom125`,
 // viewport shot only: a 1093x614 CSS viewport at device scale 1.25, as the browser lays it out).
 // Every shot is checked for horizontal overflow (document wider than the viewport, or an element cut at the
-// right edge); the findings are printed and, with --report <file>, written as JSON.
+// right edge, or a container scrolling sideways inside the page such as a table); the findings are printed and, with --report <file>, written as JSON.
 //
 //   node e2e/screens.mjs [--base http://127.0.0.1:8765] [--out ../../docs/member1/console-screens]
 //                        [--run <run_id>] [--replay <run_id>] [--jpeg-full] [--report <file>] [--only <id,...>]
@@ -67,7 +67,18 @@ async function overflow(page) {
       cut.push(`${el.tagName.toLowerCase()}.${String(el.className).slice(0, 60)} right=${Math.round(r.right)}`);
       if (cut.length >= 5) break;
     }
-    return { doc_overflow_px: Math.max(0, doc), cut };
+    // Containers that scroll sideways inside the page (e.g. a table wider than its panel). Code / JSON / pre
+    // blocks are allowed to scroll.
+    const inner = [];
+    for (const el of document.querySelectorAll("main *, [role=dialog] *")) {
+      if (el.scrollWidth <= el.clientWidth + 1) continue;
+      const cs = getComputedStyle(el);
+      if (!["auto", "scroll"].includes(cs.overflowX)) continue;
+      if (el.closest("pre, code, .shiki, [data-allow-scroll]") || el.querySelector(":scope > pre, :scope .shiki")) continue;
+      inner.push(`${el.tagName.toLowerCase()}.${String(el.className).slice(0, 50)} +${el.scrollWidth - el.clientWidth}px`);
+      if (inner.length >= 5) break;
+    }
+    return { doc_overflow_px: Math.max(0, doc), cut, inner };
   });
 }
 
@@ -145,9 +156,9 @@ for (const vp of VIEWPORTS) {
     await page.screenshot({ path: `${base}.png` });
     written.push(`${base}.png`);
     const of = await overflow(page);
-    if (of.doc_overflow_px > 0 || of.cut.length) {
+    if (of.doc_overflow_px > 0 || of.cut.length || of.inner.length) {
       problems.push({ shot: `${s.id}-${vp.tag}`, ...of });
-      console.warn(`  OVERFLOW ${s.id}-${vp.tag}: document +${of.doc_overflow_px}px; ${of.cut.join(" | ")}`);
+      console.warn(`  OVERFLOW ${s.id}-${vp.tag}: document +${of.doc_overflow_px}px; ${of.cut.join(" | ")}; inner: ${of.inner.join(" | ")}`);
     }
     if (!s.dialog && vp.full) {
       const style = await page.addStyleTag({ content: FULL_PAGE_CSS });

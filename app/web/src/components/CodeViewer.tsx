@@ -100,6 +100,7 @@ export function CodeViewer({
       ) : null}
       <div
         ref={scrollRef}
+        data-allow-scroll
         className="relative overflow-auto py-2 font-mono text-[length:calc(13.5px+var(--fs-bump))] leading-[22px]"
         style={{ maxHeight }}
         tabIndex={0}

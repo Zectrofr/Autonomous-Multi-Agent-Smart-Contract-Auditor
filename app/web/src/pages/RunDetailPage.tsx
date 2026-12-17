@@ -385,7 +385,6 @@ function FindingsPanel({ run, onSelectAttempt }: { run: RunView; onSelectAttempt
       cell: (r) => (
         <div className="flex min-w-[180px] max-w-[260px] flex-col gap-0.5 text-sm 2xl:max-w-[360px]">
           <span className="text-fg-muted">{r.test_status ?? "not available"}</span>
-          {typeof r.note === "string" ? <span className="line-clamp-2 text-xs text-fg-subtle">{r.note}</span> : null}
         </div>
       ),
     },
@@ -410,26 +409,6 @@ function FindingsPanel({ run, onSelectAttempt }: { run: RunView; onSelectAttempt
         </div>
       ),
     },
-    {
-      id: "case",
-      header: "Recipe / case",
-      accessor: (r) => r.case_id,
-      cell: (r) =>
-        r.case_id ? (
-          <div className="flex flex-col items-start gap-1">
-            <span className="whitespace-nowrap font-mono text-[length:calc(13px+var(--fs-bump))]">{r.case_id}</span>
-            {r.review_status ? (
-              <StatusPill
-                status={r.review_status === "UNREVIEWED" ? "UNREVIEWED" : "ok"}
-                label={r.review_status}
-                tone={r.review_status === "UNREVIEWED" ? "unknown" : "accent"}
-              />
-            ) : null}
-          </div>
-        ) : (
-          <span className="text-fg-subtle">{r.recipe_kind ?? "none"}</span>
-        ),
-    },
   ];
   return (
     <Panel
@@ -442,6 +421,34 @@ function FindingsPanel({ run, onSelectAttempt }: { run: RunView; onSelectAttempt
           rows={run.rows}
           columns={columns}
           getRowId={(r) => r.finding_id}
+          detailLabel="Show recipe, case and note"
+          renderDetail={(r) => (
+            <dl className="grid grid-cols-[auto_1fr] items-center gap-x-6 gap-y-1.5 text-sm">
+              <dt className="text-fg-subtle">Recipe / case</dt>
+              <dd className="flex flex-wrap items-center gap-2">
+                {r.case_id ? (
+                  <>
+                    <span className="font-mono text-[length:calc(13px+var(--fs-bump))]">{r.case_id}</span>
+                    {r.review_status ? (
+                      <StatusPill
+                        status={r.review_status === "UNREVIEWED" ? "UNREVIEWED" : "ok"}
+                        label={r.review_status}
+                        tone={r.review_status === "UNREVIEWED" ? "unknown" : "accent"}
+                      />
+                    ) : null}
+                  </>
+                ) : (
+                  <span className="text-fg-subtle">{r.recipe_kind ?? "none"}</span>
+                )}
+              </dd>
+              {typeof r.note === "string" ? (
+                <>
+                  <dt className="text-fg-subtle">Note</dt>
+                  <dd className="measure text-fg-muted">{r.note}</dd>
+                </>
+              ) : null}
+            </dl>
+          )}
           initialSort={{ id: "rank", dir: "asc" }}
           onRowClick={(r) => {
             const id = r.outcome?.attempt_id;
@@ -739,21 +746,6 @@ function RegistryPanel({ runId, verify }: { runId: string; verify: VerifyMutatio
     },
     { id: "block", header: "Block", align: "right", accessor: (r) => r.block, mono: true },
     {
-      id: "hashes",
-      header: "Report hash / manifest sha256 / transaction",
-      sortable: false,
-      cell: (r) => (
-        <div className="grid grid-cols-[72px_auto] items-center gap-x-2 gap-y-1 text-xs">
-          <span className="text-fg-subtle">report</span>
-          <HashChip value={r.report_hash} head={8} tail={6} />
-          <span className="text-fg-subtle">manifest</span>
-          <HashChip value={r.manifest_sha256} head={8} tail={6} />
-          <span className="text-fg-subtle">tx</span>
-          <HashChip value={r.tx} head={8} tail={6} />
-        </div>
-      ),
-    },
-    {
       id: "checks",
       header: "Recorded checks",
       sortable: false,
@@ -874,6 +866,17 @@ function RegistryPanel({ runId, verify }: { runId: string; verify: VerifyMutatio
               rows={records}
               columns={columns}
               getRowId={(r) => String(r.record_id)}
+              detailLabel="Show report hash, manifest sha256 and transaction"
+              renderDetail={(r) => (
+                <div className="grid grid-cols-[72px_auto] items-center justify-start gap-x-2 gap-y-1 text-xs">
+                  <span className="text-fg-subtle">report</span>
+                  <HashChip value={r.report_hash} head={12} tail={8} />
+                  <span className="text-fg-subtle">manifest</span>
+                  <HashChip value={r.manifest_sha256} head={12} tail={8} />
+                  <span className="text-fg-subtle">tx</span>
+                  <HashChip value={r.tx} head={12} tail={8} />
+                </div>
+              )}
               caption="Registry records"
               empty={
                 <p className="measure text-base text-fg-muted">

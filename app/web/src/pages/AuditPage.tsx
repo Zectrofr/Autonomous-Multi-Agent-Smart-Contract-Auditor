@@ -42,7 +42,7 @@ import {
   type RunSummary,
 } from "@/lib/api";
 import { formatBytes, formatDate, formatInt, formatMs } from "@/lib/format";
-import { foldEvents, modelChoicesOf, newestConfirmedRun } from "@/lib/run";
+import { foldEvents, modelChoicesOf, defaultReplayRun } from "@/lib/run";
 import { cn } from "@/lib/utils";
 
 type Mode = "audit" | "replay";
@@ -620,7 +620,7 @@ export default function AuditPage() {
   const liveParam = params.get("run");
   const mode: Mode = replayParam || params.get("mode") === "replay" ? "replay" : "audit";
   const runs = useRuns();
-  const defaultReplay = newestConfirmedRun(runs.data?.filter((r) => r.has_report));
+  const defaultReplay = defaultReplayRun(runs.data);
   const replayId = mode === "replay" ? replayParam ?? defaultReplay?.run_id ?? null : null;
   const liveId = mode === "audit" ? liveParam : null;
 
