@@ -73,7 +73,7 @@ export function KpiCard({
       <div className="flex items-center justify-between gap-2">
         <span className="flex min-w-0 items-center gap-2 eyebrow">
           {Icon ? <Icon className="h-4 w-4 shrink-0" aria-hidden /> : null}
-          <span className="truncate">{label}</span>
+          <span className="min-w-0">{label}</span>
         </span>
         {sources.length ? (
           <SimpleTooltip

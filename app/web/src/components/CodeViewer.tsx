@@ -100,7 +100,7 @@ export function CodeViewer({
       ) : null}
       <div
         ref={scrollRef}
-        className="relative overflow-auto py-2 font-mono text-[13.5px] leading-[22px]"
+        className="relative overflow-auto py-2 font-mono text-[length:calc(13.5px+var(--fs-bump))] leading-[22px]"
         style={{ maxHeight }}
         tabIndex={0}
         aria-label={filename ? `Source of ${filename}` : "Source code"}

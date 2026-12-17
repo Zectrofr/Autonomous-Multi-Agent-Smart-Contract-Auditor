@@ -12,6 +12,7 @@ import {
   VerdictBadge,
   VerdictLegend,
   type Column,
+  WrapId,
 } from "@/components";
 import { Input } from "@/components/ui/input";
 import { useRuns, type RunSummary } from "@/lib/api";
@@ -69,7 +70,7 @@ export default function RunsPage() {
           <Link
             to={`/runs/${encodeURIComponent(r.run_id)}`}
             onClick={(e) => e.stopPropagation()}
-            className="whitespace-nowrap font-mono text-[13.5px] text-accent hover:underline"
+            className="whitespace-nowrap font-mono text-[length:calc(13.5px+var(--fs-bump))] text-accent hover:underline"
           >
             {r.run_id}
           </Link>
@@ -97,8 +98,8 @@ export default function RunsPage() {
       accessor: (r) => r.contract_path,
       cell: (r) =>
         r.contract_path ? (
-          <span className="block max-w-[240px] break-all font-mono text-[13px] text-fg-muted 2xl:max-w-[380px]" title={r.contract_path}>
-            {r.contract_path.split("/").slice(-2).join("/")}
+          <span className="block max-w-[240px] text-[length:calc(13px+var(--fs-bump))] text-fg-muted 2xl:max-w-[380px]">
+            <WrapId value={r.contract_path.split("/").slice(-2).join("/")} title={r.contract_path} coarse />
           </span>
         ) : (
           <span className="italic text-fg-subtle">not available</span>

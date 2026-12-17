@@ -15,11 +15,13 @@ export interface PipelineNode {
   /** Live figure under the node (already formatted), or null for none. */
   value?: React.ReactNode;
   valueLabel?: string;
+  /** Extra line under the value (e.g. a full model id or run id). */
+  detail?: React.ReactNode;
   /** File the value was read from (tooltip via title attribute). */
   source?: string | null;
 }
 
-const GAP = 32; // px between nodes; the connector spans it
+const GAP = 28; // px between nodes; the connector spans it
 
 function Connector({ index, reduce }: { index: number; reduce: boolean }) {
   return (
@@ -48,7 +50,7 @@ function NodeCard({ node, index, reduce, last }: { node: PipelineNode; index: nu
   return (
     <li className="relative flex min-w-0 flex-col">
       <motion.div
-        className="relative z-10 flex h-full min-w-0 flex-col gap-3 rounded-card border border-border bg-surface-2/70 px-3 py-4 2xl:px-4"
+        className="relative z-10 flex h-full min-w-0 flex-col gap-3 rounded-card border border-border bg-surface-2/70 px-2.5 py-4 2xl:px-4"
         initial={reduce ? false : { opacity: 0, y: 8 }}
         animate={{ opacity: 1, y: 0 }}
         transition={{ duration: 0.35, delay: 0.06 * index }}
@@ -75,8 +77,9 @@ function NodeCard({ node, index, reduce, last }: { node: PipelineNode; index: nu
         <div className="mt-auto min-h-[44px] border-t border-border pt-2" title={node.source ?? undefined}>
           {node.value !== undefined && node.value !== null ? (
             <>
-              <div className="break-all font-mono text-sm font-semibold text-fg tabular">{node.value}</div>
-              {node.valueLabel ? <div className="text-xs text-fg-subtle">{node.valueLabel}</div> : null}
+              <div className="break-words font-mono text-sm font-semibold text-fg tabular">{node.value}</div>
+              {node.valueLabel ? <div className="text-xs text-fg-muted">{node.valueLabel}</div> : null}
+              {node.detail ? <div className="mt-1 text-[11px] leading-4 text-fg-subtle 2xl:text-xs">{node.detail}</div> : null}
             </>
           ) : (
             <div className="text-xs text-fg-subtle">{node.valueLabel ?? "per run"}</div>

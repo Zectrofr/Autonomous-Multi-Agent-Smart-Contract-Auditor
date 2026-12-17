@@ -135,6 +135,66 @@ def new_run_id(hint: str) -> str:
     return rid
 
 
+class PreflightError(RuntimeError):
+    """A service the real pipeline needs is not available; nothing was started."""
+
+    def __init__(self, missing: List[Dict[str, str]]):
+        super().__init__("; ".join(f"{m['component']}: {m['detail']}" for m in missing))
+        self.missing = missing
+
+
+def _ollama_host() -> str:
+    return (os.environ.get("OLLAMA_HOST", "").strip() or "http://localhost:11434").rstrip("/")
+
+
+def check_ollama(model: str, timeout_s: float = 4.0) -> Optional[str]:
+    """None when the Ollama server answers and lists `model`, else why not."""
+    import urllib.error
+    import urllib.request
+    host = _ollama_host()
+    try:
+        with urllib.request.urlopen(host + "/api/tags", timeout=timeout_s) as r:
+            tags = json.loads(r.read().decode("utf-8", "replace"))
+    except (OSError, ValueError, urllib.error.URLError) as exc:
+        return f"Ollama is not reachable at {host} ({exc.__class__.__name__}); start Ollama"
+    names = {m.get("name") for m in (tags.get("models") or []) if isinstance(m, dict)}
+    if model not in names and f"{model}:latest" not in names:
+        return f"model {model} is not installed in Ollama (ollama pull {model})"
+    return None
+
+
+def check_docker(timeout_s: float = 15.0) -> Optional[str]:
+    """None when the Docker engine answers, else why not."""
+    try:
+        cp = subprocess.run(["docker", "info", "--format", "{{.ServerVersion}}"], capture_output=True, text=True,
+                            encoding="utf-8", errors="replace", timeout=timeout_s, stdin=subprocess.DEVNULL)
+    except FileNotFoundError:
+        return "the docker command was not found; install and start Docker Desktop"
+    except (OSError, subprocess.SubprocessError) as exc:
+        return f"Docker did not answer ({exc.__class__.__name__}); start Docker Desktop"
+    if cp.returncode != 0:
+        return "the Docker engine is not running; start Docker Desktop"
+    return None
+
+
+def preflight(provider: str, model: Optional[str]) -> List[Dict[str, str]]:
+    """Services a real run needs: Ollama (with the model) for provider ollama, and Docker unless
+    AMASCA_ISOLATION=host. Skipped for stub runs (tests)."""
+    if os.environ.get("AMASCA_CONSOLE_STUB") == "1":
+        return []
+    missing: List[Dict[str, str]] = []
+    if provider == "ollama":
+        from pipeline import run as R
+        why = check_ollama(model or R.DEFAULT_OLLAMA_MODEL)
+        if why:
+            missing.append({"component": "Ollama", "detail": why})
+    if os.environ.get("AMASCA_ISOLATION", "auto").strip().lower() != "host":
+        why = check_docker()
+        if why:
+            missing.append({"component": "Docker", "detail": why})
+    return missing
+
+
 def start_audit(body: Dict[str, Any]) -> Dict[str, Any]:
     provider = body.get("provider") or "ollama"
     from pipeline import run as R
@@ -153,6 +213,11 @@ def start_audit(body: Dict[str, Any]) -> Dict[str, Any]:
     cid, text = body.get("contract_id"), body.get("source_text")
     if bool(cid) == bool(text):
         raise InputError("give exactly one of contract_id or source_text")
+    if cid and cid not in {d["id"] for d in demo_contracts()}:
+        raise InputError(f"unknown contract_id {cid!r}; pick one from /api/demo-contracts")
+    missing = preflight(provider, model)
+    if missing:
+        raise PreflightError(missing)
     if cid:
         demo = {d["id"]: d for d in demo_contracts()}
         if cid not in demo:

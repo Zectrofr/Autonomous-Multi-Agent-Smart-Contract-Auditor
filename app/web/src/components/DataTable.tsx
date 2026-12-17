@@ -194,7 +194,7 @@ export function DataTable<T>({
                             key={c.id}
                             className={cn(
                               alignClass(c.align),
-                              c.mono && "font-mono text-[13.5px] tabular",
+                              c.mono && "font-mono text-[length:calc(13.5px+var(--fs-bump))] tabular",
                               dense && "py-2",
                               c.className,
                             )}

@@ -46,7 +46,8 @@ Prerequisites:
 - **Replay.** `GET /api/runs/{run_id}/replay` returns the recorded `console-events.jsonl` for console runs; for
   other runs it reconstructs the events from the recorded stage start times and durations in `report.json`.
 - **Verify registry.** `POST /api/runs/{run_id}/verify-registry` runs `python -m agent.report verify` for that
-  run and rewrites `report/verification.json` in that run directory.
+  run. The run's recorded `report/verification.json` is restored byte for byte afterwards; the result of the
+  check is saved to `report/registry-verify.json` (with `verified_at`) and shown on the run detail page.
 - **Validate manifest.** `POST /api/runs/{run_id}/validate-manifest/{attempt_id}` runs the independent
   validation (`python -m evidence.validate <attempt_dir>`, read-only).
 - **Web (`app/web`).** React + TypeScript + Vite, Tailwind, shadcn/ui, Recharts, Framer Motion, Shiki. Built to
@@ -54,8 +55,9 @@ Prerequisites:
 
 ## Page guide
 
-Screenshots below are 1920x1080 viewport shots. Each page also exists at 1366x768, and both sizes have a
-full-page version (`-full`), in [console-screens/](console-screens/).
+Screenshots below are 1920x1080 viewport shots. Each page also exists at 1366x768, 1280x720 and in
+Presentation mode at 1366x768 (`-1366-presentation`), each with a full-page version (`-full`), plus a 125%
+browser zoom shot on 1366 (`-1366-zoom125`), in [console-screens/](console-screens/).
 
 ### Overview
 
@@ -205,22 +207,93 @@ incomplete"), replay of console runs without attempts, plural "1 records".
 
 PRs: #57 (API), #58 (web), and this docs / QA PR.
 
+## Polish pass (2026-12-18, branch `blockchain/console-polish`)
+
+What changed:
+
+- **Verification, outcome source (A).** The primary "Reference trigger: faulty / patched" column now reads the
+  newest reference re-run, `artifacts/auto-val-20261211b/auto_validation/rerun.json` (run `auto-val-20261211b`,
+  policy `automated-validation-v1`, file written 2026-12-10 22:31 UTC / 2026-12-11 04:01 local; attempts
+  2026-12-10T22:24Z onward): 18 of 18 faulty targets CONFIRMED / PROPERTY_VIOLATION_REPLAYED, 18 of 18 patched
+  targets UNCONFIRMED / NO_VIOLATION_ESTABLISHED (6 validated cases x base, v1, v2). The run id and date are in
+  the column header. The earlier `p6-cases-20261208` outcomes stay in each row under a collapsible "Earlier run
+  (before review)". The 17 cases not in the re-run show "Not in latest rerun". (`auto-val-20261211`, the run the
+  14B handoff cites, has the same 18 / 18 result; `-b` is newer and is what docs/status.md cites.)
+- **Review status vs auto criteria (B).** case.json does not hold why `qualifies` is now false (it has the
+  reviewer, date 2026-12-09 and a note), so the page shows "Validated 2026-12-09 by automated-validation-v1;
+  current criteria not met (checked 2026-12-10):" and the failed criteria, each with its reason copied from
+  `verification/cases/auto_validation.json`. For sb-multiowned and sb-unprotected0: faulty_replays_violated and
+  patched_no_violation fail because the recipe's sha256 changed after run p6-cases-20261208 (stale hash); all_seeds
+  fails because there is no job for these cases in seed runs av14b2-s1..s3 (they were validated on
+  demo-p5-*-14b runs). No case.json was changed.
+- **Overview (C).** Step 2 reads "C1 XGBoost (promoted)" with the full model id on a subline that wraps only at
+  separators (`WrapId`). Steps 3 and 5 show the newest non-stub run with a report (`latest_run` in
+  `/api/overview`): `console-20261217-222336-sb-multiowned-fa`, 1 attempt, CONFIRMED 1, 1 try; registry verified:
+  yes, 1 record. The Audit outcome card's ranker id and other long ids no longer break mid-word.
+- **Readability (D).** Explanatory text is at least 15px and capped at 75ch (about 90 characters); longer
+  explanations moved behind "About this" disclosures. Colours unchanged: fg-muted #A0ACBE and fg-subtle #8693A7
+  on the #111723 / #161D2B surfaces are above 4.5:1. A "Presentation" toggle in the header (localStorage key
+  `amasca.console.presentation`, try/catch) adds 2px to every type size and hides `help-text` elements; default
+  off. Below 1200 CSS px (e.g. 1366 at 125% zoom) the sidebar collapses to icons; `body` min-width is 1024px.
+  The Verification cases table merges Case and Review into one column; the Dataset sources table merges licence
+  and download date and links the source name.
+- **Logged defects (E).** Source view: a selected finding without a line range highlights nothing and shows
+  "No line range recorded for this finding". Verify registry no longer rewrites `report/verification.json` (see
+  Architecture). `tools/check_requirements.py` now scans `app/` and reads `app/requirements-app.txt` (fastapi,
+  uvicorn, httpx).
+- **Live session robustness (F).** `POST /api/audit` checks Ollama (server and model) and Docker (unless
+  `AMASCA_ISOLATION=host`) before starting; if one is missing it returns 503 with what is missing and starts
+  nothing. The Audit page shows a blocking message naming the missing service and a "Replay a recorded run"
+  button (opens the replay, under the "Replay of <run_id>" banner).
+
+Verification of this pass:
+
+```
+.venv\Scripts\python -m unittest discover -s tests/app
+Ran 31 tests
+OK
+.venv\Scripts\python -m unittest tests/pipeline/test_requirements.py
+Ran 2 tests
+OK
+npm run typecheck   -> no errors
+npm run build       -> built
+```
+
+New API tests (7): reference re-run is the primary source (newest by mtime, cases not in it are null), criteria
+reason per failed criterion, latest real run skips stub runs, no run -> null, verify-registry keeps the recorded
+file and writes registry-verify.json, preflight 503 for missing Ollama / Docker with nothing started, unknown
+contract stays a 400.
+
+Screenshots: `node e2e/screens.mjs --run console-20261217-222336-sb-multiowned-fa --report <file>` (now also
+1280x720, Presentation at 1366, 125% zoom on 1366, and a horizontal overflow check per shot). Final set: 90
+files in [console-screens/](console-screens/) (86 from the script, the new `14-run-detail-registry-verified-1920`
+from a real "Verify registry" click: passed, status completed, exit code 0, 1 record, checked 2026-12-18 01:03
+local; plus 11-13 kept). Overflow report of the final run: no shot with page-level horizontal overflow. Review
+loop: 2 fix rounds (mid-word id breaks, Overview pipeline at 1280, Verification table width, Dataset sources
+table, disclaimer and report-dialog line length, KPI label clipping in Presentation mode).
+
+### Unresolved (time-boxed)
+
+- Dataset "Sources and provenance" at 1280: the table still scrolls inside its panel and the
+  "Licence / downloaded" column is cut; the licence text runs to about 4 lines.
+- Audit ranked-findings table in Presentation mode at 1366 is slightly too wide (badges touch the right edge);
+  `fd-…` ids wrap at their hyphen.
+- Models "Promotion rules" text (7 lines, recorded registry content) stays visible rather than behind
+  "About this".
+- Run ids in the Overview steps wrap at hyphens; a closed select box truncates a long run id (full text on
+  hover).
+- Live-run shots 11-13 are from the 2026-12-17 version of the UI; they need a real run to re-shoot (no run was
+  started for this pass).
+- The overflow check only detects page-level horizontal scroll, not a table scrolling inside its own panel.
+
 ## Limitations
 
-- At 1366 the long ranker id breaks mid-word in the outcome card.
-- When the selected finding has no line range (case-seed row), the source view still highlights other findings'
-  lines.
 - Provenance URLs are shortened on the Dataset page (full URL on hover).
 - Live-run shots 11-13 exist at 1920 only.
-- "Verify registry" rewrites `report/verification.json` in the run directory.
-- fastapi / uvicorn / httpx are only in `app/requirements-app.txt`; `tools/check_requirements.py` does not scan
-  `app/`, and the root `requirements.txt` is a shared file.
-- The case reference-trigger outcomes shown on the Verification page come from manifest run `p6-cases-20261208`,
-  recorded before review.
+- `app/requirements-app.txt` is still a separate file from the root `requirements.txt` (the check now reads both).
 
 ## Next step
 
 - Member 2 review of the console.
-- Add `app/requirements-app.txt` to the requirement check (shared file, joint decision).
 - Joint review of the console by Member 2.
 - Four-arm results page once P6.2 / P7.2 exist.

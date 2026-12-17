@@ -31,7 +31,7 @@ export function JsonViewer({ data, expandDepth = 2, rootLabel, maxHeight = 520, 
           <CopyButton value={text} label="Copy JSON" />
         </div>
       ) : null}
-      <div className="overflow-auto p-4 font-mono text-[13.5px] leading-[22px]" style={{ maxHeight }} role="tree">
+      <div className="overflow-auto p-4 font-mono text-[length:calc(13.5px+var(--fs-bump))] leading-[22px]" style={{ maxHeight }} role="tree">
         <Node name={rootLabel} value={data} depth={0} expandDepth={expandDepth} last />
       </div>
     </div>

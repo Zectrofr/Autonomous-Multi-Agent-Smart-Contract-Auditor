@@ -1,7 +1,11 @@
-// Screenshot pass of every console page at 1920x1080 and 1366x768 (viewport shot + full-page shot).
+// Screenshot pass of every console page at 1920x1080, 1366x768 and 1280x720 (viewport shot + full-page shot),
+// Presentation mode at 1366x768 (`-1366-presentation`), and 125% browser zoom on 1366x768 (`-1366-zoom125`,
+// viewport shot only: a 1093x614 CSS viewport at device scale 1.25, as the browser lays it out).
+// Every shot is checked for horizontal overflow (document wider than the viewport, or an element cut at the
+// right edge); the findings are printed and, with --report <file>, written as JSON.
 //
 //   node e2e/screens.mjs [--base http://127.0.0.1:8765] [--out ../../docs/member1/console-screens]
-//                        [--run <run_id>] [--replay <run_id>] [--jpeg-full]
+//                        [--run <run_id>] [--replay <run_id>] [--jpeg-full] [--report <file>] [--only <id,...>]
 //
 // --run     a finished run shown in "Audit real run" and "Run detail" (default: newest run with a report)
 // --replay  the recorded run replayed on the Audit page (default: demo-multiowned-faulty)
@@ -22,6 +26,8 @@ const BASE = opt("base", "http://127.0.0.1:8765");
 const OUT = path.resolve(opt("out", path.join(here, "..", "..", "..", "docs", "member1", "console-screens")));
 const REPLAY = opt("replay", "demo-multiowned-faulty");
 const JPEG_FULL = args.includes("--jpeg-full");
+const REPORT = opt("report", null);
+const ONLY = opt("only", null)?.split(",") ?? null;
 fs.mkdirSync(OUT, { recursive: true });
 
 async function newestRun() {
@@ -33,9 +39,37 @@ const RUN = opt("run", null) ?? (await newestRun());
 if (!RUN) throw new Error("no finished run found; pass --run <run_id>");
 
 const VIEWPORTS = [
-  { w: 1920, h: 1080 },
-  { w: 1366, h: 768 },
+  { w: 1920, h: 1080, tag: "1920", full: true },
+  { w: 1366, h: 768, tag: "1366", full: true },
+  { w: 1280, h: 720, tag: "1280", full: true },
+  { w: 1366, h: 768, tag: "1366-presentation", full: true, presentation: true },
+  { w: 1093, h: 614, scale: 1.25, tag: "1366-zoom125", full: false },
 ];
+
+/** Horizontal overflow: the document is wider than the viewport, or a visible element is cut at the right edge
+ * (elements inside a horizontally scrolling container are skipped: that container scrolls on purpose). */
+async function overflow(page) {
+  return page.evaluate(() => {
+    const vw = document.documentElement.clientWidth;
+    const doc = document.documentElement.scrollWidth - vw;
+    const scrollsX = (el) => {
+      for (let p = el.parentElement; p; p = p.parentElement) {
+        const cs = getComputedStyle(p);
+        if (["auto", "scroll", "hidden", "clip"].includes(cs.overflowX) && p.scrollWidth > p.clientWidth + 1) return true;
+      }
+      return false;
+    };
+    const cut = [];
+    for (const el of document.querySelectorAll("main *, header *, [role=dialog] *")) {
+      const r = el.getBoundingClientRect();
+      if (r.width === 0 || r.height === 0 || r.right <= vw + 1) continue;
+      if (scrollsX(el)) continue;
+      cut.push(`${el.tagName.toLowerCase()}.${String(el.className).slice(0, 60)} right=${Math.round(r.right)}`);
+      if (cut.length >= 5) break;
+    }
+    return { doc_overflow_px: Math.max(0, doc), cut };
+  });
+}
 
 // Fixed / sticky chrome is laid out statically for the full-page shot (otherwise it repeats mid-page).
 const FULL_PAGE_CSS = `
@@ -84,23 +118,38 @@ const SHOTS = [
 
 const browser = await chromium.launch();
 const written = [];
+const problems = [];
 for (const vp of VIEWPORTS) {
-  const ctx = await browser.newContext({ viewport: { width: vp.w, height: vp.h }, deviceScaleFactor: 1 });
+  const ctx = await browser.newContext({ viewport: { width: vp.w, height: vp.h }, deviceScaleFactor: vp.scale ?? 1 });
+  const flag = vp.presentation ? "1" : "0";
+  await ctx.addInitScript((f) => {
+    try {
+      window.localStorage.setItem("amasca.console.presentation", f);
+    } catch {
+      /* ignore */
+    }
+  }, flag);
   const page = await ctx.newPage();
   page.on("console", (m) => {
     if (m.type() === "error") console.warn(`  [${vp.w}] console error: ${m.text()}`);
   });
   for (const s of SHOTS) {
+    if (ONLY && !ONLY.includes(s.id)) continue;
     await page.goto(`${BASE}${s.url}`, { waitUntil: "domcontentloaded" });
     await settle(page, 300);
     if (s.prep) await s.prep(page);
     await settle(page, s.settle ?? 700);
     await page.evaluate(() => window.scrollTo(0, 0));
     await page.waitForTimeout(200);
-    const base = path.join(OUT, `${s.id}-${vp.w}`);
+    const base = path.join(OUT, `${s.id}-${vp.tag}`);
     await page.screenshot({ path: `${base}.png` });
     written.push(`${base}.png`);
-    if (!s.dialog) {
+    const of = await overflow(page);
+    if (of.doc_overflow_px > 0 || of.cut.length) {
+      problems.push({ shot: `${s.id}-${vp.tag}`, ...of });
+      console.warn(`  OVERFLOW ${s.id}-${vp.tag}: document +${of.doc_overflow_px}px; ${of.cut.join(" | ")}`);
+    }
+    if (!s.dialog && vp.full) {
       const style = await page.addStyleTag({ content: FULL_PAGE_CSS });
       // the sidebar spans the whole document in the full-page shot
       await page.evaluate(() => {
@@ -114,9 +163,10 @@ for (const vp of VIEWPORTS) {
       await page.evaluate(() => document.querySelectorAll("aside.fixed").forEach((el) => (el.style.height = "")));
       written.push(full);
     }
-    console.log(`${vp.w}x${vp.h} ${s.id}`);
+    console.log(`${vp.tag} ${s.id}`);
   }
   await ctx.close();
 }
 await browser.close();
-console.log(`run ${RUN}, replay ${REPLAY}; ${written.length} files in ${OUT}`);
+console.log(`run ${RUN}, replay ${REPLAY}; ${written.length} files in ${OUT}; ${problems.length} shots with overflow`);
+if (REPORT) fs.writeFileSync(REPORT, JSON.stringify({ run: RUN, replay: REPLAY, files: written.length, problems }, null, 2));
