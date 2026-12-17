@@ -367,8 +367,13 @@ def verification(ctx: Optional[Ctx] = None) -> Dict[str, Any]:
                             if isinstance(conf, dict) else None})
         batch = {"run_id": bat.get("run_id"), "updated_at": bat.get("updated_at"),
                  "status_counts": bat.get("status_counts"), "entries": entries}
-    return ctx.wrap({"cases": case_rows, "status_counts": counts, "snapshots": snaps,
-                     "generated": {"selection": selection, "batch": batch},
+    man = load_json(C.cases_dir() / "manifest.json") if (C.cases_dir() / "manifest.json").is_file() else None
+    # The reference trigger outcomes per side were recorded by this case manifest run (before review).
+    case_manifest = None if not isinstance(man, dict) else {"run_id": man.get("run_id"),
+                                                            "written_at": man.get("written_at"),
+                                                            "path": C.show(C.cases_dir() / "manifest.json")}
+    return ctx.wrap({"cases": case_rows, "status_counts": counts, "case_manifest": case_manifest,
+                     "snapshots": snaps, "generated": {"selection": selection, "batch": batch},
                      "note": "UNCONFIRMED means no violation was established within the budget; it is not "
                              "evidence of safety. Missing outcomes are unknown, not negative."})
 

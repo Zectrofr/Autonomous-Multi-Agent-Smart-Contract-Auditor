@@ -261,3 +261,39 @@ Commit a lock change only when you mean to.
 | sb-multiowned faulty | source sha256 + access-control | case recipe (AUTO_VALIDATED) | CONFIRMED | CONFIRMED / PROPERTY_VIOLATION_REPLAYED (1 LLM call) |
 | sb-multiowned patched | source sha256 + access-control | case recipe (AUTO_VALIDATED) | UNCONFIRMED / NO_VIOLATION_ESTABLISHED | UNCONFIRMED / NO_VIOLATION_ESTABLISHED (3 tries) |
 | RewardPool (fresh) | generator fallback (no case recipe) | generated recipe (UNREVIEWED) | replays violated, pending review -> CONFIRMED only after v2 accept | UNCONFIRMED / NO_VIOLATION_ESTABLISHED (3 tries; no violating sequence found) |
+
+## Console
+
+The same demo runs in the AMASCA Console, a local web application over the pipeline outputs:
+
+```bash
+python -m app.serve        # builds app/web if needed, serves http://127.0.0.1:8765, opens the browser
+```
+
+Prerequisites as in Setup above (lock OK, foundry on PATH, Docker Desktop for container mode), plus Ollama with
+`qwen2.5-coder:14b`, the packages in `app/requirements-app.txt` and Node LTS for the frontend build.
+
+Three flows:
+
+1. **Audit a contract.** Audit -> Demo contract -> sb-multiowned faulty -> Run with `qwen2.5-coder:14b`. The stage
+   timeline and attempts update live; expect CONFIRMED / PROPERTY_VIOLATION_REPLAYED on rank 1.
+2. **Replay a recorded run.** Audit -> Recorded run -> pick a run. The recorded events play with their original
+   timings under a "Replay of <run_id>" banner; nothing is re-executed.
+3. **Check the evidence.** Runs -> open a run -> Verify registry (runs `python -m agent.report verify` for that
+   run) / Validate manifest on an attempt (independent manifest validation, read-only).
+
+Real run from the console (2026-12-17, run `console-20261217-222336-sb-multiowned-fa`):
+
+```
+contract: sb-multiowned faulty fixture; ollama qwen2.5-coder:14b; top-k 5
+rank 1  case:access-control:sb-multiowned:faulty  model score 0.741  CONFIRMED / PROPERTY_VIOLATION_REPLAYED
+        attempt job-001-sb-multiowned.faulty.t1; 1 LLM call (1,308 prompt + 256 completion tokens), 1 try, verifier 15,555 ms
+ranks 2-5  not testable (UNSUPPORTED_TARGET, no verdict)
+stages total 94,382 ms (scan 12,108, warmup 18,272, agent 52,532, evidence 8,128)
+registry verify from the UI: ok true, exit 0, 1 record, bundle_valid true, revoked false
+```
+
+Details, page guide and screenshots: [member1/console-handoff.md](member1/console-handoff.md).
+
+Integrity note: the console shows a not-tested, not-testable or failed finding as **unknown** (amber), never as
+safe or negative; UNCONFIRMED is shown as "No violation established", and a model score is never a verdict.

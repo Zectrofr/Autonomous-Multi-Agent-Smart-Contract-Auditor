@@ -326,7 +326,7 @@ function HistoryItem({ e }: { e: RegistryEntry }) {
                 <span className="text-fg-subtle">
                   {" "}
                   (delta {delta >= 0 ? "+" : ""}
-                  {formatNumber(delta, 4)})
+                  {formatNumber(delta, 3)})
                 </span>
               ) : null}
             </span>

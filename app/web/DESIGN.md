@@ -91,7 +91,7 @@ Units are always shown (KpiCard `unit`, axis/tooltip labels).
 | Input | Label | Style |
 |---|---|---|
 | verdict `CONFIRMED` | Confirmed | accent fill, shield-check icon |
-| verdict `UNCONFIRMED` | No violation established | neutral slate outline (never green) |
+| verdict `UNCONFIRMED` | No violation established (`EVIDENCE_INCOMPLETE`: "Unconfirmed: evidence incomplete"; `EVIDENCE_CONTRADICTION`: "Unconfirmed: evidence contradictory") | neutral slate outline (never green) |
 | verdict `VERIFIED_NEGATIVE_SCOPE` | Verified negative (scoped) | neutral outline on surface-2 |
 | `TIMEOUT` / `TIME_BUDGET_EXCEEDED` | Unknown (timeout) | amber dashed |
 | `BUILD_ERROR` / `COMPILATION_FAILED` | Unknown (build failed) | amber dashed |
@@ -124,6 +124,7 @@ Data display
 - `CodeViewer { code, lang?: "solidity"|"json"|"diff"|"text", highlights?: { start, end, label?, active? }[], scrollToHighlight?, maxHeight?, filename?, startLine?, onLineClick? }`: Shiki tokens (loaded lazily, JS regex engine, `github-dark-default`), line numbers, accent left bar on highlighted ranges, scrolls to the active (or first) range.
 - `JsonViewer { data, expandDepth?, rootLabel?, maxHeight?, copyable? }`: collapsible tree.
 - `SourcesFootnote { response? | sources?, missing?, defaultOpen? }`: collapsible list of files read and files missing.
+- `Markdown { source }`: renders pipeline-written markdown (report.md): headings, lists, pipe tables, fenced code, inline code / bold / italic / links, as React elements (no HTML injection).
 
 States
 - `SkeletonBlock { lines? | height? }`, `Skeleton` (ui).
@@ -146,11 +147,11 @@ shadcn/ui primitives (`src/components/ui`): button, card, badge, table, tabs, to
 Types for every endpoint in the contract plus `api.*` fetchers (`ApiError` on non-2xx). Hooks:
 `useHealth, useOverview, useDataset, useModels, useAvailableModels, useVerification, useRuns, useRun(id), useRunSource(id), useRunAttempts(id), useManifest(id, attemptId), useRegistry(id), useReplay(id), useDemoContracts`;
 mutations `useStartAudit()`, `useVerifyRegistry(id)`, `useValidateManifest(id)` (pass `attemptId` to `mutate`).
-Helpers: `sourcePaths(r)` (string entries of `sources`), `provenanceSources(dataset)`, `normaliseAvailableModels(data)`, `hasMissing(r)`.
+Helpers: `sourcePaths(r)` (string entries of `sources`), `provenanceSources(dataset)` (`sources_list`), `hasMissing(r)`; `useReportMd(id)` (text of report.md).
 
 Streaming (`src/lib/stream.ts`, re-exported from `api.ts`)
 - `useEventStream(runId)` -> `{ events, status: idle|connecting|open|done|error, error, done, close }` for `GET /api/audit/{id}/events`. A dropped stream before `done` is status `error`, never a result.
-- `useReplayPlayer(events, { autoPlay?, timeUnit?: "auto"|"s"|"ms" })` -> `{ visible, position, playing, speed, elapsedMs, totalMs, offsets, finished, play, pause, toggle, restart, setSpeed(1|2|4), seek(ms) }`. Plays recorded events at their original offsets (from `t`), scaled by speed. Feed it `useReplay(id).data?.events`; render `visible` with the same view as the live stream.
+- `useReplayPlayer(events, { autoPlay? })` -> `{ visible, position, playing, speed, elapsedMs, totalMs, offsets, finished, play, pause, toggle, restart, setSpeed(1|2|4), seek(ms) }`. Plays recorded events at their original offsets (`offset_ms`, else the ISO `t`), scaled by speed. Feed it `useReplay(id).data?.events`; render `visible` with the same view as the live stream.
 
 ## Adding a page
 

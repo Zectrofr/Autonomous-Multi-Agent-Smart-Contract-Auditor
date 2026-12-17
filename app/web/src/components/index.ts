@@ -13,3 +13,4 @@ export * from "./CodeViewer";
 export * from "./JsonViewer";
 export * from "./verdict";
 export * from "./charts";
+export * from "./Markdown";

@@ -65,6 +65,8 @@ export interface Health extends Sourced {
   ok: boolean;
   version: string | null;
   repo_head: string | null;
+  repo_ref?: string | null;
+  artifacts_root?: string | null;
 }
 
 export interface PromotedSummary {
@@ -88,19 +90,28 @@ export interface OverviewKpis {
 
 export interface Overview extends Sourced {
   kpis: OverviewKpis;
+  case_status_counts?: Record<string, number>;
   recent_runs: RunSummary[];
 }
 
+/** One entry of corpus provenance.json (GET /api/dataset `sources_list`). */
 export interface ProvenanceSource {
   name: string;
-  count: number | null;
+  repo?: string | null;
   revision?: string | null;
   url?: string | null;
   licence?: string | null;
+  download_date?: string | null;
+  status?: string | null;
+  reason?: string | null;
+  count: number | null;
+  raw_files_read?: number | null;
+  unique_raw?: number | null;
   [k: string]: unknown;
 }
 
 export interface DatasetFunnel {
+  raw_unique?: number | null;
   inventory: number | null;
   scan_set: number | null;
   compiled: number | null;
@@ -111,35 +122,25 @@ export interface DatasetFunnel {
 
 export interface Dataset extends Sourced {
   funnel: DatasetFunnel;
-  by_split: Record<string, number | null>;
-  by_solc: Record<string, number | null>;
+  by_split: Record<string, unknown>;
+  by_solc: Record<string, unknown>;
   statuses: Record<string, number | null>;
-  /**
-   * The contract lists provenance sources under `sources` on this endpoint, while every
-   * endpoint also lists the files read under `sources`. Use `provenanceSources(d)` and
-   * `sourcePaths(d)` to split the two regardless of which shape the backend returns.
-   */
-  sources?: Array<string | ProvenanceSource>;
-  provenance?: ProvenanceSource[];
-  source_paths?: string[];
+  index_stats?: Record<string, unknown> | null;
+  /** Corpus provenance entries (provenance.json). `sources` lists the files read, as on every endpoint. */
+  sources_list: ProvenanceSource[];
+  provenance_schema?: unknown;
   [k: string]: unknown;
 }
 
-/** File paths read for a response (string entries of `sources`, plus `source_paths`). */
-export function sourcePaths(r: { sources?: unknown; source_paths?: unknown } | undefined | null): string[] {
-  if (!r) return [];
-  const out: string[] = [];
-  if (Array.isArray(r.sources)) for (const s of r.sources) if (typeof s === "string") out.push(s);
-  if (Array.isArray(r.source_paths)) for (const s of r.source_paths) if (typeof s === "string") out.push(s);
-  return Array.from(new Set(out));
+/** File paths read for a response (string entries of `sources`). */
+export function sourcePaths(r: { sources?: unknown } | undefined | null): string[] {
+  if (!r || !Array.isArray(r.sources)) return [];
+  return Array.from(new Set(r.sources.filter((s): s is string => typeof s === "string")));
 }
 
-/** Provenance entries for the dataset endpoint (object entries of `sources`, or `provenance`). */
+/** Provenance entries of the dataset endpoint. */
 export function provenanceSources(d: Dataset | undefined | null): ProvenanceSource[] {
-  if (!d) return [];
-  if (Array.isArray(d.provenance)) return d.provenance;
-  if (Array.isArray(d.sources)) return d.sources.filter((s): s is ProvenanceSource => typeof s === "object" && s !== null);
-  return [];
+  return Array.isArray(d?.sources_list) ? d!.sources_list : [];
 }
 
 export interface RegistryEntry {
@@ -147,8 +148,11 @@ export interface RegistryEntry {
   kind: "C1" | "C2" | string;
   model_id: string;
   method?: string | null;
-  metrics?: Record<string, { pr_auc?: MeanCI | null; [k: string]: unknown } | null>;
+  created?: string | null;
+  /** PR-AUC per pool (validation, test, curated_test, ...). */
+  pr_auc?: Record<string, MeanCI | null> | null;
   promoted?: boolean;
+  current?: boolean;
   decision?: { rule_id?: string | null; reason?: string | null } | null;
   label_snapshot?: { version?: string | null; [k: string]: unknown } | null;
   entry_sha256?: string | null;
@@ -160,6 +164,7 @@ export type ComparisonPool = "curated_test" | "test" | "validation" | string;
 
 export interface ComparisonRow {
   arm: ComparisonArm;
+  model_id?: string | null;
   pool: ComparisonPool;
   mean: number | null;
   ci95: CI95 | null;
@@ -172,6 +177,7 @@ export interface Models extends Sourced {
   promoted: { C1?: RegistryEntry | null; C2?: RegistryEntry | null };
   comparison: ComparisonRow[];
   rules: Record<string, unknown>;
+  note?: string | null;
 }
 
 export interface CaseSide {
@@ -206,6 +212,8 @@ export interface LabelSnapshot {
 export interface Verification extends Sourced {
   cases: VerificationCase[];
   status_counts: Record<string, number>;
+  /** The case manifest run that recorded the per-side reference trigger outcomes (before review). */
+  case_manifest: { run_id: string | null; written_at: string | null; path: string } | null;
   snapshots: LabelSnapshot[];
   generated: {
     selection: Record<string, unknown> | null;
@@ -219,9 +227,16 @@ export interface RunSummary {
   contract_path: string | null;
   contract_sha256: string | null;
   model: string | null;
+  provider?: string | null;
   verdict_counts: Record<string, number> | null;
   stage_ms_total: number | null;
   has_report: boolean;
+  /** Started from the console (has console-events.jsonl). */
+  console?: boolean;
+  findings?: number | null;
+  stage_status?: Record<string, string> | null;
+  /** From console-request.json: true for a stub-pipeline run; null when not started from the console. */
+  stub?: boolean | null;
   [k: string]: unknown;
 }
 
@@ -263,6 +278,12 @@ export interface RunStage {
   error?: string | null;
 }
 
+/** Stage as parsed by GET /api/runs/{id}: offset from the first started_at and the runner's extra keys. */
+export interface RunStageDetail extends RunStage {
+  offset_ms: number | null;
+  detail: Record<string, unknown> | null;
+}
+
 export interface RunReport extends Sourced {
   run_id: string;
   contract: { path?: string | null; sha256?: string | null; solc?: string | null; [k: string]: unknown } | null;
@@ -291,38 +312,70 @@ export interface RunReport extends Sourced {
   [k: string]: unknown;
 }
 
-export interface FindingLines {
+/** GET /api/runs/{id}: report.json as written plus the parsed stages. `report` is null while a run has none. */
+export interface RunDetailResponse extends Sourced {
+  run_id: string;
+  report: RunReport | null;
+  stages: RunStageDetail[];
+  has_report: boolean;
+  stub?: boolean | null;
+}
+
+export interface SourceFinding {
   finding_id: string;
-  start: number;
-  end: number;
-  [k: string]: unknown;
+  category: string | null;
+  check: string | null;
+  scanner: string | null;
+  impact?: string | null;
+  function: string | null;
+  contract: string | null;
+  path?: string | null;
+  /** [start, end] line range, or null when the scanner recorded none. */
+  lines: [number, number] | null;
 }
 
 export interface RunSource extends Sourced {
+  run_id?: string;
   path: string | null;
   text: string | null;
   solc: string | null;
-  /** finding_id -> line range; the API may return a list or a map */
-  findings?: FindingLines[] | Record<string, { start: number; end: number }>;
-  [k: string]: unknown;
+  sha256?: string | null;
+  findings: SourceFinding[];
 }
 
 export interface Attempt {
-  job_id: string;
+  job_id: string | null;
   try: number | null;
   attempt_id: string | null;
   verdict: Verdict | null;
   execution_status: ExecutionStatus | null;
   reason_code: ReasonCode | null;
+  label: string | null;
+  feedback: string | null;
   ms: number | null;
+  verifier_ms: number | null;
+  prompt_tokens: number | null;
+  completion_tokens: number | null;
+  oracle_id: string | null;
+  manifest_sha256: string | null;
+  manifest_valid_at_write?: boolean | null;
+  has_manifest: boolean;
+  property_id: string | null;
+  proposal_author: string | null;
+  proposal_description: string | null;
   proposal_steps: unknown[];
-  [k: string]: unknown;
+}
+
+export interface AttemptsResponse extends Sourced {
+  run_id: string;
+  attempts: Attempt[];
 }
 
 export type Manifest = Record<string, unknown> & Sourced;
 
 export interface RegistryRecord {
   record_id: string | number;
+  finding_id?: string | null;
   block: number | null;
   report_hash: string | null;
   manifest_sha256: string | null;
@@ -340,59 +393,84 @@ export interface RunRegistry extends Sourced {
   [k: string]: unknown;
 }
 
-export interface VerifyRegistryResult extends Sourced {
-  ok: boolean;
-  records: RegistryRecord[];
+/** Result of a real check command (registry verify / manifest validation). `ok: null` = no result (unknown). */
+export interface CheckResult {
+  ok: boolean | null;
+  records: unknown[];
+  problems: unknown[];
   output: string;
+  exit_code: number | null;
+  status: "completed" | "timeout" | string;
+  command: string;
+  started_at?: string;
 }
 
-export interface ValidateManifestResult extends Sourced {
-  ok: boolean;
-  problems: string[];
-  output: string;
+export type VerifyRegistryResult = CheckResult;
+export type ValidateManifestResult = CheckResult;
+
+/**
+ * Event stream (live SSE and recorded replay share this schema).
+ * `t` is the UTC ISO time; `offset_ms` is the offset from the run start (absent only on
+ * stream-side error / done events and, for live attempts, when the start time is unknown).
+ */
+interface EventBase {
+  t: string;
+  offset_ms?: number | null;
 }
 
-/* Event stream (live SSE and recorded replay share this schema). */
 export type ConsoleEvent =
-  | { type: "stage"; stage: string; status: StageStatus; ms?: number | null; note?: string | null; t: number }
-  | {
+  | (EventBase & {
+      type: "stage";
+      stage: string;
+      status: StageStatus;
+      ms?: number | null;
+      note?: string | null;
+      error?: string | null;
+      detail?: Record<string, unknown> | null;
+      /** Repeats a finished stage with detail the runner added afterwards. */
+      update?: boolean;
+    })
+  | (EventBase & {
       type: "attempt";
-      job_id: string;
+      job_id: string | null;
       attempt_id: string | null;
       try: number | null;
       verdict: Verdict | null;
       execution_status: ExecutionStatus | null;
       reason_code: ReasonCode | null;
-      t: number;
-    }
-  | { type: "done"; run_id: string; exit_code: number | null; t: number }
-  | { type: "error"; message: string; t: number };
+    })
+  | (EventBase & { type: "done"; run_id: string; exit_code: number | null })
+  | (EventBase & { type: "error"; message: string });
 
 export interface Replay extends Sourced {
   run_id: string;
+  timing_source: string | null;
   events: ConsoleEvent[];
 }
 
 export interface DemoContract {
   id: string;
   label: string;
+  case_id?: string | null;
+  side?: string | null;
+  class?: string | null;
+  review_status?: string | null;
   path: string;
   sha256: string | null;
+  bytes?: number | null;
   expected_note: string | null;
 }
 
-export interface AvailableModel {
-  provider: string;
-  model: string;
-  label?: string | null;
-  default?: boolean;
-  [k: string]: unknown;
-}
-
+/** GET /api/models/available: choices from pipeline.run defaults plus models seen in past runs. */
 export interface AvailableModels extends Sourced {
-  providers?: string[];
-  models?: AvailableModel[];
-  [k: string]: unknown;
+  providers: string[];
+  default_provider: string | null;
+  default_models: Record<string, string | null>;
+  models_seen_in_runs: Record<string, string[]>;
+  top_k_default: number | null;
+  /** Always null: whether a model is installed is not checked. */
+  availability: null;
+  note?: string | null;
 }
 
 export interface AuditRequest {
@@ -406,6 +484,10 @@ export interface AuditRequest {
 
 export interface AuditStarted {
   run_id: string;
+  pid?: number;
+  contract_path?: string | null;
+  /** True when the run child uses the stub pipeline (tests / dry runs), not the real one. */
+  stub?: boolean;
 }
 
 /* ------------------------------------------------------------------ */
@@ -447,6 +529,14 @@ export async function apiFetch<T>(path: string, init?: RequestInit): Promise<T> 
   return (await res.json()) as T;
 }
 
+/** Text endpoint (report.md). */
+export async function apiText(path: string): Promise<string> {
+  const url = `${API_BASE}${path}`;
+  const res = await fetch(url, { headers: { Accept: "text/markdown, text/plain" } });
+  if (!res.ok) throw new ApiError(res.status, url, "");
+  return res.text();
+}
+
 const enc = encodeURIComponent;
 
 export const api = {
@@ -454,12 +544,13 @@ export const api = {
   overview: () => apiFetch<Overview>("/overview"),
   dataset: () => apiFetch<Dataset>("/dataset"),
   models: () => apiFetch<Models>("/models"),
-  availableModels: () => apiFetch<AvailableModels | AvailableModel[]>("/models/available"),
+  availableModels: () => apiFetch<AvailableModels>("/models/available"),
   verification: () => apiFetch<Verification>("/verification"),
   runs: () => apiFetch<RunSummary[]>("/runs"),
-  run: (runId: string) => apiFetch<RunReport>(`/runs/${enc(runId)}`),
+  run: (runId: string) => apiFetch<RunDetailResponse>(`/runs/${enc(runId)}`),
+  reportMd: (runId: string) => apiText(`/runs/${enc(runId)}/report.md`),
   runSource: (runId: string) => apiFetch<RunSource>(`/runs/${enc(runId)}/source`),
-  runAttempts: (runId: string) => apiFetch<Attempt[]>(`/runs/${enc(runId)}/attempts`),
+  runAttempts: (runId: string) => apiFetch<AttemptsResponse>(`/runs/${enc(runId)}/attempts`),
   manifest: (runId: string, attemptId: string) =>
     apiFetch<Manifest>(`/runs/${enc(runId)}/manifest/${enc(attemptId)}`),
   registry: (runId: string) => apiFetch<RunRegistry>(`/runs/${enc(runId)}/registry`),
@@ -489,6 +580,7 @@ export const qk = {
   verification: ["verification"] as const,
   runs: ["runs"] as const,
   run: (id: string) => ["runs", id] as const,
+  reportMd: (id: string) => ["runs", id, "report.md"] as const,
   runSource: (id: string) => ["runs", id, "source"] as const,
   runAttempts: (id: string) => ["runs", id, "attempts"] as const,
   manifest: (id: string, a: string) => ["runs", id, "manifest", a] as const,
@@ -504,16 +596,18 @@ export const useHealth = (o?: Opts<Health>) =>
 export const useOverview = (o?: Opts<Overview>) => useQuery({ queryKey: qk.overview, queryFn: api.overview, ...o });
 export const useDataset = (o?: Opts<Dataset>) => useQuery({ queryKey: qk.dataset, queryFn: api.dataset, ...o });
 export const useModels = (o?: Opts<Models>) => useQuery({ queryKey: qk.models, queryFn: api.models, ...o });
-export const useAvailableModels = (o?: Opts<AvailableModels | AvailableModel[]>) =>
+export const useAvailableModels = (o?: Opts<AvailableModels>) =>
   useQuery({ queryKey: qk.availableModels, queryFn: api.availableModels, ...o });
 export const useVerification = (o?: Opts<Verification>) =>
   useQuery({ queryKey: qk.verification, queryFn: api.verification, ...o });
 export const useRuns = (o?: Opts<RunSummary[]>) => useQuery({ queryKey: qk.runs, queryFn: api.runs, ...o });
-export const useRun = (runId: string | undefined, o?: Opts<RunReport>) =>
+export const useRun = (runId: string | undefined, o?: Opts<RunDetailResponse>) =>
   useQuery({ queryKey: qk.run(runId ?? ""), queryFn: () => api.run(runId!), enabled: !!runId, ...o });
+export const useReportMd = (runId: string | undefined, o?: Opts<string>) =>
+  useQuery({ queryKey: qk.reportMd(runId ?? ""), queryFn: () => api.reportMd(runId!), enabled: !!runId, retry: false, ...o });
 export const useRunSource = (runId: string | undefined, o?: Opts<RunSource>) =>
   useQuery({ queryKey: qk.runSource(runId ?? ""), queryFn: () => api.runSource(runId!), enabled: !!runId, ...o });
-export const useRunAttempts = (runId: string | undefined, o?: Opts<Attempt[]>) =>
+export const useRunAttempts = (runId: string | undefined, o?: Opts<AttemptsResponse>) =>
   useQuery({
     queryKey: qk.runAttempts(runId ?? ""),
     queryFn: () => api.runAttempts(runId!),
@@ -561,13 +655,6 @@ export function useValidateManifest(runId: string | undefined) {
   return useMutation<ValidateManifestResult, Error, string>({
     mutationFn: (attemptId: string) => api.validateManifest(runId!, attemptId),
   });
-}
-
-/** Normalise /api/models/available into a flat list whatever its exact shape. */
-export function normaliseAvailableModels(data: AvailableModels | AvailableModel[] | undefined): AvailableModel[] {
-  if (!data) return [];
-  if (Array.isArray(data)) return data;
-  return Array.isArray(data.models) ? data.models : [];
 }
 
 /** `missing` helper: true if the response flagged any path as absent. */

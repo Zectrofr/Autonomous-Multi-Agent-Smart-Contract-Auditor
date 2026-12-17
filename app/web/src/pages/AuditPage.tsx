@@ -35,13 +35,14 @@ import {
   useRuns,
   useStartAudit,
   type AuditRequest,
+  type AuditStarted,
   type DemoContract,
   type EventStreamState,
   type ReplaySpeed,
   type RunSummary,
 } from "@/lib/api";
 import { formatBytes, formatDate, formatInt, formatMs } from "@/lib/format";
-import { eventsForPlayer, foldEvents, modelChoicesOf, newestConfirmedRun } from "@/lib/run";
+import { foldEvents, modelChoicesOf, newestConfirmedRun } from "@/lib/run";
 import { cn } from "@/lib/utils";
 
 type Mode = "audit" | "replay";
@@ -120,7 +121,7 @@ function DemoList({ demos, value, onChange }: { demos: DemoContract[]; value: st
     <div role="radiogroup" aria-label="Demo contracts" className="flex max-h-[340px] flex-col gap-2 overflow-y-auto pr-1">
       {demos.map((d) => {
         const sel = d.id === value;
-        const extra = d as DemoContract & { review_status?: string | null; class?: string | null };
+        const extra = d;
         return (
           <button
             key={d.id}
@@ -153,7 +154,7 @@ function DemoList({ demos, value, onChange }: { demos: DemoContract[]; value: st
   );
 }
 
-function AuditInput({ onStarted, busy }: { onStarted: (runId: string) => void; busy: boolean }) {
+function AuditInput({ onStarted, busy }: { onStarted: (r: AuditStarted) => void; busy: boolean }) {
   const demos = useDemoContracts();
   const avail = useAvailableModels();
   const start = useStartAudit();
@@ -203,7 +204,7 @@ function AuditInput({ onStarted, busy }: { onStarted: (runId: string) => void; b
       req.source_text = s.pasteText;
       req.filename = s.pasteName;
     }
-    start.mutate(req, { onSuccess: (r) => onStarted(r.run_id) });
+    start.mutate(req, { onSuccess: (r) => onStarted(r) });
   };
 
   const startError = start.error
@@ -278,7 +279,7 @@ function AuditInput({ onStarted, busy }: { onStarted: (runId: string) => void; b
         </TabsContent>
       </Tabs>
 
-      <div className="grid grid-cols-[96px_minmax(0,1fr)] gap-3 2xl:grid-cols-[96px_minmax(0,1fr)_minmax(0,1.4fr)]">
+      <div className="grid grid-cols-[96px_minmax(0,1fr)] gap-3 2xl:grid-cols-[88px_minmax(0,0.8fr)_minmax(0,1.7fr)]">
         <label className="flex flex-col gap-1 text-sm text-fg-muted">
           Top-k
           <Input
@@ -332,9 +333,7 @@ function AuditInput({ onStarted, busy }: { onStarted: (runId: string) => void; b
         </div>
       </div>
       {!topKValid && s.topK !== "" ? <p className="-mt-3 text-sm text-unknown-fg">Top-k must be a whole number from 1 to 50.</p> : null}
-      {avail.data && (avail.data as { note?: string }).note ? (
-        <p className="-mt-2 text-xs text-fg-subtle">{(avail.data as { note?: string }).note}</p>
-      ) : null}
+      {avail.data?.note ? <p className="-mt-2 text-xs text-fg-subtle">{avail.data.note}</p> : null}
 
       <div className="flex flex-col gap-2">
         <Button size="lg" disabled={!canRun} onClick={run}>
@@ -352,6 +351,19 @@ function AuditInput({ onStarted, busy }: { onStarted: (runId: string) => void; b
         ) : null}
       </div>
     </div>
+  );
+}
+
+/** Marker for a run whose child used the stub pipeline: its stages and outcomes are not real results. */
+function StubMarker() {
+  return (
+    <span
+      className="inline-flex shrink-0 items-center gap-1.5 rounded-sm border border-dashed border-unknown px-2 py-0.5 text-xs font-semibold uppercase tracking-wide text-unknown-fg"
+      title="Started with AMASCA_CONSOLE_STUB=1: stub stages, no scanner, model or verifier ran. Outcomes are not real results."
+    >
+      <FlaskConical className="h-3.5 w-3.5" aria-hidden />
+      Stub run
+    </span>
   );
 }
 
@@ -382,10 +394,12 @@ function RunPicker({ runs, value, onChange }: { runs: RunSummary[]; value: strin
 function ReplayBanner({
   runId,
   recordedAt,
+  stub,
   player,
 }: {
   runId: string;
   recordedAt: string | null | undefined;
+  stub: boolean;
   player: ReturnType<typeof useReplayPlayer>;
 }) {
   const pct = player.totalMs > 0 ? Math.min(100, (player.elapsedMs / player.totalMs) * 100) : player.finished ? 100 : 0;
@@ -397,8 +411,11 @@ function ReplayBanner({
             <History className="h-5 w-5" aria-hidden />
           </span>
           <div className="min-w-0">
-            <div className="truncate text-base font-semibold text-fg">
-              Replay of <span className="font-mono text-accent">{runId}</span>
+            <div className="flex min-w-0 items-center gap-3">
+              <span className="truncate text-base font-semibold text-fg">
+                Replay of <span className="font-mono text-accent">{runId}</span>
+              </span>
+              {stub ? <StubMarker /> : null}
             </div>
             <div className="text-xs text-fg-muted">
               Recorded {formatDate(recordedAt)} · played back with its original stage timings, not a new run
@@ -496,11 +513,13 @@ function useClock(running: boolean, startWall: number | null) {
 
 function LiveRun({
   runId,
+  stub,
   stream,
   folded,
   onReset,
 }: {
   runId: string;
+  stub: boolean;
   stream: EventStreamState;
   folded: ReturnType<typeof foldEvents>;
   onReset: () => void;
@@ -531,6 +550,7 @@ function LiveRun({
           <span className="truncate font-mono text-sm text-fg" title={runId}>
             {runId}
           </span>
+          {stub ? <StubMarker /> : null}
         </div>
         <Button size="sm" variant="ghost" onClick={onReset} disabled={running}>
           <RotateCcw aria-hidden />
@@ -565,8 +585,7 @@ export default function AuditPage() {
 
   // Replay
   const replay = useReplay(replayId ?? undefined);
-  const playerEvents = React.useMemo(() => eventsForPlayer(replay.data?.events), [replay.data]);
-  const player = useReplayPlayer(playerEvents, { autoPlay: true, timeUnit: "ms" });
+  const player = useReplayPlayer(replay.data?.events, { autoPlay: true });
   const replayFolded = React.useMemo(() => foldEvents(player.visible), [player.visible]);
   const replaySummary = runs.data?.find((r) => r.run_id === replayId);
 
@@ -574,7 +593,11 @@ export default function AuditPage() {
   const liveStream = useEventStream(liveId);
   const liveFolded = React.useMemo(() => foldEvents(liveStream.events), [liveStream.events]);
   const liveFinished = liveStream.status === "done";
-  const liveExit = (liveStream.done as { exit_code?: number | null } | null)?.exit_code ?? null;
+  const liveExit = liveStream.done?.exit_code ?? null;
+  // Stub flag: from the start response, else from the run's console-request.json (runs list).
+  const [started, setStarted] = React.useState<AuditStarted | null>(null);
+  const liveStub =
+    (started?.run_id === liveId ? started?.stub : undefined) ?? runs.data?.find((r) => r.run_id === liveId)?.stub ?? false;
 
   return (
     <>
@@ -600,7 +623,7 @@ export default function AuditPage() {
 
       <div className="flex flex-col gap-6">
         {mode === "replay" && replayId ? (
-          <ReplayBanner runId={replayId} recordedAt={replaySummary?.written_at} player={player} />
+          <ReplayBanner runId={replayId} recordedAt={replaySummary?.written_at} stub={replaySummary?.stub === true} player={player} />
         ) : null}
 
         <div className="grid grid-cols-1 gap-6 xl:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]">
@@ -610,7 +633,10 @@ export default function AuditPage() {
               <Panel title="Contract" icon={ScanSearch} description="Choose the source and the run options.">
                 <AuditInput
                   busy={!!liveId && (liveStream.status === "open" || liveStream.status === "connecting")}
-                  onStarted={(id) => setParams(new URLSearchParams({ run: id }), { replace: false })}
+                  onStarted={(r) => {
+                    setStarted(r);
+                    setParams(new URLSearchParams({ run: r.run_id }), { replace: false });
+                  }}
                 />
               </Panel>
             ) : (
@@ -651,7 +677,7 @@ export default function AuditPage() {
                         </div>
                         <div className="col-span-2 flex flex-col">
                           <dt className="text-xs text-fg-subtle">Timing source</dt>
-                          <dd className="text-fg-muted">{String((replay.data as { timing_source?: string } | undefined)?.timing_source ?? "not recorded")}</dd>
+                          <dd className="text-fg-muted">{replay.data?.timing_source ?? "not recorded"}</dd>
                         </div>
                       </dl>
                     ) : null}
@@ -675,7 +701,7 @@ export default function AuditPage() {
                 <ProgressColumn folded={replayFolded} elapsedMs={player.elapsedMs} />
               )
             ) : liveId ? (
-              <LiveRun key={liveId} runId={liveId} stream={liveStream} folded={liveFolded} onReset={() => setParams(new URLSearchParams(), { replace: false })} />
+              <LiveRun key={liveId} runId={liveId} stub={liveStub === true} stream={liveStream} folded={liveFolded} onReset={() => setParams(new URLSearchParams(), { replace: false })} />
             ) : (
               <Panel title="Stage timeline" icon={ListChecks}>
                 <EmptyState

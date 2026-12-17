@@ -130,6 +130,7 @@ class ReadEndpoints(EnvCase):
         self.assertIsNone(b["patched"])                      # not recorded -> null, never a negative
         self.assertIsNone(b["variants"])
         self.assertEqual(v["status_counts"], {"AUTO_VALIDATED": 1, "UNREVIEWED": 1})
+        self.assertEqual(v["case_manifest"]["run_id"], "fixture-cases")   # run that recorded the reference outcomes
         snaps = {s["version"]: s for s in v["snapshots"]}
         self.assertTrue(snaps["v1"]["current"])
         self.assertFalse(snaps["v1"]["latest"])
@@ -151,6 +152,29 @@ class ReadEndpoints(EnvCase):
         self.assertEqual(d["stages"][6]["offset_ms"], 21000)
         self.get("/api/runs/no-such-run", 404)
         self.get("/api/runs/..%2F..%2Fetc", 404)
+
+    def test_report_md(self):
+        r = self.client.get("/api/runs/demo-run/report.md")
+        self.assertEqual(r.status_code, 404)                 # absent file -> not available, no placeholder
+        text = "# Run demo-run\n\n| rank | finding |\n|---|---|\n| 1 | fd-1 |\n"
+        (self.art / "demo-run" / "report.md").write_text(text, encoding="utf-8", newline="\n")
+        r = self.client.get("/api/runs/demo-run/report.md")
+        self.assertEqual(r.status_code, 200)
+        self.assertTrue(r.headers["content-type"].startswith("text/markdown"))
+        self.assertEqual(r.text, text)
+        self.assertEqual(self.client.get("/api/runs/no-such-run/report.md").status_code, 404)
+
+    def test_evidence_zip(self):
+        import io, zipfile
+        r = self.client.get("/api/runs/demo-run/evidence.zip")
+        self.assertEqual(r.status_code, 200)
+        self.assertEqual(r.headers["content-type"], "application/zip")
+        self.assertIn("demo-run-evidence.zip", r.headers["content-disposition"])
+        names = zipfile.ZipFile(io.BytesIO(r.content)).namelist()
+        self.assertIn("demo-run/report.json", names)
+        self.assertTrue(all(n.startswith("demo-run/") for n in names))
+        self.assertEqual(self.client.get("/api/runs/no-such-run/evidence.zip").status_code, 404)
+        self.assertEqual(self.client.get("/api/runs/..%2F..%2Fetc/evidence.zip").status_code, 404)
 
     def test_source_attempts_manifest_registry(self):
         s = self.get("/api/runs/demo-run/source")
@@ -388,11 +412,18 @@ class StubRun(EnvCase):
         # the finished console run is listed and replays from its recorded events
         runs = {x["run_id"]: x for x in self.get("/api/runs")}
         self.assertTrue(runs[run_id]["has_report"])
+        self.assertTrue(r.json()["stub"])                     # stub runs are marked as such
+        self.assertTrue(runs[run_id]["stub"])
+        self.assertTrue(self.get(f"/api/runs/{run_id}")["stub"])
+        self.assertIsNone(runs["demo-run"]["stub"])           # not a console run: no request record
         rp = self.get(f"/api/runs/{run_id}/replay")
         self.assertEqual(rp["timing_source"], "console-events.jsonl")
         offs = [e["offset_ms"] for e in rp["events"]]
         self.assertEqual(offs, sorted(offs))
         self.assertEqual(rp["events"][-1]["type"], "done")
+        att = [e for e in rp["events"] if e["type"] == "attempt"]       # attempts come from the verification files
+        self.assertEqual(len(att), 2)
+        self.assertTrue(all(isinstance(a["offset_ms"], int) for a in att))
 
     def test_pasted_source_stream(self):
         r = self.client.post("/api/audit", json={"source_text": F.FAULTY_SOL, "filename": "My Token.sol", "top_k": 2})

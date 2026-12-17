@@ -97,7 +97,7 @@ export default function RunsPage() {
       accessor: (r) => r.contract_path,
       cell: (r) =>
         r.contract_path ? (
-          <span className="block max-w-[180px] truncate font-mono text-[13px] text-fg-muted" title={r.contract_path}>
+          <span className="block max-w-[240px] break-all font-mono text-[13px] text-fg-muted 2xl:max-w-[380px]" title={r.contract_path}>
             {r.contract_path.split("/").slice(-2).join("/")}
           </span>
         ) : (
