@@ -244,13 +244,17 @@ def section_labels(inp: Inputs, labels_dir: Path, registry_path: Path) -> str:
             ls = e.get("label_snapshot") or {}
             if ls.get("version"):
                 current_versions.add(ls["version"])
+    latest = Path(paths[-1]).parent.name
     body = ['<p>Current snapshot = the one referenced by the currently promoted models in the model registry '
-            f'({esc(", ".join(sorted(current_versions)) or "none referenced")}). '
+            f'({esc(", ".join(sorted(current_versions)) or "none referenced")}); latest snapshot = the highest '
+            f'version built ({esc(latest)}). '
             "UNLABELED is not a negative: unknown, untested, failed and unconfirmed items stay unlabeled.</p>"]
     for p in paths:
         m = inp.load(p)
         v = Path(p).parent.name
         tag = ' <span class="current">(current)</span>' if v in current_versions else ""
+        if v == latest:
+            tag += ' <span class="current">(latest)</span>'
         c = (m or {}).get("counts") or {}
         sub = [f"<h3>{esc(v)}{tag}</h3>",
                f"<p>built {esc(m.get('built_at'))}, rule <code>{esc(m.get('rule_version'))}</code>, "
