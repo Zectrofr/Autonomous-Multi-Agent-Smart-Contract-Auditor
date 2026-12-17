@@ -235,12 +235,12 @@ class LabelRuleTests(unittest.TestCase):
         self.assertEqual(man["counts"]["attempts"], 1)
 
     def test_real_confirmed_attempt_with_real_validator(self):
-        run_dir = ROOT / "artifacts" / "batch-20261211b" / "sb-multiowned.faulty"
+        run_dir = ROOT / "artifacts" / "batch-20261217c" / "sb-multiowned.faulty"
         if not (run_dir / "export" / "attempts.jsonl").is_file():
-            self.skipTest("no local batch-20261211b sb-multiowned.faulty export (made under the current lock)")
+            self.skipTest("no local batch-20261217c sb-multiowned.faulty export (made under the current lock)")
         rows = [json.loads(x) for x in (run_dir / "export" / "attempts.jsonl").read_text().splitlines()]
         conf = [r for r in rows if r["verdict"] == "CONFIRMED"]
-        d = L.evaluate_attempt(conf[0], run_dir, "batch-20261211b/sb-multiowned.faulty", L._run_findings(run_dir),
+        d = L.evaluate_attempt(conf[0], run_dir, "batch-20261217c/sb-multiowned.faulty", L._run_findings(run_dir),
                                L._default_validator)
         self.assertEqual(d["candidate"], "POSITIVE", d["reason"])
         self.assertEqual(d["family_id"], "fam:smartbugs:multiowned")
