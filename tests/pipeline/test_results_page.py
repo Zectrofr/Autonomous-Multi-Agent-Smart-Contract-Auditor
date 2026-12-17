@@ -166,6 +166,7 @@ class ResultsPageTest(unittest.TestCase):
         for marker in ("41,207", "7,311", "0.8123", "0.7765", "0.6543", "GENERATED", "NO_DEPOSIT_FUNCTION"):
             self.assertIn(marker, text)
         self.assertIn('v2 <span class="current">(current)</span>', page)
+        self.assertIn('<span class="current">(latest)</span>', page)
         self.assertIn("gen-bbb", text)  # in-progress directory listed, no outcome invented
 
     def test_missing_inputs_render_not_available(self):
