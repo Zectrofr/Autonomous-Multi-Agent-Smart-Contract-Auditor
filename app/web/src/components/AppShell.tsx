@@ -1,6 +1,6 @@
 import * as React from "react";
 import { NavLink, Outlet, useLocation } from "react-router-dom";
-import { Compass, Command as CommandIcon, GitCommitHorizontal, Presentation, RotateCw, ShieldCheck, TriangleAlert } from "lucide-react";
+import { Compass, GitCommitHorizontal, Search, Presentation, RotateCw, ShieldCheck, TriangleAlert } from "lucide-react";
 import { usePreflight, useHealth, type ServiceCheck } from "@/lib/api";
 import { NAV, navForPath } from "@/nav";
 import { cn } from "@/lib/utils";
@@ -241,7 +241,7 @@ function PaletteButton({ onOpen }: { onOpen: () => void }) {
       title="Command palette (Ctrl+K)"
       className="inline-flex h-9 items-center gap-1.5 rounded-md border border-border-strong px-2.5 text-xs font-medium text-fg-muted transition-colors hover:bg-surface-2 hover:text-fg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
     >
-      <CommandIcon className="h-4 w-4" aria-hidden />
+      <Search className="h-4 w-4" aria-hidden />
       <span className="hidden font-mono 2xl:inline">Ctrl K</span>
     </button>
   );
@@ -291,12 +291,13 @@ function TopBar({ onPalette, onTour }: { onPalette: () => void; onTour: () => vo
         {item ? <item.icon className="h-5 w-5 shrink-0 text-accent" aria-hidden /> : null}
         <span className="shrink-0 text-lg font-semibold text-fg">{item?.label ?? "AMASCA Console"}</span>
         {subtitle ? (
-          <>
+          // only where there is room for it (the page header repeats the context below)
+          <span className="hidden min-w-0 items-center gap-3 2xl:flex">
             <span className="text-fg-subtle" aria-hidden>
               /
             </span>
             <span className="min-w-0 truncate text-base text-fg-muted">{subtitle}</span>
-          </>
+          </span>
         ) : null}
       </div>
       <div className="flex shrink-0 items-center gap-4">

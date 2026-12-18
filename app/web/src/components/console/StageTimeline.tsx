@@ -67,6 +67,7 @@ function detailChips(d: Record<string, unknown> | null): { k: string; v: string 
   if (!d) return [];
   const out: { k: string; v: string }[] = [];
   for (const [k, raw] of Object.entries(d)) {
+    if (k === "scanner_error") continue; // shown as its own line
     let v: string | null = null;
     if (typeof raw === "number") v = formatInt(raw);
     else if (typeof raw === "string") v = raw;
@@ -81,7 +82,16 @@ function detailChips(d: Record<string, unknown> | null): { k: string; v: string 
   return out;
 }
 
-function stagePill(s: StageState) {
+/** The scanner did not finish (e.g. the contract did not compile): recorded in the scan stage's detail. */
+export function scannerFailed(s: StageState | undefined): boolean {
+  const st = s?.detail?.scanner_status;
+  return st === "failed" || st === "timeout";
+}
+
+function stagePill(s: StageState, upstreamFailed = false) {
+  if (scannerFailed(s))
+    return <StatusPill status="failed" label={s.detail?.scanner_status === "timeout" ? "Scanner timed out: unknown" : "Scanner failed: outcome unknown"} />;
+  if (upstreamFailed && s.status === "skipped") return <StatusPill status="unknown" tone="unknown" label="Not run: outcome unknown" />;
   if (s.status === "failed") return <StatusPill status="failed" label="Failed: outcome unknown" />;
   if (s.status === "timeout") return <StatusPill status="timeout" label="Timed out: unknown" />;
   if (s.status === "cancelled") return <StatusPill status="cancelled" tone="unknown" label="Stopped: outcome unknown" />;
@@ -101,6 +111,7 @@ function StageRow({
   last,
   estimate,
   unreported,
+  upstreamFailed,
 }: {
   name: string;
   s: StageState | undefined;
@@ -108,6 +119,8 @@ function StageRow({
   last: boolean;
   estimate: { median_ms: number; n: number } | null;
   unreported: Unreported;
+  /** An earlier stage failed or timed out (or the scanner did not finish): a skipped stage here is unknown. */
+  upstreamFailed: boolean;
 }) {
   const label = STAGE_LABEL[name] ?? { title: name, caption: "" };
   const status = s?.status ?? (unreported ? "unreported" : null);
@@ -155,7 +168,7 @@ function StageRow({
               <span className="tabular font-mono text-sm text-fg-muted">{formatMs(s.ms)}</span>
             ) : null}
             {s ? (
-              stagePill(s)
+              stagePill(s, upstreamFailed)
             ) : unreported ? (
               <StatusPill
                 status="unknown"
@@ -167,9 +180,19 @@ function StageRow({
             )}
           </div>
         </div>
+        {scannerFailed(s) && typeof s?.detail?.scanner_error === "string" ? (
+          <p className="text-sm text-unknown-fg" data-testid="scanner-error">
+            {String(s.detail.scanner_error).slice(0, 400)}
+          </p>
+        ) : null}
         {s?.note || s?.error ? (
-          <p className={cn("text-sm", s.error || status === "failed" || status === "timeout" ? "text-unknown-fg" : "text-fg-muted")}>
-            {s.error ?? s.note}
+          <p
+            className={cn(
+              "text-sm",
+              s.error || status === "failed" || status === "timeout" || (upstreamFailed && status === "skipped") ? "text-unknown-fg" : "text-fg-muted",
+            )}
+          >
+            {upstreamFailed && status === "skipped" && !s.error ? `${s.note ?? "not run"}: an earlier stage did not finish, so this is unknown` : (s.error ?? s.note)}
           </p>
         ) : null}
         {showEstimate ? (
@@ -211,6 +234,10 @@ export function StageTimeline({
   const map = new Map(folded.stages.map((s) => [s.stage, s]));
   const unreported: Unreported = folded.cancelled ? "cancelled" : folded.done ? "ended" : null;
   const names: string[] = [...STAGE_ORDER, ...folded.stages.map((s) => s.stage).filter((n) => !(STAGE_ORDER as readonly string[]).includes(n))];
+  const firstFail = names.findIndex((n) => {
+    const s = map.get(n);
+    return !!s && (s.status === "failed" || s.status === "timeout" || scannerFailed(s));
+  });
   return (
     <ol className="flex flex-col" aria-label="Pipeline stages">
       {names.map((n, i) => (
@@ -222,6 +249,7 @@ export function StageTimeline({
           last={i === names.length - 1}
           estimate={estimates?.stages?.[n] ?? null}
           unreported={unreported}
+          upstreamFailed={firstFail >= 0 && i > firstFail}
         />
       ))}
     </ol>

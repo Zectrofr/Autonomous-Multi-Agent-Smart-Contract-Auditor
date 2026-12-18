@@ -78,8 +78,9 @@ function Hero({ replayRunId }: { replayRunId: string | undefined }) {
             <span className="text-fg">learn</span>.
           </p>
           <p className="measure text-base text-fg-muted">
-            Every figure on this console is read from the recorded artifacts. Model scores rank findings; only the
-            independent oracle plus a fresh replay confirms one. Untested or failed work stays unknown.
+            Every figure on this console is read from the recorded artifacts. <Term k="model_score">Model scores</Term>{" "}
+            rank <Term k="finding">findings</Term>; only the <Term k="oracle">independent oracle</Term> plus a fresh replay
+            confirms one. Untested or failed work stays unknown.
           </p>
         </div>
         <div className="flex shrink-0 flex-wrap items-center gap-3">
@@ -129,7 +130,7 @@ function VerdictCounts({ counts }: { counts: Record<string, number> | null | und
     items.push(
       <span key="n" className="inline-flex items-center gap-1.5">
         <VerdictBadge verdict={null} size="sm" />
-        <span className="tabular text-sm text-fg-muted">x {formatInt(counts.no_verdict)} no verdict</span>
+        <span className="tabular text-sm text-fg-muted">x {formatInt(counts.no_verdict)}</span>
       </span>,
     );
   if (!items.length) return <span className="text-sm text-fg-subtle">no rows</span>;
@@ -220,7 +221,7 @@ export default function OverviewPage() {
       title: "Rank",
       caption: (
         <>
-          A trained model orders findings by <Term k="model_score">score</Term> (a prediction, not a verdict).
+          A trained model orders findings by score (a prediction, not a verdict).
         </>
       ),
       icon: ListOrdered,
@@ -232,7 +233,11 @@ export default function OverviewPage() {
     {
       id: "check",
       title: "Check sequence",
-      caption: "An agent proposes a check sequence for an actor against the target.",
+      caption: (
+        <>
+          An agent proposes a check sequence for an <Term k="actor">actor</Term> against the target contract.
+        </>
+      ),
       icon: Workflow,
       value: lr && isAvailable(lr.attempts) ? `${formatInt(lr.attempts)} ${lr.attempts === 1 ? "attempt" : "attempts"}` : null,
       valueLabel: lr && isAvailable(lr.attempts) ? `${verdictText(lr.verdicts)}${isAvailable(lr.tries) ? `; ${formatInt(lr.tries)} ${lr.tries === 1 ? "try" : "tries"}` : ""}` : "Recorded per run: see Runs and Audit",
@@ -258,8 +263,8 @@ export default function OverviewPage() {
       title: "Registry",
       caption: (
         <>
-          Evidence manifests are hashed and committed as <Term k="registry_record">registry records</Term>, then
-          re-verified.
+          <Term k="evidence_manifest">Evidence manifests</Term> are hashed and committed as{" "}
+          <Term k="registry_record">registry records</Term>, then re-verified.
         </>
       ),
       icon: Stamp,
@@ -368,7 +373,9 @@ export default function OverviewPage() {
                 missing={miss("case")}
                 sub={
                   isAvailable(k?.validated_cases)
-                    ? `${formatShare(k?.validated_cases, k?.cases_total)} reviewed or auto-validated`
+                    ? `${formatShare(k?.validated_cases, k?.cases_total)} reviewed or auto-validated${
+                        isAvailable(k?.qualifies_now) ? `; ${formatInt(k!.qualifies_now)} meet the auto criteria now` : ""
+                      }`
                     : undefined
                 }
               />

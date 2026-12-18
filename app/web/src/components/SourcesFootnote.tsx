@@ -33,8 +33,9 @@ export function SourcesFootnote({ response, sources, missing, defaultOpen = fals
         Sources ({paths.length})
         {miss.length ? <span className="text-unknown-fg">, missing ({miss.length})</span> : null}
       </button>
-      {open ? (
-        <ul id={id} className="mt-2 flex flex-col gap-1 pl-6">
+      {/* always rendered: hidden on screen until opened, always listed in print */}
+      {paths.length || miss.length ? (
+        <ul id={id} className={cn("mt-2 flex-col gap-1 pl-6", open ? "flex" : "hidden print:flex")}>
           {paths.map((p) => (
             <li key={`s-${p}`} className="flex items-start gap-2 text-fg-muted">
               <FileText className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden />

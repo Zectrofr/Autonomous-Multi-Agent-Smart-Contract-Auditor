@@ -35,8 +35,8 @@ function FreshContractNote({ rows }: { rows: RunRow[] }) {
       <p className="flex items-start gap-2 text-sm text-fg-muted">
         <Sparkles className="mt-0.5 h-4 w-4 shrink-0 text-fg-subtle" aria-hidden />
         <span>
-          This contract has no reviewed case recipe, so its <Term k="check_sequence">check sequences</Term> come from generated
-          recipes: property templates filled in from the scanned contract. Their outcomes are shown exactly as recorded.
+          This contract has no reviewed case recipe, so its check sequences come from generated recipes. These are
+          property templates filled in from the scanned contract. Their outcomes are shown exactly as recorded.
         </span>
       </p>
       {generated.length ? (
@@ -147,6 +147,13 @@ export function ResultMeaning({
       <p className="measure text-base text-fg">
         <Term k="UNCONFIRMED">No violation established</Term> means nothing was established within the budget of this run. It is not a safety claim:
         the finding may still be real; this run did not reproduce it.
+      </p>
+    );
+  } else if (h.total === 0) {
+    body = (
+      <p className="measure text-base text-fg" data-testid="no-findings-meaning">
+        Nothing was tested in this run: no finding reached the ranking step. The contract is not shown as safe; its outcome is{" "}
+        <Term k="no_verdict">Not tested (unknown)</Term>. See the stage timeline for why (scanner status and notes).
       </p>
     );
   } else {

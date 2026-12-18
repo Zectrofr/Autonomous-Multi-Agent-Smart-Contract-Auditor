@@ -168,7 +168,7 @@ export function DataSources() {
           const pools = new Set((m.comparison ?? []).map((c) => c.pool));
           return [
             { label: "Registry entries", value: Array.isArray(m.entries) ? m.entries.length : null },
-            { label: "Promoted entries", value: Array.isArray(m.entries) ? m.entries.filter((e) => e.promoted).length : null },
+            { label: "Entries ever promoted (current and earlier)", value: Array.isArray(m.entries) ? m.entries.filter((e) => e.promoted).length : null },
             { label: "Comparison rows", value: Array.isArray(m.comparison) ? m.comparison.length : null },
             { label: "Evaluation pools", value: pools.size },
           ];

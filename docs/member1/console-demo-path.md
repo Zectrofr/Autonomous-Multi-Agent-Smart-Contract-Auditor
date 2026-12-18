@@ -13,27 +13,33 @@ not this page). Start the console with `python -m app.serve` (http://127.0.0.1:8
 1. **Overview** (sidebar). The KPI cards show 811,713 raw unique sources, a scan set of 100,000, 94,875
    scanned and 4,054,554 scanner findings; 6 of 23 cases validated; 15 verifier positives (snapshot v5).
 2. **Overview, "How the pipeline works".** Step 2 reads "C1 XGBoost (promoted)" with its model id; step 3 shows
-   the latest real run: 1 attempt, CONFIRMED 1, 1 try; step 5: verified: yes, 1 record (run
+   the latest real run: 1 attempt, Confirmed 1, 1 try; step 5: verified: yes, 1 record (run
    `sb-multiowned-fa · 12-18 06:12`, full id on hover).
 3. **"Replay a recorded run"** (Overview hero). The Audit page opens in replay mode on the newest CONFIRMED
    console run, under the banner "Replay of console-20261218-061226-sb-multiowned-fa". It is a replay, not a
    live run.
-4. **2x** (replay banner). The stage timeline plays at double speed: scan, rank, warm-up, check sequences,
-   evidence; the outcome card ends with rank 1 `case:access-control:sb-multiowned:faulty` CONFIRMED /
-   PROPERTY_VIOLATION_REPLAYED, model score 0.741 (a ranking prediction, not a verdict); ranks 2-5 are not
-   testable (no verdict, unknown).
+4. **2x** (replay banner; the Tour asks you to press it). The stage timeline plays at double speed: scan, rank, warm-up, check sequences,
+   evidence; the outcome card ends with rank 1 `case:access-control:sb-multiowned:faulty` "Confirmed" (recorded
+   as CONFIRMED / PROPERTY_VIOLATION_REPLAYED, in the badge tooltip), model score 0.741 (a ranking prediction, not
+   a verdict); ranks 2-5 read "Not tested (unknown)" (no verdict, UNSUPPORTED_TARGET in the tooltip).
 5. **Run details** (Ranked findings panel). The run page shows the stages with their times, the ranked findings
-   and outcomes, and the attempt `job-001-sb-multiowned.faulty.t1` with its proposed check sequence and
-   evidence manifest.
+   and outcomes, and the attempt `job-001-sb-multiowned.faulty.t1` with its check sequence and evidence manifest.
+   The check sequence opens with the summary "3 steps: deploy Helper, call setOwner(address), call withdrawAll()"
+   and "Sender: default actor (unprivileged_eoa) for every step"; placeholders read "target contract" and
+   "deployed contract 0" (raw `$victim` / `$deployed:0` on hover); the actor was funded 10 ETH (raw wei on hover).
+   The model's own text is under "Model's proposal text (as recorded)".
 6. **Download evidence** (page header). Downloads the run directory as a zip (report, jobs, agent tries,
    verifier evidence, registry).
-7. **Verify registry** (page header). Re-derives the hashes and re-reads the local registry (about 20 s); the
-   result box shows "Registry verification passed" with the record count if it passes. Read the result as
+7. **Verify registry** (page header). Re-derives the hashes and re-reads the local registry (about 20 s). The
+   page scrolls to "Registry records", where the result box shows "Registry verification passed" with the record
+   count if it passes; a short result line also appears next to the button. Read the result as
    shown; it is saved to `report/registry-verify.json`, the run's recorded verification stays unchanged.
 8. **Verification** (sidebar). 23 reference cases, 6 validated, 4 meet the auto criteria now, 12 of 46 variants
    pinned. The "Reference trigger: faulty / patched" column is from re-run `auto-val-20261211b`: each validated
-   case shows CONFIRMED on its faulty targets and "No violation established" on its patched targets (3 of 3:
-   base, v1, v2). Other cases read "Not in latest rerun".
+   case shows "Confirmed" on its faulty targets and "No violation established" on its patched targets (3 of 3:
+   base, v1, v2). On the Audit page the demo cards read the same re-run, e.g. "faulty: Confirmed (3 of 3 targets)"
+   and "patched: No violation established (3 of 3 targets)", each followed by "· Reference re-run
+   auto-val-20261211b". Other cases read "Not in latest re-run".
 9. **Models** (sidebar). Curated test PR-AUC: C1 XGBoost 0.720 (0.566 to 0.880), C2 GNN 0.742 (0.640 to
    0.841), severity baseline 0.281, random baseline 0.060, all on the same pool. The promoted models are
    listed under "Promotion rules"; the rule text is under "About this".

@@ -146,7 +146,7 @@ export interface FoldedEvents {
   done: { exit_code: number | null; offset: number | null; cancelled?: boolean } | null;
   errors: string[];
   /** Set when the run was cancelled from the console: stages that had not finished have no outcome. */
-  cancelled: { message: string; unfinished: string[] } | null;
+  cancelled: { message: string; unfinished: string[]; interrupted?: boolean } | null;
 }
 
 /** Fold the event list (live or replay) into per-stage state, attempts, done and errors. */
@@ -186,8 +186,8 @@ export function foldEvents(events: ConsoleEvent[]): FoldedEvents {
       });
     } else if (e.type === "done") {
       done = { exit_code: e.exit_code ?? null, offset: off, cancelled: e.cancelled === true };
-    } else if (e.type === "cancelled") {
-      cancelled = { message: e.message, unfinished: e.unfinished ?? [] };
+    } else if (e.type === "cancelled" || e.type === "interrupted") {
+      cancelled = { message: e.message, unfinished: e.unfinished ?? [], interrupted: e.type === "interrupted" };
       // a stage that was running when the run was stopped has no outcome: unknown, not failed
       for (const [k, st] of byStage) if (st.status === "running") byStage.set(k, { ...st, status: "cancelled" });
     } else if (e.type === "error") {
@@ -197,6 +197,21 @@ export function foldEvents(events: ConsoleEvent[]): FoldedEvents {
   const known = STAGE_ORDER.filter((s) => byStage.has(s)).map((s) => byStage.get(s)!);
   const extra = Array.from(byStage.values()).filter((s) => !(STAGE_ORDER as readonly string[]).includes(s.stage));
   return { stages: [...known, ...extra], attempts: Array.from(attempts.values()), done, errors, cancelled };
+}
+
+/** What the scan stage recorded: "failed" / "timeout" (scanner did not finish: findings unknown), "none" (scanner
+ * finished with zero findings), "findings", or null when the stage is not in the report. */
+export function scanOutcome(
+  stages: ReadonlyArray<{ stage: string; status?: string | null; [k: string]: unknown }> | null | undefined,
+): { kind: "failed" | "timeout" | "none" | "findings"; error: string | null } | null {
+  const s = stages?.find((x) => x.stage === "scan");
+  if (!s) return null;
+  const st = typeof s.scanner_status === "string" ? s.scanner_status : null;
+  const err = typeof s.scanner_error === "string" ? s.scanner_error : typeof s.error === "string" ? s.error : null;
+  if (s.status === "failed" || st === "failed") return { kind: "failed", error: err };
+  if (s.status === "timeout" || st === "timeout") return { kind: "timeout", error: err };
+  if (s.status === "skipped") return { kind: "failed", error: typeof s.note === "string" ? s.note : null };
+  return { kind: typeof s.findings === "number" && s.findings === 0 ? "none" : "findings", error: null };
 }
 
 /* ------------------------------------------------------------------ */
@@ -279,7 +294,7 @@ export function rerunParts(d: {
   if (!d.case_id) return null;
   const rr = d.reference_rerun;
   if (rr === undefined || rr === null) return { outcome: null, runId: null, codes: null, full: "Reference re-run: not available" };
-  if (!rr.in_rerun) return { outcome: null, runId: rr.run_id, codes: null, full: "Not in latest rerun" };
+  if (!rr.in_rerun) return { outcome: null, runId: rr.run_id, codes: null, full: "Not in latest re-run" };
   const parts = Object.entries(rr.counts).sort((a, b) => b[1] - a[1]);
   const side = d.side ? `${d.side}: ` : "";
   const body =

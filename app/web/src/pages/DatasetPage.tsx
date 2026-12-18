@@ -172,9 +172,16 @@ function DatasetContent({ data }: { data: Dataset }) {
           value={n(funnel.findings)}
           unit="findings"
           sub={
-            isAvailable(n(funnel.findings)) && isAvailable(n(funnel.sources_with_findings))
-              ? `Across ${formatInt(n(funnel.sources_with_findings))} sources; a count of findings, not sources`
-              : "A count of findings, not sources"
+            isAvailable(n(funnel.findings)) && isAvailable(n(funnel.sources_with_findings)) ? (
+              <>
+                Across {formatInt(n(funnel.sources_with_findings))} sources; a count of <Term k="finding">findings</Term>, not
+                sources
+              </>
+            ) : (
+              <>
+                A count of <Term k="finding">findings</Term>, not sources
+              </>
+            )
           }
         />
       </KpiGrid>
@@ -184,8 +191,7 @@ function DatasetContent({ data }: { data: Dataset }) {
         icon={Filter}
         description={
           <>
-            Source counts from the corpus to the sources with <Term k="finding">findings</Term>, with the share kept from
-            the previous step. Amber dashed segments are scan-set sources without a result: unknown, not negative.
+            Source counts from the corpus to the sources with findings, with the share kept from the previous step. Amber dashed segments are scan-set sources without a result: unknown, not negative.
           </>
         }
         footer={<SourcesFootnote response={data} />}
@@ -204,16 +210,16 @@ function DatasetContent({ data }: { data: Dataset }) {
         </div>
         <div className="mt-6 grid grid-cols-1 gap-3 border-t border-border pt-4 text-sm text-fg-muted xl:grid-cols-2">
           <FunnelNote
-            label="Scan-set sources with a recorded result"
+            label="Scan-set sources with a status record (scanned or not)"
             value={n(funnel.results)}
             of={n(funnel.scan_set)}
-            hint="results: scan-set sources that have any status record (scanned or not)."
+            hint="results: scan-set sources with any status record. This includes sources that did not compile or scan (see Scan statuses); those have no scan result and are unknown."
           />
           <FunnelNote
-            label="Scan-set sources without a result"
+            label="Scan-set sources with no status record at all"
             value={n(funnel.scan_set_without_result)}
             of={n(funnel.scan_set)}
-            hint="scan_set_without_result: sources in the scan set with no status record at all. Their outcome is unknown."
+            hint="scan_set_without_result: sources in the scan set with no status record. Their outcome is unknown."
           />
         </div>
       </Panel>
@@ -430,7 +436,7 @@ function SolcPanel({ data }: { data: Dataset }) {
     <Panel
       title="Compiler version (solc major.minor)"
       icon={Layers}
-      description="Count per declared solc version line. The slate bar is sources whose version could not be determined (unknown, not excluded)."
+      description="Count per declared version line of solc, the Solidity compiler. The slate bar is sources whose version could not be determined (unknown, not excluded)."
       actions={
         <Tabs value={stage} onValueChange={setStage}>
           <TabsList aria-label="Stage">

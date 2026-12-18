@@ -95,11 +95,7 @@ export function FindingDetail({
   return (
     <Panel
       id="finding-detail"
-      title={
-        <span>
-          <Term k="finding">Finding</Term> detail
-        </span>
-      }
+      title="Finding detail"
       icon={Split}
       actions={actions}
       description={<span className="break-all font-mono text-xs">{findingId}</span>}
@@ -144,8 +140,8 @@ export function FindingDetail({
               <div className="flex flex-col gap-1">
                 <span className="font-semibold text-unknown-fg">{VERDICT_LABELS.none}</span>
                 <span className="text-fg-muted">
-                  No attempt was recorded for this finding, so it has no verdict. This is not a negative result and says nothing about
-                  whether the code is safe.
+                  No attempt was recorded for this finding, so it has no verdict. This is not a negative result. It says nothing
+                  about whether the code is safe.
                 </span>
                 {typeof row.note === "string" ? <span className="text-fg-muted">Recorded note: {row.note}</span> : null}
               </div>
@@ -288,7 +284,9 @@ function SequenceTab({ runId, a }: { runId: string; a: Attempt }) {
   const steps = Array.isArray(a.proposal_steps) ? a.proposal_steps : [];
   const actorNote = (
     <span>
-      <span className="eyebrow mr-2">Actor</span>
+      <span className="eyebrow mr-2">
+        <Term k="actor">Actor</Term>
+      </span>
       {m.isPending && a.has_manifest !== false ? (
         <span className="text-fg-subtle">reading the manifest</span>
       ) : priv ? (

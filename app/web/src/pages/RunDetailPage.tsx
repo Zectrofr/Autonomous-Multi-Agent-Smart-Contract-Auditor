@@ -33,6 +33,7 @@ import {
   SkeletonBlock,
   SourcesFootnote,
   StatusPill,
+  Term,
   VerdictBadge,
   VerdictLegend,
   type Column,
@@ -110,7 +111,13 @@ export default function RunDetailPage() {
         }
         title={runId}
         subtitle={runId}
-        description="Stages, ranked findings and outcomes, attempts, evidence manifests and registry records for this run."
+        description={
+          <>
+            Stages, ranked <Term k="finding">findings</Term> and outcomes, attempts,{" "}
+            <Term k="evidence_manifest">evidence manifests</Term> and <Term k="registry_record">registry records</Term> for
+            this run.
+          </>
+        }
         actions={
           <div className="print-hide flex flex-wrap items-center gap-2">
             <Button variant="outline" onClick={() => window.print()} disabled={!run}>
@@ -129,10 +136,38 @@ export default function RunDetailPage() {
             <Button variant="secondary" onClick={() => setReportOpen(true)} disabled={!run}>
               <FileText aria-hidden /> Open report
             </Button>
-            <Button onClick={() => verify.mutate()} disabled={verify.isPending || !run} data-tour="verify-registry">
+            <Button
+              onClick={() => {
+                verify.mutate();
+                // the result is shown in the Registry records panel: take the user there
+                scrollToId("registry-records");
+              }}
+              disabled={verify.isPending || !run}
+              data-tour="verify-registry"
+            >
               {verify.isPending ? <Loader2 className="animate-spin" aria-hidden /> : <ShieldCheck aria-hidden />}
               {verify.isPending ? "Verifying registry" : "Verify registry"}
             </Button>
+            {verify.data ? (
+              <button
+                type="button"
+                role="status"
+                data-testid="verify-header-result"
+                onClick={() => scrollToId("registry-records")}
+                className={cn(
+                  "rounded-md border px-2 py-1 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent",
+                  verify.data.ok === true ? "border-accent/50 text-accent" : "border-dashed border-unknown/70 text-unknown-fg",
+                )}
+              >
+                {verify.data.ok === true
+                  ? `Passed (${formatInt(Array.isArray(verify.data.records) ? verify.data.records.length : null)} record${Array.isArray(verify.data.records) && verify.data.records.length === 1 ? "" : "s"}), see below`
+                  : verify.data.ok === false
+                    ? "Did not pass, see below"
+                    : "No result (unknown), see below"}
+              </button>
+            ) : verify.isError ? (
+              <span role="status" className="text-sm text-unknown-fg">Verification request failed: outcome unknown</span>
+            ) : null}
           </div>
         }
       />
@@ -188,7 +223,16 @@ function RunContent({ run, verify, nav }: { run: RunView; verify: VerifyMutation
   return (
     <div className="flex flex-col gap-6">
       <KpiGrid cols={4}>
-        <KpiCard label="Findings ranked" value={rows.length} unit="findings" sub={`Top-k ${num(r.top_k) ?? "not available"}`} />
+        <KpiCard
+          label="Findings ranked"
+          value={rows.length}
+          unit="findings"
+          sub={
+            <>
+              <Term k="top_k">Top-k</Term> {num(r.top_k) ?? "not available"}
+            </>
+          }
+        />
         <KpiCard
           label="Confirmed"
           value={confirmed}
@@ -275,7 +319,15 @@ function ContextPanel({ run }: { run: RunView }) {
         </Field>
         <Field label="Compiler">
           <span className="font-mono">{str(contract.solc) ?? "not available"}</span>
-          {str(contract.solc_from) ? <span className="ml-2 text-fg-subtle">({str(contract.solc_from)})</span> : null}
+          {str(contract.solc_from) ? (
+            <span className="ml-2 text-fg-subtle" title={`recorded as: ${str(contract.solc_from)}`}>
+              {str(contract.solc_from)!.startsWith("recipe pin")
+                ? "· pinned by the case recipe (matched by source sha256)"
+                : str(contract.solc_from) === "default"
+                  ? "· pipeline default"
+                  : `· ${str(contract.solc_from)}`}
+            </span>
+          ) : null}
         </Field>
         <Field label="Written">{formatDate(str(r.written_at))}</Field>
         <Field label="Model provider">
@@ -442,6 +494,7 @@ function FindingsPanel({
     {
       id: "test",
       header: "Test status",
+      narrowDetail: true,
       accessor: (r) => r.test_status,
       cell: (r) => (
         <div className="flex min-w-[180px] max-w-[260px] flex-col gap-0.5 text-sm 2xl:max-w-[360px]">
@@ -477,7 +530,13 @@ function FindingsPanel({
       title="Ranked findings and outcomes"
       icon={ListOrdered}
       className="print:hidden"
-      description="The ranking score orders findings for testing; it is a prediction, never a verdict. Click a finding to open its detail: source lines, check sequence, replays and evidence manifest."
+      description={
+        <>
+          The <Term k="model_score">ranking score</Term> orders findings for testing; it is a prediction, never a verdict.
+          Click a finding to open its detail: source lines, <Term k="check_sequence">check sequence</Term>, replays and
+          evidence manifest.
+        </>
+      }
     >
       <div className="flex flex-col gap-4">
         <DataTable
@@ -534,7 +593,7 @@ function StepsTable({ steps }: { steps: unknown[] }) {
         <thead className="bg-surface-2">
           <tr className="text-left">
             <th className="eyebrow px-3 py-2">#</th>
-            <th className="eyebrow px-3 py-2">Op</th>
+            <th className="eyebrow px-3 py-2">Operation</th>
             <th className="eyebrow px-3 py-2">Target</th>
             <th className="eyebrow px-3 py-2">Function / contract</th>
             <th className="eyebrow px-3 py-2">Args</th>
@@ -718,7 +777,7 @@ function AttemptsPanel({ run, nav }: { run: RunView; nav: DetailNav }) {
         id="evidence-manifest"
         title="Evidence manifest"
         icon={ScrollText}
-        description="The manifest the verifier wrote for one attempt. Digests have a copy button; Validate manifest re-runs the independent check (read-only) and shows its result here."
+        description="The manifest the verifier wrote for one attempt. Digests have a copy button. Validate manifest re-runs the independent check (read-only) and shows its result here."
       >
         {q.isPending ? (
           <SkeletonBlock height={240} />
@@ -806,6 +865,7 @@ function RegistryPanel({ runId, verify }: { runId: string; verify: VerifyMutatio
 
   return (
     <Panel
+      id="registry-records"
       title="Registry records"
       icon={ShieldCheck}
       description="Commitments written to the evidence registry for confirmed findings, and the last recorded verification."
@@ -897,7 +957,7 @@ function RegistryPanel({ runId, verify }: { runId: string; verify: VerifyMutatio
                   <HashChip value={r.report_hash} head={12} tail={8} />
                   <span className="text-fg-subtle">manifest</span>
                   <HashChip value={r.manifest_sha256} head={12} tail={8} />
-                  <span className="text-fg-subtle">tx</span>
+                  <span className="text-fg-subtle">transaction</span>
                   <HashChip value={r.tx} head={12} tail={8} />
                 </div>
               )}

@@ -18,7 +18,7 @@ import {
   TriangleAlert,
   Upload,
 } from "lucide-react";
-import { EmptyState, ErrorState, PageHeader, Panel, SkeletonBlock, SourcesFootnote, WrapId } from "@/components";
+import { EmptyState, ErrorState, PageHeader, Panel, SkeletonBlock, SourcesFootnote, Term, WrapId } from "@/components";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
@@ -376,7 +376,7 @@ function AuditInput({
 
       <div className="grid grid-cols-[96px_minmax(0,1fr)] gap-3 2xl:grid-cols-[88px_minmax(0,0.8fr)_minmax(0,1.7fr)]">
         <label className="flex flex-col gap-1 text-sm text-fg-muted">
-          Top-k
+          <Term k="top_k">Top-k</Term>
           <Input
             type="number"
             min={1}
@@ -517,7 +517,7 @@ function RunPicker({ runs, value, onChange }: { runs: RunSummary[]; value: strin
           .map((r) => (
             <SelectItem key={r.run_id} value={r.run_id} className="font-mono">
               {r.run_id}
-              {(r.verdict_counts?.CONFIRMED ?? 0) > 0 ? "  · confirmed" : ""}
+              {(r.verdict_counts?.CONFIRMED ?? 0) > 0 ? "  · Confirmed" : ""}
             </SelectItem>
           ))}
       </SelectContent>
@@ -701,7 +701,10 @@ function LiveRun({
 
   const note = folded.cancelled ? (
     <div role="status" className="mb-4 rounded-md border border-dashed border-unknown/70 bg-unknown/5 px-3 py-2 text-sm text-unknown-fg">
-      Run cancelled from the console. {folded.cancelled.unfinished.length ? `Not finished: ${folded.cancelled.unfinished.join(", ")}. ` : ""}
+      {folded.cancelled.interrupted
+        ? "Run interrupted: its process is gone (the console server restarted or the process was stopped). "
+        : "Run cancelled from the console. "}
+      {folded.cancelled.unfinished.length ? `Not finished: ${folded.cancelled.unfinished.join(", ")}. ` : ""}
       Their outcome is unknown.
     </div>
   ) : stream.status === "reconnecting" ? (
@@ -721,7 +724,7 @@ function LiveRun({
       <div className="flex flex-wrap items-center justify-between gap-3 rounded-card border border-border bg-surface px-5 py-3">
         <div className="flex min-w-0 items-center gap-3">
           <span className={cn("h-2.5 w-2.5 shrink-0 rounded-full", running ? "animate-pulse bg-accent" : stream.status === "done" && !folded.cancelled ? "bg-accent" : "bg-unknown")} aria-hidden />
-          <span className="text-sm text-fg-muted">{stream.status === "reconnecting" ? "Reconnecting…" : running ? "Live run" : folded.cancelled ? "Run cancelled" : stream.status === "done" ? "Run finished" : "Stream ended"}</span>
+          <span className="text-sm text-fg-muted">{stream.status === "reconnecting" ? "Reconnecting…" : running ? "Live run" : folded.cancelled ? (folded.cancelled.interrupted ? "Run interrupted" : "Run cancelled") : stream.status === "done" ? "Run finished" : "Stream ended"}</span>
           <span className="truncate font-mono text-sm text-fg" title={runId}>
             {runId}
           </span>
@@ -829,7 +832,12 @@ export default function AuditPage() {
     <>
       <PageHeader
         title="Audit"
-        description="Run the pipeline on a contract: scan, rank, generate a check sequence, verify with two fresh replays, record in the registry."
+        description={
+          <>
+            Run the pipeline on a contract: scan, rank, generate a <Term k="check_sequence">check sequence</Term>, verify
+            with two fresh replays, record in the registry.
+          </>
+        }
         subtitle={mode === "replay" ? (replayId ? `Replay of ${replayId}` : "Replay") : liveId ?? "New audit"}
         actions={
           <Tabs value={mode} onValueChange={(v) => setMode(v as Mode)}>

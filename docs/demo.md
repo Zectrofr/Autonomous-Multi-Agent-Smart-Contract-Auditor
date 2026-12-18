@@ -277,12 +277,15 @@ Four flows:
 
 1. **Audit a contract.** Audit -> Demo contract -> sb-multiowned faulty -> Run with `qwen2.5-coder:14b`. The stage
    timeline (with "estimate from N past runs" per stage) and attempts update live; a run can be cancelled (its
-   unfinished stages stay unknown). Expect CONFIRMED / PROPERTY_VIOLATION_REPLAYED on rank 1. The Run button is
-   disabled with the reason while Ollama or Docker is not available (header chips), and one real run runs at a time.
+   unfinished stages stay unknown, also after a server restart). Expect "Confirmed" on rank 1 (recorded as CONFIRMED /
+   PROPERTY_VIOLATION_REPLAYED, in the badge tooltip). The Run button is disabled with the reason while Ollama or
+   Docker is not available (header chips), and one real run runs at a time. A pasted contract that does not compile
+   or has no findings shows an unknown outcome, never "safe".
 2. **Replay a recorded run.** Audit -> Replay a recorded run -> pick a run. The recorded events play with their
    original timings under a "Replay of <run_id>" banner; nothing is re-executed.
-3. **Check the evidence.** Runs -> open a run -> a finding (check sequence, both replay digests, oracle, manifest
-   hash) -> Verify registry (runs `python -m agent.report verify` for that run) / Validate manifest (independent
+3. **Check the evidence.** Runs -> open a run -> a finding (check sequence summarised as "3 steps: deploy Helper,
+   call setOwner(address), call withdrawAll()", sent by the default actor; amounts in ETH; both replay digests,
+   oracle, manifest hash) -> Verify registry (runs `python -m agent.report verify` for that run) / Validate manifest (independent
    manifest validation, read-only). Print gives an A4 copy of the run detail.
 4. **Guided tour.** Tour (top bar) walks the presenter path ([member1/console-demo-path.md](member1/console-demo-path.md))
    with live figures; Ctrl+K opens the command palette; Help explains what the console shows and does not claim.

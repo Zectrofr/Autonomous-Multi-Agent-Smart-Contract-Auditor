@@ -204,12 +204,12 @@ function TriggerCell({ c, earlierRun }: { c: VerificationCase; earlierRun: strin
           <RerunSideCell targets={rr.patched} />
         </div>
       ) : (
-        <span className="text-sm text-fg-muted">Not in latest rerun</span>
+        <span className="text-sm text-fg-muted">Not in latest re-run</span>
       )}
       {c.faulty || c.patched ? (
         <details className="text-xs">
           <summary className="cursor-pointer select-none text-fg-muted hover:text-fg">
-            Earlier run (before review){earlierRun ? <span className="whitespace-nowrap font-mono"> · {earlierRun}</span> : null}
+            Earlier run, before any review{earlierRun ? <span className="whitespace-nowrap"> (case manifest run <span className="font-mono">{earlierRun}</span>)</span> : null}
           </summary>
           <div className="mt-2 grid grid-cols-[56px_1fr] items-center gap-x-2 gap-y-1.5">
             <span className="text-xs font-medium text-fg-muted">faulty</span>
@@ -240,7 +240,7 @@ function AutoCriteriaCell({ c }: { c: VerificationCase }) {
           {typeof av.checked_at === "string" ? ` (checked ${formatDate(av.checked_at, { dateOnly: true })})` : ""}:
         </span>
       ) : (
-        <span className="text-fg-muted">not met:</span>
+        <span className="text-fg-muted">automated criteria not met:</span>
       )}
       {failed.length ? (
         failed.map((f) => (
@@ -340,6 +340,7 @@ function CasesPanel({ data, cases, note }: { data: Verification; cases: Verifica
     {
       id: "variants",
       header: "Pinned",
+      narrowDetail: true,
       title: "Paired variants pinned, of those accepted",
       align: "right",
       accessor: (c) => n(c.variants?.pinned),
@@ -371,15 +372,15 @@ function CasesPanel({ data, cases, note }: { data: Verification; cases: Verifica
           <p>
             The primary column is the newest reference re-run
             {rr?.run_id ? <> (<span className="font-mono">{rr.run_id}</span>, {formatDate(rr.written_at)}, policy {rr.policy ?? "not recorded"})</> : null}
-            , over the validated cases and their pinned variants. A case that was not part of that re-run shows "Not in latest rerun";
-            that is not a result.
+            , over the validated cases and their pinned variants. A case that was not part of that re-run shows "Not in latest
+            rerun". That is not a result.
           </p>
           <p>
-            The earlier outcomes, recorded by the case manifest run{" "}
+            The earlier outcomes were recorded by the case manifest run{" "}
             {cm?.run_id ? <span className="font-mono">{cm.run_id}</span> : "(not available)"}
-            {cm?.written_at ? ` on ${formatDate(cm.written_at)}` : ""} before any review, are kept under "Earlier run (before review)"
-            in each row. An unreviewed recipe cannot confirm, so a faulty fixture can show{" "}
-            <Term k="UNCONFIRMED">No violation established</Term> (UNCONFIRMED / EVIDENCE_INCOMPLETE) there.
+            {cm?.written_at ? ` on ${formatDate(cm.written_at)}` : ""} before any review. They are kept under "Earlier run
+            (before review)" in each row. An unreviewed recipe cannot confirm, so a faulty fixture can show{" "}
+            <Term k="UNCONFIRMED">No violation established</Term> there (recorded as UNCONFIRMED / EVIDENCE_INCOMPLETE).
           </p>
           <p>The review status comes from case.json and is never set from this console.</p>
         </>
@@ -699,7 +700,12 @@ function GeneratedPanel({ data }: { data: Verification }) {
     <Panel
       title="Generated recipes"
       icon={FlaskConical}
-      description="Newest selection of findings for recipe generation, and the batch that ran them. A recipe that was not accepted or is unsupported produced no verdict: its outcome is unknown, never negative."
+      description={
+        <>
+          Newest selection of <Term k="finding">findings</Term> for recipe generation, and the batch that ran them. A recipe
+          that was not accepted or is unsupported produced no verdict: its outcome is unknown, never negative.
+        </>
+      }
       footer={<SourcesFootnote sources={genSources} />}
     >
       {!gen || (!sel && !batch) ? (

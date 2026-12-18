@@ -26,7 +26,7 @@ export function PrintSummary({ runId, rows }: { runId: string; rows: RunRow[] })
             execution_status: r.outcome?.execution_status,
             reason_code: r.outcome?.reason_code,
             testStatus: r.test_status,
-          }).label + (r.outcome?.verdict ? ` (${r.outcome.verdict})` : " (no verdict)"),
+          }).label + (r.outcome?.verdict ? ` (recorded as ${r.outcome.verdict})` : " (no verdict recorded)"),
           r.outcome?.execution_status ?? "not recorded",
           r.outcome?.reason_code ?? "not recorded",
           r.outcome?.attempt_id ?? "not recorded",
@@ -39,7 +39,7 @@ export function PrintSummary({ runId, rows }: { runId: string; rows: RunRow[] })
         head={["Attempt", "Verdict / reason code", "Property / oracle id", "Manifest sha256", "Replay digests", "Digests match"]}
         rows={attempts.map((a) => [
           a.attempt_id ?? "not recorded",
-          `${a.verdict ?? "no verdict"} / ${a.reason_code ?? "not recorded"} (${a.execution_status ?? "status not recorded"})`,
+          `${describeVerdict({ verdict: a.verdict, execution_status: a.execution_status, reason_code: a.reason_code }).label} (recorded as ${a.verdict ?? "no verdict"} / ${a.reason_code ?? "not recorded"} / ${a.execution_status ?? "status not recorded"})`,
           `${a.property_id ?? "not recorded"} / ${a.oracle_id ?? "not recorded"}`,
           a.manifest_sha256 ?? "not recorded",
           a.replays?.observation_digests?.length

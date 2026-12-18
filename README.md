@@ -90,6 +90,30 @@ python -m unittest discover -s tests/evaluation
 Outputs go to `artifacts/<run_id>/<component>/` (gitignored): `report.md` / `report.json`, `scan/`, `ranking/`,
 `verification/<attempt_id>/` (evidence manifest + `attempt_result.json`), `registry/`, `export/attempts.jsonl`.
 
+## Console (web application, P8.1)
+
+```
+python -m app.serve          # http://127.0.0.1:8765; builds app/web when needed (Node LTS), --port, --no-browser
+```
+
+A local web application over the recorded pipeline outputs: every figure is read through its API from files under
+`artifacts/`, the corpus and `verification/cases`. Unknown (not tested, failed, timed out) is never shown as negative
+or safe.
+
+- **Overview**: corpus and scan figures, validated cases, verifier positives, promoted models, the latest real run.
+- **Audit**: pick a validated case fixture or paste a contract, start a run and follow the stages live, or replay a
+  recorded run; ranked findings, verdict and reason, and what the result means.
+- **Runs and evidence**: every recorded run; run detail with stages, findings, check sequences, both replay digests,
+  the evidence manifest (with validation), registry records (with "Verify registry") and "Download evidence".
+- **Verification**: reference cases (faulty / patched fixtures, reference-trigger re-run, variants), label snapshots.
+- **Models**: curated test PR-AUC of C1 / C2 against the severity and random baselines, promotion history.
+- **Dataset**: inventory, scan funnel, splits, compiler versions, scan statuses, source provenance.
+- **Help**: pipeline diagram, what the console does not claim, glossary; **Tour** (top bar) walks the presenter path.
+
+Presenter path: [docs/member1/console-demo-path.md](docs/member1/console-demo-path.md). API: [app/API.md](app/API.md).
+Handoff: [docs/member1/console-handoff.md](docs/member1/console-handoff.md). Real runs need Docker, Ollama with the
+model and foundry on PATH; without them the console still shows every recorded result and replays recorded runs.
+
 ## Repository layout
 
 | path | contents | owner |
@@ -98,6 +122,7 @@ Outputs go to `artifacts/<run_id>/<component>/` (gitignored): `report.md` / `rep
 | `evidence/` | canonical JSON, manifests, independent validator, export, label snapshots | Member 1 |
 | `agent/` | scan stage, targets, bounded agent, providers, report, registry client | Member 1 |
 | `pipeline/` | `pipeline.run` (one contract) and `pipeline.batch` | Member 1 |
+| `app/` | AMASCA Console: API (`app/api`, FastAPI) and web frontend (`app/web`, React); tests in `tests/app/` | Member 1 |
 | `contracts/` | local AuditRegistry | Member 1 |
 | `data/p4_*.py`, `data/splits/`, `triage/` ML training and registry | corpus, scan, splits, C1 / C2, retrain | Member 1 (P4 files) / Member 2 |
 | `auditor/`, `triage/`, `eval/`, `dashboard/`, `data/`, `schemas/` | scanners and records, ranking baselines, evaluation, schema proposal | Member 2 (except the P4 files above; Mythril adapter by Member 1) |
@@ -117,7 +142,7 @@ its notes are in [docs/member2/](docs/member2/).
 - **P4.3**: C2 not in the pipeline; live-Slither slice extractor; ranking-yield comparison under one executor budget.
 - **P2.1**: Mythril adapter not in the pipeline and not run on a pilot subset; **P2.2 / P2.3**: adjudication sample,
   written negative universe, one pilot table with a scale decision.
-- **P8.1** user application (only a placeholder), **P8.2** model / dataset cards and a clean-clone run by the other
+- **P8.1** joint review of the console by Member 2 (the console itself is built, see "Console" above), **P8.2** model / dataset cards and a clean-clone run by the other
   member, **P8.3** final matrix and release.
 - **P0.1 / P0.3**: joint agreement on `docs/scope.md` and on schema `0.1.0-proposal`.
 - **X1** (historical fork replay, needs an archive RPC) and **X2** (Sepolia registry with AuditGate, PR #12 open):

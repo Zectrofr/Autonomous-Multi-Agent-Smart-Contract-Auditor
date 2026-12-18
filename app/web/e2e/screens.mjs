@@ -1,6 +1,5 @@
-// Screenshot pass of every console page at 1920x1080, 1366x768 and 1280x720 (viewport shot + full-page shot),
-// Presentation mode at 1366x768 (`-1366-presentation`), and 125% browser zoom on 1366x768 (`-1366-zoom125`,
-// viewport shot only: a 1093x614 CSS viewport at device scale 1.25, as the browser lays it out).
+// Screenshot pass of every console page at 1920x1080, 1366x768, 1280x720 and 1024x768 (viewport shot + full-page
+// shot) and Presentation mode at 1366x768 (`-1366-presentation`).
 // Every shot is checked for horizontal overflow (document wider than the viewport, or an element cut at the
 // right edge, or a container scrolling sideways inside the page such as a table or chip row; code viewers, <pre>
 // and the report box scroll on purpose) and for clipped text (overflow hidden / ellipsis cutting content, listed
@@ -58,7 +57,7 @@ const VIEWPORTS = [
   { w: 1366, h: 768, tag: "1366", full: true },
   { w: 1280, h: 720, tag: "1280", full: true },
   { w: 1366, h: 768, tag: "1366-presentation", full: true, presentation: true },
-  { w: 1093, h: 614, scale: 1.25, tag: "1366-zoom125", full: false },
+  { w: 1024, h: 768, tag: "1024", full: true },
 ];
 
 /** Horizontal overflow: the document is wider than the viewport, or a visible element is cut at the right edge

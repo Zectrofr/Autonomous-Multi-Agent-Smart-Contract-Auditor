@@ -496,6 +496,7 @@ def overview(ctx: Optional[Ctx] = None, recent_runs: Optional[List[Dict[str, Any
         "findings": from_funnel("findings"),
         "validated_cases": ck["validated_cases"],
         "cases_total": ck["cases_total"],
+        "qualifies_now": ck["qualifies_now"],
         "verifier_positives": positives,
         "latest_snapshot": latest["version"] if latest else None,
         "promoted": prom_out,

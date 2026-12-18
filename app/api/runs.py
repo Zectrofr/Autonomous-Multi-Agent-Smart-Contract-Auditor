@@ -72,7 +72,8 @@ def summary(d: Path) -> Optional[Dict[str, Any]]:
         return {"run_id": d.name, "written_at": req.get("requested_at"), "contract_path": req.get("contract_path"),
                 "contract_sha256": None, "model": req.get("model"), "provider": req.get("provider"),
                 "verdict_counts": None, "stage_ms_total": None, "has_report": False, "console": True,
-                "findings": None, "stage_status": None, "stub": stub}
+                "findings": None, "stage_status": None, "stub": stub,
+                "interrupted": (d / "console-interrupted.json").is_file()}
     c = rep.get("contract") or {}
     sid = c.get("source_id") or ""
     stages = rep.get("stages") or []
@@ -83,7 +84,8 @@ def summary(d: Path) -> Optional[Dict[str, Any]]:
             "model": prov.get("model_id"), "provider": prov.get("provider"),
             "verdict_counts": verdict_counts(rep["rows"]), "stage_ms_total": sum(ms) if ms else None,
             "has_report": True, "console": events.is_file(), "findings": rep.get("findings"),
-            "stage_status": {s.get("stage"): s.get("status") for s in stages}, "stub": stub}
+            "stage_status": {s.get("stage"): s.get("status") for s in stages}, "stub": stub,
+            "interrupted": (d / "console-interrupted.json").is_file()}
 
 
 def list_runs() -> List[Dict[str, Any]]:
@@ -457,8 +459,13 @@ def replay(run_id: str) -> Optional[Dict[str, Any]]:
     ev_path = d / "console-events.jsonl"
     if ev_path.is_file():
         ctx.sources.append(C.show(ev_path))
-        return ctx.wrap({"run_id": run_id, "timing_source": "console-events.jsonl",
-                         "events": _with_file_attempts(d, read_events(ev_path), ctx)})
+        events = _with_file_attempts(d, read_events(ev_path), ctx)
+        if not any(e.get("type") == "done" for e in events) and (d / "console-interrupted.json").is_file():
+            from .audit import interrupted_events   # process gone without a done event: unfinished stages unknown
+            ctx.sources.append(C.show(d / "console-interrupted.json"))
+            last = max((e.get("offset_ms") or 0 for e in events), default=0)
+            events += [{**e, "offset_ms": last} for e in interrupted_events(run_id)]
+        return ctx.wrap({"run_id": run_id, "timing_source": "console-events.jsonl", "events": events})
     rep = ctx.load(d / "report.json")
     if rep is None:
         return ctx.wrap({"run_id": run_id, "timing_source": None, "events": []})

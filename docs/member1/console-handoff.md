@@ -53,113 +53,93 @@ Prerequisites:
 - **Web (`app/web`).** React + TypeScript + Vite, Tailwind, shadcn/ui, Recharts, Framer Motion, Shiki. Built to
   `app/web/dist` and served by the API with an SPA fallback.
 
-## Page guide
+## Page guide (final, 2026-12-18)
 
-Screenshots below are 1920x1080 viewport shots. Each page also exists at 1366x768, 1280x720 and in
-Presentation mode at 1366x768 (`-1366-presentation`), each with a full-page version (`-full`), plus a 125%
-browser zoom shot on 1366 (`-1366-zoom125`), in [console-screens/](console-screens/).
+The console is frozen after the completion pass below. Screenshots are in [console-screens/](console-screens/) at
+1920x1080 (`-1920`), 1366x768 (`-1366`), 1280x720 (`-1280`), 1024x768 (`-1024`) and Presentation mode at 1366x768
+(`-1366-presentation`), each with a full-page version (`-full`); live shots 11-13 exist at 1920 only.
+
+Verdicts use one label mapping everywhere (`app/web/src/lib/verdicts.ts`): CONFIRMED "Confirmed", UNCONFIRMED "No
+violation established", VERIFIED_NEGATIVE_SCOPE "Verified negative (scoped)", no verdict "Not tested (unknown)". The
+raw codes stay in the badge tooltip and in detail lines.
 
 ### Overview
 
-Pipeline status from the recorded artifacts: KPIs (raw unique sources, scan set, scanned, findings, validated
-cases, verifier positives with snapshot, promoted C1 / C2 with curated test PR-AUC), a "How the pipeline works"
-diagram (Scan, Rank, Check sequence, Verify, Registry, Learn) with the figure under each step, and the five
-newest runs. Data: `/api/overview` (corpus `index_stats.json`, `artifacts/p42a-funnel/funnel.json`, case.json
-files, the highest `artifacts/labels/v*/manifest.json`, `artifacts/models/registry.json`, run reports).
+KPIs (raw unique sources, scan set, scanned, findings, validated cases with how many meet the auto criteria now,
+verifier positives, promoted C1 / C2 with curated test PR-AUC), "How the pipeline works" (Scan, Rank, Check sequence,
+Verify, Registry, Learn, each with its figure) and the five newest runs. Buttons: Start an audit, Replay a recorded run.
+Data: `/api/overview`.
 
 ![Overview](console-screens/01-overview-1920.png)
 
 ### Audit
 
-Choose a contract (validated case fixtures and `docs/demo/*.sol` from `/api/demo-contracts`, or pasted source),
-pick model and top-k, and start a run. The stage timeline and the agent attempts update live over SSE; the
-finished run shows the ranked findings and outcome card. A recorded run can be replayed with its original
-timings, under a "Replay of <run_id>" banner. Data: `/api/demo-contracts`, `/api/models/available`,
-`POST /api/audit`, `/api/audit/{run_id}/events`, `/api/runs/{run_id}/replay`.
+Pick a validated case fixture (demo cards show the newest reference re-run, e.g. "faulty: Confirmed (3 of 3 targets) ·
+Reference re-run auto-val-20261211b") or paste a `.sol` source; model and top-k; Run audit (disabled with the reason
+when Ollama, Docker or foundry is missing; one run at a time; Cancel). Stages update live over the event stream
+(reconnects and catches up after a drop); a failed scan marks every later stage "Not run: outcome unknown"; a run with
+zero findings says nothing was tested, never safe. "Replay a recorded run" plays a recorded run under a "Replay of
+<run_id>" banner (1x / 2x); the result card and "What this result means" follow. Data: `/api/demo-contracts`,
+`/api/preflight`, `POST /api/audit`, `/api/audit/{id}/events`, `/cancel`, `/api/runs/{id}/replay`.
 
 ![Audit, idle](console-screens/02-audit-idle-1920.png)
-
-Replay of a recorded run, finished:
-
 ![Audit, replay finished](console-screens/03-audit-replay-finished-1920.png)
-
-Real run, finished:
-
-![Audit, real run finished](console-screens/04-audit-real-run-finished-1920.png)
-
-Live run (1920 only): scan running, agent running, finished.
-
-![Audit, live scan running](console-screens/11-audit-live-scan-running-1920.png)
-![Audit, live agent running](console-screens/12-audit-live-agent-running-1920.png)
-![Audit, live finished](console-screens/13-audit-live-finished-1920.png)
-
-### Dataset
-
-Corpus inventory, scan funnel, train / validation / test split, compiler versions (solc major.minor, unknown
-shown separately, not excluded), scan statuses (sources that did not compile or scan are unknown, not negative)
-and source provenance. Data: `/api/dataset` (`artifacts/p42a-funnel/funnel.json`, corpus `index_stats.json` and
-`provenance.json`).
-
-![Dataset](console-screens/06-dataset-1920.png)
-
-### Models
-
-Curated test pool PR-AUC (seed mean, 95% interval) for C1 XGBoost and C2 GNN against the severity and random
-baselines in the same setting, validation against test per arm, the label snapshot in use against the newest
-built, promotion rules and promotion history. Data: `/api/models` (`artifacts/models/registry.json` and the
-models manifest of the promoted C1 run).
-
-![Models](console-screens/07-models-1920.png)
-
-### Verification
-
-Reference cases with their faulty / patched fixtures, review status, reference-trigger outcomes, automated
-validation criteria and pinned paired variants; label snapshots (UNLABELED is unknown, not negative); the newest
-generated-recipe selection and batch. Data: `/api/verification` (`verification/cases/*/case.json`,
-`verification/cases/manifest.json`, `auto_validation.json`, `artifacts/labels/v*/manifest.json`, newest
-`gen-sel-*` / `gen-batch-*`).
-
-![Verification](console-screens/08-verification-1920.png)
+![Audit, result meaning](console-screens/05-audit-result-meaning-1366.png)
 
 ### Runs and evidence
 
-Every `artifacts/<run_id>/report.json` with rows, newest first, with outcome counts per verdict (unknown covers
-not tested, not testable, failed and timed-out findings). The run detail view shows run context, stages, ranked
-findings and outcomes (model score labelled as a ranking prediction), source with highlighted finding lines,
-attempts with the proposed check sequence and evidence manifest (with "Validate manifest"), registry records
-(with "Verify registry"), the run's `report.md` in a dialog, and "Download evidence" (a zip of the run directory). Data: `/api/runs`, `/api/runs/{run_id}`,
-`/source`, `/attempts`, `/manifest/{attempt_id}`, `/registry`, `/report.md`, `/evidence.zip`, and the two POST endpoints.
+Every recorded run, newest first, with outcome counts; search, filters and sort (Sort control or column headers) are
+kept in the address. Run detail: run context, stages, ranked findings (on narrow screens lower-priority columns move
+into the row detail), attempts with their check sequence ("3 steps: deploy Helper, call setOwner(address), call
+withdrawAll()"; placeholders in words, raw on hover; one sender note "default actor (unprivileged_eoa)"; amounts in
+ETH, raw wei on hover; the model's text under "Model's proposal text (as recorded)"), finding detail (source lines,
+check sequence, both replay digests, manifest), evidence manifest with "Validate manifest", registry records with
+"Verify registry" (the page scrolls to the result and a result chip appears next to the button), report.md, Download
+evidence, Print (full hashes on paper). Data: `/api/runs`, `/api/runs/{id}` and its sub-resources.
 
 ![Runs](console-screens/09-runs-1920.png)
-
 ![Run detail](console-screens/10-run-detail-1920.png)
-
-![Run report dialog](console-screens/16-run-report-dialog-1920.png)
-
-Registry verified from the UI (real run below):
-
-Finding detail (check sequence, then both replay digests):
-
 ![Finding detail, check sequence](console-screens/14-finding-sequence-1920.png)
 ![Finding detail, replays](console-screens/15-finding-replays-1920.png)
 
-### Help
+### Verification
 
-Pipeline diagram, what the console shows and does not claim, data sources with live counts, keyboard shortcuts and
-the glossary (definitions in `app/web/src/lib/glossary.ts`, also shown as dotted-underline terms on every page).
+Reference cases (faulty / patched fixtures, reference trigger outcome from re-run `auto-val-20261211b`, automated
+criteria with the reason per failed criterion, earlier case manifest run, pinned variants), label snapshots
+(UNLABELED is unknown, not negative), generated-recipe selection and batch. Data: `/api/verification`.
+
+![Verification](console-screens/08-verification-1920.png)
+
+### Models
+
+Curated test PR-AUC (seed mean, 95% interval) of C1 / C2 against the severity and random baselines on the same pool,
+validation against test, label snapshot in use, promotion rules and history. Data: `/api/models`.
+
+![Models](console-screens/07-models-1920.png)
+
+### Dataset
+
+Inventory, scan funnel, sources with a status record (scanned or not), split, compiler versions, scan statuses (not
+compiled / not scanned is unknown, not negative), source provenance. Data: `/api/dataset`.
+
+![Dataset](console-screens/06-dataset-1920.png)
+
+### Help, Tour, command palette
+
+Help: pipeline diagram, what the console shows and does not claim, data sources with live counts, shortcuts and the
+glossary (also as dotted-underline terms, first use per page). Tour (top bar): 10 steps of the presenter path with
+live figures. Ctrl+K: command palette. Other states: `16-run-report-dialog`, `18-tour-step4`, `19-command-palette`,
+`20-run-detail-print`, `21-audit-service-down`.
 
 ![Help](console-screens/17-help-1920.png)
-
-Other states: result meaning card `05-audit-result-meaning`, tour step `18-tour-step4`, command palette
-`19-command-palette`, print preview `20-run-detail-print`, service down `21-audit-service-down`.
 
 ## Integrity
 
 - Every figure is read through the API; a missing input shows "not available", never 0, "-" or a negative.
 - Untested, not testable and failed (also timed-out) findings are shown as unknown in amber, never green, never
   safe. There is no green and no "safe" colour.
-- UNCONFIRMED is shown as "No violation established", in a neutral style, never green; UNCONFIRMED /
-  EVIDENCE_INCOMPLETE is shown as "Unconfirmed: evidence incomplete".
+- UNCONFIRMED is shown as "No violation established", in a neutral style, never green; the reason (e.g.
+  EVIDENCE_INCOMPLETE, "evidence incomplete") is in the badge tooltip (completion pass: one label per verdict).
 - The model score is a ranking prediction, never a verdict, and is never rendered as a verdict badge.
 - A replay shows a "Replay of <run_id>" banner, so a replay is never mistaken for a live run. Runs started with
   the stub pipeline (`AMASCA_CONSOLE_STUB=1`, tests only) carry a notice that their outcomes are not real results.
@@ -285,7 +265,7 @@ local; plus 11-13 kept). Overflow report of the final run: no shot with page-lev
 loop: 2 fix rounds (mid-word id breaks, Overview pipeline at 1280, Verification table width, Dataset sources
 table, disclaimer and report-dialog line length, KPI label clipping in Presentation mode).
 
-### Unresolved after the polish pass
+### Unresolved after the polish pass (closed)
 
 All closed in the finish pass below except the overflow-check gap (fixed: the screenshot script now also
 reports tables and other containers scrolling inside the page).
@@ -323,7 +303,7 @@ run). Overflow report (page level and inside tables): none, except the run repor
 where the markdown table of `report.md` scrolls inside its own scroll box (by design; code viewers and that
 box may scroll).
 
-### Unresolved
+### Unresolved after the finish pass (closed in the UX pass)
 
 - Run report dialog, Presentation mode at 1366: the report.md findings table scrolls sideways inside its box.
 - The demo-contract note on the Audit page still quotes the reference trigger outcome of the earlier case
@@ -392,7 +372,7 @@ Measured:
   after; 4 clipped-text defects fixed (oracle id over the manifest column, demo card titles, recorded-run contract
   path in Presentation, snapshot label column).
 
-### Unresolved (UX pass)
+### Unresolved after the UX pass (closed in the completion pass below)
 
 - Shot 05 at 1366: the sticky replay bar covers the top border of the result-meaning card (heading visible).
 - Actor funding in the check sequence is shown in raw wei (correct, hard to read).
@@ -403,6 +383,70 @@ Measured:
 - Shared-component requests from the run-detail work kept for later (backlog): controlled sort in DataTable,
   full hashes in print for HashChip / JsonViewer / SourcesFootnote outside the run pages.
 
+## Completion pass (2026-12-18, PR #65 and the console-complete-2 PR): console frozen
+
+Part 1 (PR #65), display only:
+
+- **One verdict label mapping** (`lib/verdicts.ts`) on badges, demo cards, run headline, Tour, Help, filters, counts
+  and print. sb-multiowned demo cards: "faulty: Confirmed (3 of 3 targets) · Reference re-run auto-val-20261211b" and
+  "patched: No violation established (3 of 3 targets) · Reference re-run auto-val-20261211b".
+- **Check sequence:** summary line built from the steps ("3 steps: deploy Helper, call setOwner(address), call
+  withdrawAll()"); `$victim` "target contract", `$deployed:N` "deployed contract N", `$actor` "actor" (raw on hover); the
+  model's text verbatim under "Model's proposal text (as recorded)".
+- **Sender:** one note per sequence, "default actor (unprivileged_eoa)". The rule is in the pipeline code:
+  `verification/proposal.py` (module docstring; `validate_proposal` rejects any sender field; `execute` sends every
+  step with `chain.send(actor, ...)`) and `verification/forge_route.py` (each proposal step under
+  `vm.prank(ACTOR, ACTOR)`). The actor id is the manifest's `actor_privileges.privilege`.
+- **Amounts:** wei as ETH (at most 4 significant decimals, "≈" when cut), raw wei on hover; actor funding 10 ETH.
+- **Sticky replay bar:** publishes its height as `scroll-padding-top`; the result card lands below it.
+
+Part 2 and 3 (console-complete-2):
+
+- **Runs header sort** with the same URL state as the Sort control; **print** shows full hashes (HashChip, expanded
+  JSON viewers, source lists).
+- **Active-run lock** (`artifacts/console-active-run.json`, see [app/API.md](../../app/API.md)): the one-run guard and
+  Cancel survive a server restart; a lock whose process is gone is cleared at start-up and the run gets
+  `console-interrupted.json`; its unfinished stages are shown as unknown ("Run interrupted"). 5 new API tests.
+- **Edge cases** (`node e2e/edge-cases.mjs`, own stub server on port 8767 and a temp artifacts root, labelled
+  "Stub run"): pasted unseen contract; compile failure (scan "Scanner failed: outcome unknown", every later stage "Not
+  run: outcome unknown", card "Scan did not finish: outcome unknown"; the report stage really runs and stays "Done");
+  zero findings ("No findings from the scanner", not safe); event stream cut mid-run (reconnect note, catch-up, no
+  duplicate attempts, every stage as in console-events.jsonl).
+- **1024x768:** icon sidebar; lower-priority columns move into the row detail below 1280 px (Verification "Pinned", run
+  detail "Test status"); no page or panel overflow.
+- **Copy pass:** glossary terms via `Term` on first use per page (4 new entries: actor, independent oracle, evidence
+  manifest, top-k), abbreviations spelled out, help sentences at most about 25 words.
+- **First-time-user review** (1366 Presentation and 1920, no docs): 2 blocking, 11 minor. Fixed: both blocking (Dataset
+  "recorded result" wording that read as 100% scanned; Verify registry result 4,300 px below the button: the page now
+  scrolls there and a result chip appears next to the button) and 8 minor (Tour 2x wording, Overview "meet the auto
+  criteria now", compiler line wording, filter chip labels, top-bar subtitle and palette icon, Help promoted label,
+  criteria / earlier-run wording, Overview "no verdict" repeat). Re-check: 0 blocking.
+- **README** Console section; `docs/status.md` P8.1 complete; backlog B8-1 closed.
+
+Measured (after a cold start of `python -m app.serve`):
+
+- `tests/app`: 45 OK (40 before; 5 new for the active-run lock, plus the Overview / Verification `qualifies_now` check).
+- `npm run typecheck` clean; `npm run build` OK.
+- `node e2e/smoke.mjs`: no console errors, no failed requests. `node e2e/demo-path.mjs`: clean, and clean with
+  `--presentation` (registry verification included). `node e2e/axe.mjs`: 0 serious / critical nodes.
+- `node e2e/edge-cases.mjs`: flows a-d ok, "edge cases clean".
+- Screenshots: 163 files in [console-screens/](console-screens/) (160 from `node e2e/screens.mjs --clean --run
+  console-20261218-061226-sb-multiowned-fa` at 1920, 1366, 1280, 1024 and Presentation 1366, plus live shots 11-13).
+  Overflow (page and inside panels): 0 of 90 checked shots. The 125% zoom shots of earlier passes were replaced by
+  1024.
+
+### Unresolved (final)
+
+- Verification, unreviewed cases: the criteria column lists only "all seeds" as the failed criterion; that is all
+  `auto_validation.json` records for them (no reason text), so nothing more can be shown without inventing one.
+- Verification, generated recipes: the selection count and the batch rows differ (150 selected, 28 batch rows); the
+  batch file lists only the recipes it built, and the console does not explain the rest beyond the counts shown.
+- Finding detail: a finding without a recorded line range highlights nothing (shown as "not recorded by the scanner");
+  the defect line is not guessed from comments.
+- Raw codes (COMPLETED, unprivileged_eoa, case-seed) stay in detail lines next to the plain labels, as specified.
+- Clipped on purpose with the full text on hover: run ids, the re-run id on demo cards, the RewardPool description.
+- Presentation mode at 1024x768 is not a supported size (Verification tables scroll inside their box there).
+
 ## Limitations
 
 - Provenance URLs are shortened on the Dataset page (full URL on hover).
@@ -411,6 +455,5 @@ Measured:
 
 ## Next step
 
-- Member 2 review of the console.
-- Joint review of the console by Member 2.
+- Joint review of the console by Member 2 (not blocking; the console is frozen).
 - Four-arm results page once P6.2 / P7.2 exist.
