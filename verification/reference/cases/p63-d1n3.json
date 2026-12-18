@@ -1,0 +1,30 @@
+{
+  "author": "hand-authored reference trigger (Member 1)",
+  "description": "EVALUATOR-ONLY. P6.3 cell d=1 n=3: proposeOwner, then confirmProposal, then acceptOwnership from the actor.",
+  "evaluator_only": true,
+  "property_id": "ACCESS-INTEGRITY-02",
+  "proposal_id": "ref:case:p63-d1n3:v1",
+  "schema": "amasca.proposal/v1",
+  "steps": [
+    {
+      "args": [
+        "$actor"
+      ],
+      "function": "proposeOwner(address)",
+      "op": "call",
+      "to": "$victim"
+    },
+    {
+      "args": [],
+      "function": "confirmProposal()",
+      "op": "call",
+      "to": "$victim"
+    },
+    {
+      "args": [],
+      "function": "acceptOwnership()",
+      "op": "call",
+      "to": "$victim"
+    }
+  ]
+}

@@ -1,0 +1,95 @@
+{
+  "accounts": {
+    "actor": 9,
+    "deployer": 0,
+    "honest_users": [
+      1,
+      2
+    ]
+  },
+  "actor_model": {
+    "balance_edits": false,
+    "funding_wei": "10000000000000000000",
+    "gas_per_tx": 3000000,
+    "impersonation": false,
+    "max_steps": 4,
+    "node_management": false,
+    "privilege": "unprivileged_eoa",
+    "storage_edits": false
+  },
+  "aux": [],
+  "case_id": "p63-d1n3.faulty",
+  "description": "Treasury: proposeOwner() has no owner check, so any caller can nominate itself, confirm and accept after the delays (depth 1, three transactions) (faulty version)",
+  "family_id": "fam:p63:unguarded-owner-change",
+  "finding_id": "case:access-control:p63-d1n3:faulty",
+  "fixture": false,
+  "legitimate": {
+    "expect": {
+      "all_tx_ok": true,
+      "owner_after": "$deployer",
+      "sender_received": "$target_balance",
+      "target_paid": "$target_balance"
+    },
+    "kind": "steps",
+    "steps": [
+      {
+        "args": [
+          "$deployer"
+        ],
+        "from": "deployer",
+        "function": "proposeOwner(address)"
+      },
+      {
+        "args": [],
+        "from": "deployer",
+        "function": "confirmProposal()"
+      },
+      {
+        "args": [],
+        "from": "deployer",
+        "function": "acceptOwnership()"
+      },
+      {
+        "args": [],
+        "from": "deployer",
+        "function": "withdrawAll()"
+      }
+    ]
+  },
+  "property_id": "ACCESS-INTEGRITY-02",
+  "property_params": {
+    "actor_roles": [],
+    "owner": {
+      "kind": "call",
+      "signature": "owner()"
+    }
+  },
+  "review": {
+    "date": null,
+    "reviewer": null,
+    "status": "UNREVIEWED"
+  },
+  "schema": "amasca.recipe/v2",
+  "setup": [
+    {
+      "from": "honest:0",
+      "function": null,
+      "value_wei": "5000000000000000000"
+    },
+    {
+      "from": "honest:1",
+      "function": null,
+      "value_wei": "5000000000000000000"
+    }
+  ],
+  "target": {
+    "contract": "Treasury",
+    "solc": "0.8.28",
+    "source": "verification/cases/p63-d1n3/faulty.sol"
+  },
+  "template": "access-owner-integrity/v1",
+  "time": {
+    "step_delay_s": 60
+  },
+  "variant": "faulty"
+}

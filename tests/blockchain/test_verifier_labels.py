@@ -325,7 +325,10 @@ class BatchTests(unittest.TestCase):
         sides = summary["by_kind_side"]
         for kind in ("case", "variant"):
             self.assertEqual(sides.get(f"{kind}/faulty"), sides.get(f"{kind}/patched"))
-        self.assertEqual(summary["by_kind"]["variant"], 2 * summary["by_kind"]["case"])   # 2 variants per case
+        # 2 variants per base case; the P6.3 challenge cases (separate stratum) have no variants
+        from pipeline.challenge import challenge_cells
+        n_challenge = 2 * len(challenge_cells())
+        self.assertEqual(summary["by_kind"]["variant"], 2 * (summary["by_kind"]["case"] - n_challenge))
 
     def test_resume_skips_exported_and_records_crash(self):
         self.crash = {"c1.patched"}

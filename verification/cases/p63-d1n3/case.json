@@ -1,0 +1,93 @@
+{
+  "aux": [],
+  "case_id": "p63-d1n3",
+  "challenge": {
+    "depth": 1,
+    "design": "docs/member1/p6.3-challenge.md",
+    "stratum": "p6.3",
+    "tx_count": 3
+  },
+  "class": "access-control",
+  "description": "Treasury: proposeOwner() has no owner check, so any caller can nominate itself, confirm and accept after the delays (depth 1, three transactions)",
+  "family_id": "fam:p63:unguarded-owner-change",
+  "legitimate": {
+    "expect": {
+      "all_tx_ok": true,
+      "owner_after": "$deployer",
+      "sender_received": "$target_balance",
+      "target_paid": "$target_balance"
+    },
+    "steps": [
+      {
+        "args": [
+          "$deployer"
+        ],
+        "from": "deployer",
+        "function": "proposeOwner(address)"
+      },
+      {
+        "args": [],
+        "from": "deployer",
+        "function": "confirmProposal()"
+      },
+      {
+        "args": [],
+        "from": "deployer",
+        "function": "acceptOwnership()"
+      },
+      {
+        "args": [],
+        "from": "deployer",
+        "function": "withdrawAll()"
+      }
+    ]
+  },
+  "params": {
+    "actor_roles": [],
+    "owner": {
+      "kind": "call",
+      "signature": "owner()"
+    }
+  },
+  "patch": {
+    "description": "owner check in proposeOwner",
+    "edits": 1,
+    "why": "proposeOwner now requires the caller to be the owner, so an outsider can no longer nominate itself, confirm and accept ownership."
+  },
+  "provenance": {
+    "copy_note": "authored for the P6.3 challenge stratum (seed families: sb-proxy proxy indirection, sb-x-wallet multi-step time lock); not copied from a dataset",
+    "copy_sha256": "8dbbb45280956209f1b3075b831864b10d8d22d539490249f1b69f1a6382d3f7",
+    "dataset": "AMASCA P6.3 challenge stratum (authored for this project)",
+    "license": "MIT (file SPDX header)",
+    "path": "verification/cases/p63-d1n3/faulty.sol",
+    "repository": "this repository",
+    "revision": "authored-2026-12-18",
+    "sha256": "8dbbb45280956209f1b3075b831864b10d8d22d539490249f1b69f1a6382d3f7"
+  },
+  "review": {
+    "date": null,
+    "reviewer": null,
+    "status": "UNREVIEWED"
+  },
+  "schema": "amasca.case/v1",
+  "setup": [
+    {
+      "from": "honest:0",
+      "function": null,
+      "value_wei": "5000000000000000000"
+    },
+    {
+      "from": "honest:1",
+      "function": null,
+      "value_wei": "5000000000000000000"
+    }
+  ],
+  "target": {
+    "contract": "Treasury",
+    "solc": "0.8.28"
+  },
+  "template": "access-owner-integrity/v1",
+  "time": {
+    "step_delay_s": 60
+  }
+}
