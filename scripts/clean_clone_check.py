@@ -16,7 +16,11 @@ Steps (each one is recorded with status, duration and the tail of its real outpu
      (tests/ml only with --ml, since it needs the ML packages)
   7. offline verifier demo of docs/reproduction.md section 8 (faulty + patched, then evidence.validate)
 
-Isolation: every step runs with AMASCA_ISOLATION=host (no Docker needed); the report records it.
+Isolation: the offline demo always runs with AMASCA_ISOLATION=host (no Docker needed). The unittest suites run with
+--suite-isolation (default host). Two tests in tests/agents (test_p5_job_outcome.PendingStopsJob) use the case
+sb-unprotected0, pinned to solc 0.4.15, whose Windows host binary is a prerelease build the verifier refuses
+(ENVIRONMENT_FAILURE): run them with --suite-isolation auto (Docker Desktop running, pinned images present) for a
+full pass. The report records the mode of every step.
 Foundry is found as the code finds it (AMASCA_FOUNDRY_BIN, PATH, ~/.foundry/bin).
 
 Output: <report-dir>/clean-clone-report.json and clean-clone-report.md. A failed step does not stop later
@@ -100,6 +104,15 @@ class Runner:
         return rec
 
 
+def _force_remove(func, path, _exc) -> None:
+    """rmtree error hook: git object files are read-only on Windows."""
+    try:
+        os.chmod(path, 0o700)
+        func(path)
+    except OSError:
+        pass
+
+
 def _venv_python(venv: Path) -> Path:
     return venv / ("Scripts/python.exe" if os.name == "nt" else "bin/python")
 
@@ -112,7 +125,8 @@ def _write_reports(report: dict, report_dir: Path) -> None:
         f"- source: `{report['source']}`  branch: `{report['branch']}`  commit: `{report.get('commit')}`",
         f"- clone dir: `{report['clone_dir']}` (kept: {report['kept']})",
         f"- base python: `{report['base_python']}`  platform: {report['platform']}",
-        f"- isolation: `AMASCA_ISOLATION={report['isolation']}`  ML extras: {report['ml']}",
+        f"- isolation: demo `AMASCA_ISOLATION=host`, test suites `AMASCA_ISOLATION={report['suite_isolation']}`"
+        f"  ML extras: {report['ml']}",
         f"- overall: **{report['overall']}**", "",
         "| # | step | status | duration (s) |", "|---|---|---|---|",
     ]
@@ -140,6 +154,8 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--python", default=sys.executable, help="interpreter used to create the venv (3.11)")
     p.add_argument("--keep", action="store_true", help="keep the clone and venv after the run")
     p.add_argument("--skip-solc-fetch", action="store_true")
+    p.add_argument("--suite-isolation", choices=["host", "auto", "container"], default="host",
+                   help="AMASCA_ISOLATION for the unittest suites (the demo always uses host)")
     a = p.parse_args(argv)
 
     root = Path(tempfile.mkdtemp(prefix="amasca-clean-"))
@@ -156,7 +172,8 @@ def main(argv: list[str] | None = None) -> int:
     r = Runner(env, log_dir)
     report: dict = {"schema": "amasca.clean-clone-check/v1", "started_utc": _now(), "source": a.source,
                     "branch": a.branch, "clone_dir": str(clone), "base_python": a.python,
-                    "platform": platform.platform(), "isolation": "host", "ml": a.ml, "kept": a.keep}
+                    "platform": platform.platform(), "isolation": "host (demo)",
+                    "suite_isolation": a.suite_isolation, "ml": a.ml, "kept": a.keep}
 
     c = r.run("git clone", ["git", "clone", "--branch", a.branch, a.source, str(clone)], root, 1800)
     if c["status"] != "PASS":
@@ -201,6 +218,7 @@ def main(argv: list[str] | None = None) -> int:
         r.run("verification.lock --check", py + ["-m", "verification.lock", "--check"], clone, 600,
               ok_check=lambda out: ("LOCK OK" in out, "no 'LOCK OK' in output"))
         suites = list(CORE_SUITES)
+        r.env = dict(env, AMASCA_ISOLATION=a.suite_isolation)
         for s in suites:
             r.run(f"unittest {s}", py + ["-m", "unittest", "discover", "-s", s], clone, 3600)
         if a.ml:
@@ -212,6 +230,7 @@ def main(argv: list[str] | None = None) -> int:
             r.skip(f"unittest {ML_SUITE}", "needs triage/requirements-ml.txt (pass --ml)")
 
         # Offline verifier demo (docs/reproduction.md section 8), host isolation.
+        r.env = env
         for run_id, recipe, expect in (
             ("clean-demo-faulty", "verification/recipes/reentrancy-faulty.json", "CONFIRMED"),
             ("clean-demo-patched", "verification/recipes/reentrancy-patched.json", "UNCONFIRMED"),
@@ -238,7 +257,7 @@ def main(argv: list[str] | None = None) -> int:
     report["finished_utc"] = _now()
     report["steps"] = r.steps
     if not a.keep:
-        shutil.rmtree(clone, ignore_errors=True)
+        shutil.rmtree(clone, onerror=_force_remove)
         report["clone_removed"] = not clone.exists()
     _write_reports(report, report_dir)
     print(f"overall: {report['overall']}  report: {report_dir / 'clean-clone-report.md'}", flush=True)
