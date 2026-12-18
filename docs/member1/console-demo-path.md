@@ -18,7 +18,7 @@ not this page). Start the console with `python -m app.serve` (http://127.0.0.1:8
 3. **"Replay a recorded run"** (Overview hero). The Audit page opens in replay mode on the newest CONFIRMED
    console run, under the banner "Replay of console-20261218-061226-sb-multiowned-fa". It is a replay, not a
    live run.
-4. **2x** (replay banner). The stage timeline plays at double speed: scan, rank, warm-up, check sequences,
+4. **2x** (replay banner; the Tour asks you to press it). The stage timeline plays at double speed: scan, rank, warm-up, check sequences,
    evidence; the outcome card ends with rank 1 `case:access-control:sb-multiowned:faulty` "Confirmed" (recorded
    as CONFIRMED / PROPERTY_VIOLATION_REPLAYED, in the badge tooltip), model score 0.741 (a ranking prediction, not
    a verdict); ranks 2-5 read "Not tested (unknown)" (no verdict, UNSUPPORTED_TARGET in the tooltip).
@@ -30,8 +30,9 @@ not this page). Start the console with `python -m app.serve` (http://127.0.0.1:8
    The model's own text is under "Model's proposal text (as recorded)".
 6. **Download evidence** (page header). Downloads the run directory as a zip (report, jobs, agent tries,
    verifier evidence, registry).
-7. **Verify registry** (page header). Re-derives the hashes and re-reads the local registry (about 20 s); the
-   result box shows "Registry verification passed" with the record count if it passes. Read the result as
+7. **Verify registry** (page header). Re-derives the hashes and re-reads the local registry (about 20 s). The
+   page scrolls to "Registry records", where the result box shows "Registry verification passed" with the record
+   count if it passes; a short result line also appears next to the button. Read the result as
    shown; it is saved to `report/registry-verify.json`, the run's recorded verification stays unchanged.
 8. **Verification** (sidebar). 23 reference cases, 6 validated, 4 meet the auto criteria now, 12 of 46 variants
    pinned. The "Reference trigger: faulty / patched" column is from re-run `auto-val-20261211b`: each validated

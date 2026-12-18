@@ -74,7 +74,7 @@ function useSteps(enabled: boolean): Step[] {
       title: "Play at 2x",
       path: replayPath,
       target: "replay-speed",
-      body: `The stages play at double speed. Recorded outcome of this run, of ${formatInt(def?.findings)} ranked findings: ${VERDICT_LABELS.CONFIRMED} ${formatInt(vc?.CONFIRMED ?? (vc ? 0 : null))}, ${VERDICT_LABELS.none} ${formatInt(vc?.no_verdict ?? (vc ? 0 : null))}. The model score ranks findings; it is not a verdict.`,
+      body: `Press 2x on the replay bar to play the stages at double speed. Recorded outcome of this run, of ${formatInt(def?.findings)} ranked findings: ${VERDICT_LABELS.CONFIRMED} ${formatInt(vc?.CONFIRMED ?? (vc ? 0 : null))}, ${VERDICT_LABELS.none} ${formatInt(vc?.no_verdict ?? (vc ? 0 : null))}. The model score ranks findings; it is not a verdict.`,
     },
     {
       title: "Run details",

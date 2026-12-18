@@ -130,7 +130,7 @@ function VerdictCounts({ counts }: { counts: Record<string, number> | null | und
     items.push(
       <span key="n" className="inline-flex items-center gap-1.5">
         <VerdictBadge verdict={null} size="sm" />
-        <span className="tabular text-sm text-fg-muted">x {formatInt(counts.no_verdict)} no verdict</span>
+        <span className="tabular text-sm text-fg-muted">x {formatInt(counts.no_verdict)}</span>
       </span>,
     );
   if (!items.length) return <span className="text-sm text-fg-subtle">no rows</span>;
@@ -373,7 +373,9 @@ export default function OverviewPage() {
                 missing={miss("case")}
                 sub={
                   isAvailable(k?.validated_cases)
-                    ? `${formatShare(k?.validated_cases, k?.cases_total)} reviewed or auto-validated`
+                    ? `${formatShare(k?.validated_cases, k?.cases_total)} reviewed or auto-validated${
+                        isAvailable(k?.qualifies_now) ? `; ${formatInt(k!.qualifies_now)} meet the auto criteria now` : ""
+                      }`
                     : undefined
                 }
               />

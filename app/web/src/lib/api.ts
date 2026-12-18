@@ -81,6 +81,8 @@ export interface OverviewKpis {
   scanned: number | null;
   findings: number | null;
   validated_cases: number | null;
+  /** Validated cases whose automated criteria still hold now (same computation as /api/verification kpis). */
+  qualifies_now?: number | null;
   cases_total: number | null;
   verifier_positives: number | null;
   latest_snapshot: string | null;

@@ -209,7 +209,7 @@ function TriggerCell({ c, earlierRun }: { c: VerificationCase; earlierRun: strin
       {c.faulty || c.patched ? (
         <details className="text-xs">
           <summary className="cursor-pointer select-none text-fg-muted hover:text-fg">
-            Earlier run (before review){earlierRun ? <span className="whitespace-nowrap font-mono"> · {earlierRun}</span> : null}
+            Earlier run, before any review{earlierRun ? <span className="whitespace-nowrap"> (case manifest run <span className="font-mono">{earlierRun}</span>)</span> : null}
           </summary>
           <div className="mt-2 grid grid-cols-[56px_1fr] items-center gap-x-2 gap-y-1.5">
             <span className="text-xs font-medium text-fg-muted">faulty</span>
@@ -240,7 +240,7 @@ function AutoCriteriaCell({ c }: { c: VerificationCase }) {
           {typeof av.checked_at === "string" ? ` (checked ${formatDate(av.checked_at, { dateOnly: true })})` : ""}:
         </span>
       ) : (
-        <span className="text-fg-muted">not met:</span>
+        <span className="text-fg-muted">automated criteria not met:</span>
       )}
       {failed.length ? (
         failed.map((f) => (

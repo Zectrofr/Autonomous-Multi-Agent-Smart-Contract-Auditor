@@ -210,16 +210,16 @@ function DatasetContent({ data }: { data: Dataset }) {
         </div>
         <div className="mt-6 grid grid-cols-1 gap-3 border-t border-border pt-4 text-sm text-fg-muted xl:grid-cols-2">
           <FunnelNote
-            label="Scan-set sources with a recorded result"
+            label="Scan-set sources with a status record (scanned or not)"
             value={n(funnel.results)}
             of={n(funnel.scan_set)}
-            hint="results: scan-set sources that have any status record (scanned or not)."
+            hint="results: scan-set sources with any status record. This includes sources that did not compile or scan (see Scan statuses); those have no scan result and are unknown."
           />
           <FunnelNote
-            label="Scan-set sources without a result"
+            label="Scan-set sources with no status record at all"
             value={n(funnel.scan_set_without_result)}
             of={n(funnel.scan_set)}
-            hint="scan_set_without_result: sources in the scan set with no status record at all. Their outcome is unknown."
+            hint="scan_set_without_result: sources in the scan set with no status record. Their outcome is unknown."
           />
         </div>
       </Panel>

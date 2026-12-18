@@ -136,10 +136,38 @@ export default function RunDetailPage() {
             <Button variant="secondary" onClick={() => setReportOpen(true)} disabled={!run}>
               <FileText aria-hidden /> Open report
             </Button>
-            <Button onClick={() => verify.mutate()} disabled={verify.isPending || !run} data-tour="verify-registry">
+            <Button
+              onClick={() => {
+                verify.mutate();
+                // the result is shown in the Registry records panel: take the user there
+                scrollToId("registry-records");
+              }}
+              disabled={verify.isPending || !run}
+              data-tour="verify-registry"
+            >
               {verify.isPending ? <Loader2 className="animate-spin" aria-hidden /> : <ShieldCheck aria-hidden />}
               {verify.isPending ? "Verifying registry" : "Verify registry"}
             </Button>
+            {verify.data ? (
+              <button
+                type="button"
+                role="status"
+                data-testid="verify-header-result"
+                onClick={() => scrollToId("registry-records")}
+                className={cn(
+                  "rounded-md border px-2 py-1 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent",
+                  verify.data.ok === true ? "border-accent/50 text-accent" : "border-dashed border-unknown/70 text-unknown-fg",
+                )}
+              >
+                {verify.data.ok === true
+                  ? `Passed (${formatInt(Array.isArray(verify.data.records) ? verify.data.records.length : null)} record${Array.isArray(verify.data.records) && verify.data.records.length === 1 ? "" : "s"}), see below`
+                  : verify.data.ok === false
+                    ? "Did not pass, see below"
+                    : "No result (unknown), see below"}
+              </button>
+            ) : verify.isError ? (
+              <span role="status" className="text-sm text-unknown-fg">Verification request failed: outcome unknown</span>
+            ) : null}
           </div>
         }
       />
@@ -291,7 +319,15 @@ function ContextPanel({ run }: { run: RunView }) {
         </Field>
         <Field label="Compiler">
           <span className="font-mono">{str(contract.solc) ?? "not available"}</span>
-          {str(contract.solc_from) ? <span className="ml-2 text-fg-subtle">({str(contract.solc_from)})</span> : null}
+          {str(contract.solc_from) ? (
+            <span className="ml-2 text-fg-subtle" title={`recorded as: ${str(contract.solc_from)}`}>
+              {str(contract.solc_from)!.startsWith("recipe pin")
+                ? "· pinned by the case recipe (matched by source sha256)"
+                : str(contract.solc_from) === "default"
+                  ? "· pipeline default"
+                  : `· ${str(contract.solc_from)}`}
+            </span>
+          ) : null}
         </Field>
         <Field label="Written">{formatDate(str(r.written_at))}</Field>
         <Field label="Model provider">
@@ -829,6 +865,7 @@ function RegistryPanel({ runId, verify }: { runId: string; verify: VerifyMutatio
 
   return (
     <Panel
+      id="registry-records"
       title="Registry records"
       icon={ShieldCheck}
       description="Commitments written to the evidence registry for confirmed findings, and the last recorded verification."

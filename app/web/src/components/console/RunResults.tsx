@@ -182,11 +182,14 @@ function FilterChips({
   options,
   value,
   onChange,
+  display,
 }: {
   label: string;
   options: { value: string; count: number }[];
   value: string;
   onChange: (v: string) => void;
+  /** Visible text of a chip (default: its value). */
+  display?: (v: string) => string;
 }) {
   return (
     <div className="flex min-w-0 flex-wrap items-center gap-1.5" role="group" aria-label={`Filter by ${label}`}>
@@ -204,7 +207,7 @@ function FilterChips({
               : "border-border bg-surface-2 text-fg-muted hover:text-fg",
           )}
         >
-          {o.value} <span className="tabular opacity-70">{o.count}</span>
+          {o.value === "all" || !display ? o.value : display(o.value)} <span className="tabular opacity-70">{o.count}</span>
         </button>
       ))}
     </div>
@@ -311,7 +314,13 @@ function FindingsTable({
       filter={
         <div className="flex flex-wrap items-center gap-x-6 gap-y-2">
           <FilterChips label="Category" options={countBy(rows, (r) => r.category ?? "unknown")} value={cat} onChange={setCat} />
-          <FilterChips label="Test status" options={countBy(rows, (r) => testStatusGroup(r.test_status))} value={status} onChange={setStatus} />
+          <FilterChips
+            label="Test status"
+            options={countBy(rows, (r) => testStatusGroup(r.test_status))}
+            value={status}
+            onChange={setStatus}
+            display={(g) => (g === "tested" ? "tested" : `${VERDICT_LABELS.none}: ${g}`)}
+          />
         </div>
       }
       empty={<EmptyState compact title="No findings match the filters" />}

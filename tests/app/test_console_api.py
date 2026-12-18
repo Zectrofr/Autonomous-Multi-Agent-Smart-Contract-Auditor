@@ -467,7 +467,7 @@ class RealArtifactsSmoke(unittest.TestCase):
         self.assertTrue(m["entries"])
         self.assertIsNotNone(m["promoted"]["C1"])
         o = self.client.get("/api/overview").json()
-        self.assertEqual(set(o["kpis"]), {"inventory", "scan_set", "scanned", "findings", "validated_cases",
+        self.assertEqual(set(o["kpis"]), {"inventory", "scan_set", "scanned", "findings", "validated_cases", "qualifies_now",
                                           "cases_total", "verifier_positives", "latest_snapshot", "promoted"})
         for k, v in o["kpis"].items():
             if v is None:
@@ -639,7 +639,8 @@ class UxChecks(EnvCase):
     def test_case_figures_one_source(self):
         ov = self.get("/api/overview")["kpis"]
         vk = self.get("/api/verification")["kpis"]
-        self.assertEqual((vk["validated_cases"], vk["cases_total"]), (ov["validated_cases"], ov["cases_total"]))
+        self.assertEqual((vk["validated_cases"], vk["cases_total"], vk["qualifies_now"]),
+                         (ov["validated_cases"], ov["cases_total"], ov["qualifies_now"]))
         self.assertIsNotNone(vk["validated_cases"])
 
     def test_stage_estimates(self):
