@@ -53,6 +53,9 @@ def _404(what: str):
 def create_app() -> FastAPI:
     app = FastAPI(title="AMASCA Console API", version=__version__, docs_url="/api/docs", redoc_url=None,
                   openapi_url="/api/openapi.json")
+    # a run left in the active-run lock by an earlier server: keep it if its process is alive, else clear the
+    # lock and mark that run interrupted (its unfinished stages are unknown)
+    audit.recover_lock()
 
     @app.get("/api/health")
     def health():

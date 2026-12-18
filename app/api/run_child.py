@@ -26,7 +26,7 @@ CODE_ROOT = Path(__file__).resolve().parents[2]
 if str(CODE_ROOT) not in sys.path:
     sys.path.insert(0, str(CODE_ROOT))
 
-DETAIL_KEYS = ("findings", "scanner_status", "records", "registry_ok", "jobs", "llm_calls", "tokens", "verifier_ms",
+DETAIL_KEYS = ("findings", "scanner_status", "scanner_error", "records", "registry_ok", "jobs", "llm_calls", "tokens", "verifier_ms",
                "model", "warmed", "agent_ms_excl_verifier")
 
 
@@ -124,6 +124,16 @@ def run_real(a: argparse.Namespace, root: Path) -> int:
     return int(R.main(argv))
 
 
+def _release_lock(root: Path, run_id: str) -> None:
+    """Remove artifacts/console-active-run.json when it names this run (the console's one-run guard)."""
+    p = root / "console-active-run.json"
+    try:
+        if json.loads(p.read_text(encoding="utf-8")).get("run_id") == run_id:
+            p.unlink()
+    except (OSError, ValueError, AttributeError):
+        pass
+
+
 def main(argv: Optional[list] = None) -> int:
     ap = argparse.ArgumentParser(prog="python -m app.api.run_child")
     ap.add_argument("--contract", required=True, type=Path)
@@ -151,6 +161,7 @@ def main(argv: Optional[list] = None) -> int:
         code = 2
     finally:
         log.emit({"type": "done", "run_id": a.run_id, "exit_code": code})
+        _release_lock(root, a.run_id)
     return code
 
 

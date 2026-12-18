@@ -442,6 +442,7 @@ function FindingsPanel({
     {
       id: "test",
       header: "Test status",
+      narrowDetail: true,
       accessor: (r) => r.test_status,
       cell: (r) => (
         <div className="flex min-w-[180px] max-w-[260px] flex-col gap-0.5 text-sm 2xl:max-w-[360px]">

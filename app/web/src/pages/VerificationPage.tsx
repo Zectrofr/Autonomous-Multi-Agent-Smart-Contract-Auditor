@@ -340,6 +340,7 @@ function CasesPanel({ data, cases, note }: { data: Verification; cases: Verifica
     {
       id: "variants",
       header: "Pinned",
+      narrowDetail: true,
       title: "Paired variants pinned, of those accepted",
       align: "right",
       accessor: (c) => n(c.variants?.pinned),

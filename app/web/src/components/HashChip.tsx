@@ -62,13 +62,18 @@ export interface HashChipProps {
   noCopy?: boolean;
 }
 
-/** Mono truncated hash / id with a copy button and the full value on hover. */
+/** Mono truncated hash / id with a copy button and the full value on hover; the full value when printed. */
 export function HashChip({ value, label, head = 8, tail = 6, className, noCopy }: HashChipProps) {
   if (!value) return <NotAvailable />;
   return (
+    <>
+    <code className="hidden break-all font-mono text-xs text-fg print:inline">
+      {label ? `${label} ` : ""}
+      {value}
+    </code>
     <span
       className={cn(
-        "inline-flex max-w-full items-center gap-1 rounded-md border border-border bg-surface-2 py-0.5 pl-2 pr-0.5 align-middle",
+        "inline-flex max-w-full items-center gap-1 rounded-md border border-border bg-surface-2 py-0.5 pl-2 pr-0.5 align-middle print:hidden",
         className,
       )}
     >
@@ -80,5 +85,6 @@ export function HashChip({ value, label, head = 8, tail = 6, className, noCopy }
       </SimpleTooltip>
       {noCopy ? <span className="w-1.5" /> : <CopyButton value={value} label={`Copy ${label ?? "value"}`} />}
     </span>
+    </>
   );
 }

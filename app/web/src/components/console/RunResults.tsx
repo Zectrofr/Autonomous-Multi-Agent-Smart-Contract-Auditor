@@ -50,7 +50,7 @@ import {
 } from "@/lib/api";
 import { formatDate, formatInt, formatMs, formatScore } from "@/lib/format";
 import { VERDICT_LABELS } from "@/lib/verdicts";
-import { attemptsOf, findingLines, registryRecordsOf, runDetailOf, runHeadline, testStatusGroup, type Headline } from "@/lib/run";
+import { attemptsOf, findingLines, registryRecordsOf, runDetailOf, runHeadline, scanOutcome, testStatusGroup, type Headline } from "@/lib/run";
 import { cn } from "@/lib/utils";
 import { ResultMeaning } from "@/components/audit/ResultMeaning";
 
@@ -58,7 +58,19 @@ import { ResultMeaning } from "@/components/audit/ResultMeaning";
 /* Verdict headline                                                    */
 /* ------------------------------------------------------------------ */
 
-function headlineText(h: Headline): { title: string; sub: string } {
+function headlineText(h: Headline, scan: ReturnType<typeof scanOutcome>): { title: string; sub: string } {
+  if (h.total === 0 && (scan?.kind === "failed" || scan?.kind === "timeout"))
+    return {
+      title: "Scan did not finish: outcome unknown",
+      sub: `${scan.kind === "timeout" ? "The scanner timed out" : "The contract did not compile or the scanner failed"}${
+        scan.error ? ` (${scan.error.slice(0, 160)})` : ""
+      }. No finding was produced, ranked or tested, so nothing is known about this contract. This is not a negative result.`,
+    };
+  if (h.total === 0)
+    return {
+      title: "No findings from the scanner",
+      sub: "The scanner reported no findings, so nothing was ranked or tested. This is not a safety claim: the scanner's rules do not cover every defect.",
+    };
   if (h.kind === "confirmed")
     return {
       title: `${VERDICT_LABELS.CONFIRMED}: property violation replayed`,
@@ -79,14 +91,16 @@ function VerdictCard({
   rows,
   meta,
   exitCode,
+  scan,
 }: {
   rows: RunRow[];
   meta: { label: string; value: React.ReactNode }[];
   exitCode: number | null | undefined;
+  scan: ReturnType<typeof scanOutcome>;
 }) {
   const reduce = useReducedMotion();
   const h = runHeadline(rows);
-  const t = headlineText(h);
+  const t = headlineText(h, scan);
   const Icon = h.kind === "confirmed" ? ShieldCheck : h.kind === "no-violation" ? Minus : CircleDashed;
   return (
     <motion.section
@@ -613,7 +627,7 @@ export function RunResults({ runId, exitCode }: { runId: string; exitCode?: numb
 
   return (
     <div className="flex flex-col gap-6">
-      <VerdictCard rows={rows} meta={meta} exitCode={exitCode} />
+      <VerdictCard rows={rows} meta={meta} exitCode={exitCode} scan={scanOutcome(report.stages as unknown as { stage: string; [k: string]: unknown }[])} />
       <ResultMeaning
         runId={runId}
         headline={runHeadline(rows)}

@@ -191,7 +191,7 @@ export default function RunsPage() {
     {
       id: "run",
       header: "Run",
-      sortable: false,
+      sortable: true,
       cell: (r) => (
         <div className="flex flex-col gap-0.5">
           <span className="flex flex-wrap items-center gap-2">
@@ -219,7 +219,7 @@ export default function RunsPage() {
     {
       id: "date",
       header: "Written",
-      sortable: false,
+      sortable: true,
       cell: (r) => (
         <div className="flex flex-col whitespace-nowrap">
           <span>{formatDate(r.written_at, { dateOnly: true })}</span>
@@ -257,13 +257,19 @@ export default function RunsPage() {
       id: "duration",
       header: "Stage time",
       align: "right",
-      sortable: false,
+      sortable: true,
       cell: (r) => {
         const problem = stageProblem(r);
         return (
           <div className="flex flex-col items-end gap-1 whitespace-nowrap">
             <span className="tabular">{formatMs(r.stage_ms_total)}</span>
-            {r.console === true && !r.has_report ? <StatusPill status="running" label="in progress" /> : null}
+            {r.console === true && !r.has_report ? (
+              r.interrupted ? (
+                <StatusPill status="cancelled" tone="unknown" label="interrupted: outcome unknown" />
+              ) : (
+                <StatusPill status="running" label="in progress" />
+              )
+            ) : null}
             {problem ? <StatusPill status="failed" label={problem} /> : null}
           </div>
         );
@@ -367,6 +373,13 @@ export default function RunsPage() {
               getRowId={(r) => r.run_id}
               onRowClick={(r) => navigate(`/runs/${encodeURIComponent(r.run_id)}`)}
               caption="Recorded runs"
+              sort={{ id: sort === "stage" ? "duration" : sort, dir }}
+              onSortClick={(id) => {
+                // same state as the Sort control (kept in the URL): same column flips the direction
+                const key = id === "duration" ? "stage" : id;
+                if (key === sort) p.set({ dir: dir === "asc" ? "desc" : "asc" });
+                else p.set({ sort: key, dir: key === "run" ? "asc" : "desc" });
+              }}
               empty={
                 runs.length === 0 ? (
                   <EmptyState

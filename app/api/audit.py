@@ -259,11 +259,126 @@ RUN_STUB: Dict[str, bool] = {}
 CANCELLING: set = set()
 
 
+# ------------------------------------------------------------------------------------------- active-run lock
+# artifacts/console-active-run.json {run_id, pid, started_at, create_time, stub}: written when a run starts and
+# removed when it ends, so the one-run guard and Cancel still know the run after the server restarts. A lock whose
+# process is gone is cleared; that run gets artifacts/<run_id>/console-interrupted.json (a new file, the recorded
+# files stay as written) and its unfinished stages are shown as unknown.
+
+LOCK_NAME = "console-active-run.json"
+INTERRUPTED_NAME = "console-interrupted.json"
+
+
+def lock_path() -> Path:
+    return C.artifacts_root() / LOCK_NAME
+
+
+def read_lock() -> Optional[Dict[str, Any]]:
+    try:
+        d = json.loads(lock_path().read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return None
+    if not isinstance(d, dict) or not C.safe_id(str(d.get("run_id") or "")) or not isinstance(d.get("pid"), int):
+        return None
+    return d
+
+
+def write_lock(run_id: str, pid: int, stub: bool) -> None:
+    ct = None
+    try:
+        import psutil
+        ct = psutil.Process(pid).create_time()
+    except Exception:  # noqa: BLE001 - the process may already be gone; the pid check then decides
+        ct = None
+    body = {"run_id": run_id, "pid": pid, "stub": stub, "create_time": ct,
+            "started_at": _dt.datetime.now(_dt.timezone.utc).isoformat(timespec="seconds")}
+    tmp = lock_path().with_suffix(".tmp")
+    tmp.write_bytes(json.dumps(body, indent=1).encode("utf-8"))
+    os.replace(tmp, lock_path())
+
+
+def clear_lock(run_id: Optional[str] = None) -> None:
+    lk = read_lock()
+    if run_id is not None and lk is not None and lk.get("run_id") != run_id:
+        return
+    try:
+        lock_path().unlink()
+    except OSError:
+        pass
+
+
+def pid_alive(pid: int, create_time: Optional[float] = None) -> bool:
+    """True when the process exists (and, when known, was created at the recorded time: no pid reuse)."""
+    try:
+        import psutil
+        p = psutil.Process(pid)
+        if p.status() == psutil.STATUS_ZOMBIE:
+            return False
+        if isinstance(create_time, (int, float)) and abs(p.create_time() - create_time) > 2.0:
+            return False
+        return True
+    except Exception:  # noqa: BLE001 - NoSuchProcess / AccessDenied on a gone pid
+        return False
+
+
+def mark_interrupted(run_id: str, lock: Dict[str, Any]) -> Optional[Dict[str, Any]]:
+    """Record that a run's process is gone without a done event (server restarted or process killed)."""
+    d = C.artifacts_root() / run_id
+    if not d.is_dir():
+        return None
+    ev_path = d / "console-events.jsonl"
+    if any(e.get("type") == "done" for e in (read_events(ev_path) if ev_path.is_file() else [])):
+        return None
+    body = {"run_id": run_id, "pid": lock.get("pid"), "started_at": lock.get("started_at"), "detected_at": _now(),
+            "unfinished": _unfinished_stages(ev_path),
+            "message": "the run process is gone (the console server restarted or the process was stopped); "
+                       "stages that had not finished have no outcome (unknown)"}
+    p = d / INTERRUPTED_NAME
+    if not p.exists():
+        p.write_bytes(json.dumps(body, indent=1).encode("utf-8"))
+    return body
+
+
+def recover_lock() -> Optional[Dict[str, Any]]:
+    """Startup / lazy check: a lock whose process is gone is cleared and its run marked interrupted.
+    Returns the live lock, or None."""
+    lk = read_lock()
+    if lk is None:
+        if lock_path().exists():
+            clear_lock()
+        return None
+    rid = lk["run_id"]
+    proc = PROCS.get(rid)
+    alive = proc.poll() is None if proc is not None else pid_alive(lk["pid"], lk.get("create_time"))
+    if alive:
+        return lk
+    if proc is None:
+        mark_interrupted(rid, lk)
+    clear_lock(rid)
+    return None
+
+
+def interrupted_events(run_id: str) -> List[Dict[str, Any]]:
+    """The interrupted + done events for a run with console-interrupted.json (empty otherwise)."""
+    p = C.artifacts_root() / run_id / INTERRUPTED_NAME
+    try:
+        m = json.loads(p.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return []
+    t = m.get("detected_at") or _now()
+    return [{"type": "interrupted", "message": m.get("message"), "unfinished": m.get("unfinished") or [], "t": t},
+            {"type": "done", "run_id": run_id, "exit_code": None, "interrupted": True, "t": t}]
+
+
 def active_run() -> Optional[str]:
-    """The run id of a non-stub run started by this server that is still running, else None."""
+    """The run id of a non-stub console run that is still running, else None: a run started by this server
+    process, or one recorded in the active-run lock whose process is still alive (after a server restart)."""
     for rid, proc in list(PROCS.items()):
         if not RUN_STUB.get(rid, False) and proc.poll() is None:
             return rid
+    lk = recover_lock()
+    if lk is not None and not lk.get("stub"):
+        return lk["run_id"]
     return None
 
 
@@ -271,6 +386,34 @@ class ActiveRunError(RuntimeError):
     def __init__(self, run_id: str):
         super().__init__(f"run {run_id} is in progress")
         self.run_id = run_id
+
+
+class _PidProc:
+    """Popen-like handle for a run child known only from the lock file (started before a server restart)."""
+
+    def __init__(self, pid: int, create_time: Optional[float]):
+        self.pid, self.create_time, self.returncode = pid, create_time, None
+
+    def poll(self):
+        if pid_alive(self.pid, self.create_time):
+            return None
+        self.returncode = self.returncode if self.returncode is not None else -1
+        return self.returncode
+
+    def wait(self, timeout=None):
+        t0 = time.monotonic()
+        while self.poll() is None:
+            if timeout is not None and time.monotonic() - t0 > timeout:
+                raise subprocess.TimeoutExpired("run_child", timeout)
+            time.sleep(0.2)
+        return self.returncode
+
+    def kill(self):
+        try:
+            import psutil
+            psutil.Process(self.pid).kill()
+        except Exception:  # noqa: BLE001
+            pass
 
 
 def _kill_tree(proc: subprocess.Popen) -> None:
@@ -295,6 +438,13 @@ def cancel_run(run_id: str) -> Optional[Dict[str, Any]]:
     None when the run is not known to this server; {cancelled: false, reason} when it had already finished."""
     proc = PROCS.get(run_id)
     d = C.artifacts_root() / run_id
+    if proc is None:
+        lk = read_lock()
+        if lk is not None and lk.get("run_id") == run_id:
+            if not pid_alive(lk["pid"], lk.get("create_time")):
+                recover_lock()
+                return {"run_id": run_id, "cancelled": False, "reason": "the run process had already ended"}
+            proc = _PidProc(lk["pid"], lk.get("create_time"))
     if proc is None or not d.is_dir():
         return None
     ev_path = d / "console-events.jsonl"
@@ -306,6 +456,7 @@ def cancel_run(run_id: str) -> Optional[Dict[str, Any]]:
         return _cancel(run_id, proc, ev_path)
     finally:
         CANCELLING.discard(run_id)
+        clear_lock(run_id)
 
 
 def _cancel(run_id: str, proc: subprocess.Popen, ev_path: Path) -> Dict[str, Any]:
@@ -416,6 +567,8 @@ def start_audit(body: Dict[str, Any]) -> Dict[str, Any]:
         log.close()
     PROCS[run_id] = proc
     RUN_STUB[run_id] = req["stub"]
+    if not req["stub"]:
+        write_lock(run_id, proc.pid, False)
     return {"run_id": run_id, "pid": proc.pid, "contract_path": cpath, "stub": req["stub"]}
 
 
@@ -506,6 +659,14 @@ async def event_stream(run_id: str) -> AsyncIterator[str]:
                 seen_attempts.add(name)
                 seen_attempts.add(ev["attempt_id"])
                 out.append(ev)
+        if done is None and not out and run_id not in PROCS and run_id not in CANCELLING:
+            lk = read_lock()
+            if lk is not None and lk.get("run_id") == run_id:
+                recover_lock()
+            extra = interrupted_events(run_id)
+            if extra:
+                out.extend(extra[:-1])
+                done = extra[-1]
         if done is None and not out:
             proc = PROCS.get(run_id)
             if proc is not None and proc.poll() is not None and run_id not in CANCELLING:

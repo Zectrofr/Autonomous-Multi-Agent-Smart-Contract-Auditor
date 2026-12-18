@@ -284,6 +284,8 @@ export interface RunSummary {
   stage_status?: Record<string, string> | null;
   /** From console-request.json: true for a stub-pipeline run; null when not started from the console. */
   stub?: boolean | null;
+  /** A console run whose process was gone without a done event (console-interrupted.json). */
+  interrupted?: boolean;
   [k: string]: unknown;
 }
 
@@ -496,8 +498,10 @@ export type ConsoleEvent =
       execution_status: ExecutionStatus | null;
       reason_code: ReasonCode | null;
     })
-  | (EventBase & { type: "done"; run_id: string; exit_code: number | null; cancelled?: boolean })
+  | (EventBase & { type: "done"; run_id: string; exit_code: number | null; cancelled?: boolean; interrupted?: boolean })
   | (EventBase & { type: "cancelled"; message: string; unfinished?: string[] })
+  /** The run process was gone without a done event (server restart): unfinished stages have no outcome. */
+  | (EventBase & { type: "interrupted"; message: string; unfinished?: string[] })
   | (EventBase & { type: "error"; message: string });
 
 export interface Replay extends Sourced {

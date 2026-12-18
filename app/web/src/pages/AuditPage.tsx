@@ -701,7 +701,10 @@ function LiveRun({
 
   const note = folded.cancelled ? (
     <div role="status" className="mb-4 rounded-md border border-dashed border-unknown/70 bg-unknown/5 px-3 py-2 text-sm text-unknown-fg">
-      Run cancelled from the console. {folded.cancelled.unfinished.length ? `Not finished: ${folded.cancelled.unfinished.join(", ")}. ` : ""}
+      {folded.cancelled.interrupted
+        ? "Run interrupted: its process is gone (the console server restarted or the process was stopped). "
+        : "Run cancelled from the console. "}
+      {folded.cancelled.unfinished.length ? `Not finished: ${folded.cancelled.unfinished.join(", ")}. ` : ""}
       Their outcome is unknown.
     </div>
   ) : stream.status === "reconnecting" ? (
@@ -721,7 +724,7 @@ function LiveRun({
       <div className="flex flex-wrap items-center justify-between gap-3 rounded-card border border-border bg-surface px-5 py-3">
         <div className="flex min-w-0 items-center gap-3">
           <span className={cn("h-2.5 w-2.5 shrink-0 rounded-full", running ? "animate-pulse bg-accent" : stream.status === "done" && !folded.cancelled ? "bg-accent" : "bg-unknown")} aria-hidden />
-          <span className="text-sm text-fg-muted">{stream.status === "reconnecting" ? "Reconnecting…" : running ? "Live run" : folded.cancelled ? "Run cancelled" : stream.status === "done" ? "Run finished" : "Stream ended"}</span>
+          <span className="text-sm text-fg-muted">{stream.status === "reconnecting" ? "Reconnecting…" : running ? "Live run" : folded.cancelled ? (folded.cancelled.interrupted ? "Run interrupted" : "Run cancelled") : stream.status === "done" ? "Run finished" : "Stream ended"}</span>
           <span className="truncate font-mono text-sm text-fg" title={runId}>
             {runId}
           </span>

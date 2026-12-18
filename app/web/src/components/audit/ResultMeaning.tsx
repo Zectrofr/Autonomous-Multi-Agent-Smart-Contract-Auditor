@@ -149,6 +149,13 @@ export function ResultMeaning({
         the finding may still be real; this run did not reproduce it.
       </p>
     );
+  } else if (h.total === 0) {
+    body = (
+      <p className="measure text-base text-fg" data-testid="no-findings-meaning">
+        Nothing was tested in this run: no finding reached the ranking step. The contract is not shown as safe; its outcome is{" "}
+        <Term k="no_verdict">Not tested (unknown)</Term>. See the stage timeline for why (scanner status and notes).
+      </p>
+    );
   } else {
     body = (
       <p className="measure text-base text-fg">

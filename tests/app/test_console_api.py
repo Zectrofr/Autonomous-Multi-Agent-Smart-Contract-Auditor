@@ -767,5 +767,113 @@ class UxChecks(EnvCase):
         self.assertEqual(self.client.post("/api/audit/console-unknown/cancel").status_code, 404)
 
 
+
+class LockChecks(EnvCase):
+    """2.3: the active-run lock lets the one-run guard and Cancel survive a server restart."""
+
+    RID = "console-20261218-120000-lock-test"
+
+    def _run_dir(self, events):
+        d = self.art / self.RID
+        d.mkdir()
+        (d / "console-events.jsonl").write_text(
+            "".join(json.dumps(e) + "\n" for e in events), encoding="utf-8", newline="\n")
+        return d
+
+    def _sleeper(self):
+        p = subprocess.Popen([sys.executable, "-c", "import time; time.sleep(120)"], stdin=subprocess.DEVNULL)
+        self.addCleanup(lambda: (p.poll() is None and p.kill()))
+        return p
+
+    def setUp(self):
+        super().setUp()
+        audit.PROCS.clear()
+        audit.RUN_STUB.clear()
+        os.environ.pop("AMASCA_CONSOLE_STUB", None)
+
+    def test_guard_and_cancel_after_restart(self):
+        d = self._run_dir([{"type": "stage", "stage": "source", "status": "ok", "t": "2026-12-18T12:00:00+00:00",
+                            "offset_ms": 0},
+                           {"type": "stage", "stage": "scan", "status": "running", "t": "2026-12-18T12:00:01+00:00",
+                            "offset_ms": 900}])
+        p = self._sleeper()
+        audit.write_lock(self.RID, p.pid, False)
+        client = TestClient(create_app())                      # a new server process: PROCS is empty
+        self.assertEqual(audit.PROCS, {})
+        self.assertEqual(audit.active_run(), self.RID)
+        self.assertEqual(client.get("/api/preflight").json()["active_run_id"], self.RID)
+        before = sorted(x.name for x in self.art.iterdir())
+        r = client.post("/api/audit", json={"contract_id": "case-a.faulty", "provider": "ollama"})
+        self.assertEqual(r.status_code, 409, r.text[:300])
+        self.assertEqual(r.json()["active_run_id"], self.RID)
+        self.assertEqual(sorted(x.name for x in self.art.iterdir()), before)   # nothing started
+        c = client.post(f"/api/audit/{self.RID}/cancel")
+        self.assertEqual(c.status_code, 200, c.text)
+        body = c.json()
+        self.assertTrue(body["cancelled"], body)
+        self.assertIn("scan", body["unfinished_stages"])
+        self.assertNotIn("source", body["unfinished_stages"])
+        p.wait(timeout=30)
+        self.assertIsNotNone(p.poll())                         # the process was stopped
+        self.assertFalse(audit.lock_path().exists())
+        self.assertIsNone(audit.active_run())
+        lines = [json.loads(x) for x in (d / "console-events.jsonl").read_text(encoding="utf-8").splitlines()]
+        self.assertEqual([lines[-2]["type"], lines[-1]["type"]], ["cancelled", "done"])
+        self.assertIsNone(lines[-1]["exit_code"])
+
+    def test_stale_lock_cleared_on_startup(self):
+        d = self._run_dir([{"type": "stage", "stage": "source", "status": "ok", "t": "2026-12-18T12:00:00+00:00",
+                            "offset_ms": 0},
+                           {"type": "stage", "stage": "scan", "status": "running", "t": "2026-12-18T12:00:01+00:00",
+                            "offset_ms": 900}])
+        recorded = (d / "console-events.jsonl").read_bytes()
+        p = subprocess.Popen([sys.executable, "-c", "pass"], stdin=subprocess.DEVNULL)
+        p.wait(timeout=30)
+        audit.write_lock(self.RID, p.pid, False)
+        client = TestClient(create_app())                      # startup clears the lock of a gone process
+        self.assertFalse(audit.lock_path().exists())
+        self.assertIsNone(audit.active_run())
+        marker = json.loads((d / "console-interrupted.json").read_text(encoding="utf-8"))
+        self.assertIn("scan", marker["unfinished"])
+        self.assertNotIn("source", marker["unfinished"])
+        self.assertEqual((d / "console-events.jsonl").read_bytes(), recorded)   # recorded file unchanged
+        ev = client.get(f"/api/runs/{self.RID}/replay").json()["events"]
+        self.assertEqual([ev[-2]["type"], ev[-1]["type"]], ["interrupted", "done"])
+        self.assertIsNone(ev[-1]["exit_code"])
+        self.assertTrue(ev[-1]["interrupted"])
+        row = next(r for r in client.get("/api/runs").json() if r["run_id"] == self.RID)
+        self.assertTrue(row["interrupted"])
+        stream = client.get(f"/api/audit/{self.RID}/events").text
+        self.assertIn('"type": "interrupted"', stream)
+        self.assertIn('"interrupted": true', stream)
+        # no live process: nothing to cancel
+        self.assertEqual(client.post(f"/api/audit/{self.RID}/cancel").status_code, 404)
+
+    def test_finished_run_with_stale_lock_is_not_marked(self):
+        d = self._run_dir([{"type": "stage", "stage": "source", "status": "ok", "offset_ms": 0},
+                           {"type": "done", "run_id": self.RID, "exit_code": 0, "offset_ms": 5}])
+        p = subprocess.Popen([sys.executable, "-c", "pass"], stdin=subprocess.DEVNULL)
+        p.wait(timeout=30)
+        audit.write_lock(self.RID, p.pid, False)
+        TestClient(create_app())
+        self.assertFalse(audit.lock_path().exists())
+        self.assertFalse((d / "console-interrupted.json").exists())
+
+    def test_child_releases_its_lock(self):
+        from app.api import run_child
+        audit.write_lock(self.RID, os.getpid(), False)
+        run_child._release_lock(self.art, "console-other-run")
+        self.assertTrue(audit.lock_path().exists())            # another run's lock is kept
+        run_child._release_lock(self.art, self.RID)
+        self.assertFalse(audit.lock_path().exists())
+
+    def test_reused_pid_is_not_alive(self):
+        self.assertTrue(audit.pid_alive(os.getpid()))
+        import psutil
+        ct = psutil.Process(os.getpid()).create_time()
+        self.assertTrue(audit.pid_alive(os.getpid(), ct))
+        self.assertFalse(audit.pid_alive(os.getpid(), ct - 3600))   # same pid, other process start time
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -1,7 +1,8 @@
 """Stub pipeline stages for the console tests (AMASCA_CONSOLE_STUB=1): no Docker, no model, no chain.
 
 Real source / features / rank / select / export logic of pipeline.run runs on top of these. The stub scan returns
-two fixed findings; the single job writes two attempt results (a try with no verdict, then a completed try
+two fixed findings (a source with unbalanced braces is reported like a solc failure: scanner status "failed",
+no findings; a source without any function gives zero findings, scanner status ok); the single job writes two attempt results (a try with no verdict, then a completed try
 with UNCONFIRMED / NO_VIOLATION_ESTABLISHED), so every event type of the live stream is exercised. Nothing here
 is ever shown as a real result: the run id and console-child.json carry stub=true.
 """
@@ -38,6 +39,13 @@ class StubStages(RealStages):
     def scan(self, contract, solc, run_dir, seed_targets):
         _pause()
         sid = source_id(contract)
+        text = Path(contract).read_text(encoding="utf-8", errors="replace")
+        if text.count("{") != text.count("}"):
+            return {"status": "failed", "error": "stub compile check: unbalanced braces (the contract does not "
+                    "compile)", "scanner": {"mode": "stub"}, "solc": solc, "internal": [], "shared": []}
+        if "function" not in text:
+            return {"status": "findings", "error": None, "scanner": {"mode": "stub"}, "solc": solc,
+                    "internal": [], "shared": []}
         internal, shared = [], []
         for i, (cat, impact) in enumerate(((STUB_CATEGORY, "High"), ("naming-convention", "Informational"))):
             s = shared_finding(source_id=sid, build="build:stub", path=contract.name, function="f()",
