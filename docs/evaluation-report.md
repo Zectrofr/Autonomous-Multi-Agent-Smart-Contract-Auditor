@@ -157,7 +157,25 @@ for the challenge stratum were not built (**Unresolved**).
 
 ## 4. Single attempt vs bounded revision (P5.3)
 
-P5.3_SECTION
+Source: [p5.3-results.md](results/p5.3-results.md). Pre-registered run `p53-revision-20261218`: 18 tasks (the
+P6.2 faulty targets with their recipe-declared finding) x seeds 7 / 2 / 3; single = max tries 1, revision = up to 3
+tries with the verifier's feedback on the previous try; the same per-task cap (180 s, 24,000 tokens) in both arms.
+108 / 108 jobs, 0 unknown.
+
+| arm | runs | CONFIRMED | rate [95 % Wilson] | generation failure | unknown | tries | tokens |
+|---|---|---|---|---|---|---|---|
+| single (1 try) | 54 | 38 | 0.70 [0.57, 0.81] | 16 | 0 | 54 | 79,966 |
+| revision (up to 3) | 54 | 50 | 0.93 [0.82, 0.97] | 4 | 0 | 81 | 123,970 |
+
+Paired over the same 54 task-seeds: both 38, **revision only 12, single only 0**, neither 4; difference +0.22
+(95 % task bootstrap [0.09, 0.37]); exact McNemar p = 0.0005. 10 of the 12 revision-only pairs are transformed
+variants.
+
+![P5.3](results/plots/p53-success.svg)
+
+Verifier feedback helps at an equal cap. The spend is not equal: revision used 1.55 x the tokens. Tasks are the
+6 accepted families and their variants (test / unassigned), with the finding given, so the scanner and ranker play
+no part here.
 
 ## 5. Other recorded results and ablations
 
@@ -183,7 +201,6 @@ P5.3_SECTION
 - Learned ranking vs random ordering in the four-arm run: no advantage at the primary budget (3 vs 3.02-3.04).
 - Generated recipes: 0 / 28 accepted, so the learning loop received no training-split verifier label.
 - 7B vs 14B: equal CONFIRMED job counts (1 each).
-- NULL_RESULTS_EXTRA
 
 ## 7. Limitations
 
