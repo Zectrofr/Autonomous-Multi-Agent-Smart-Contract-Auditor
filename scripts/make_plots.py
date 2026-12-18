@@ -182,22 +182,28 @@ def plot_p53(res: Path) -> Dict[str, str]:
 
 
 def plot_p63(res: Path) -> Dict[str, str]:
+    """Faulty-side rate per level, call depth and transaction count as two series (columns as written by
+    scripts/tables_extra.p63_tables: side, level, ..., rate (decided), Wilson 95 % (decided))."""
     p = res / "p6.3-results.md"
     if not p.is_file():
         return {}
-    out = {}
+    series: Dict[str, Dict[str, Tuple]] = {}
     for ctx, head, rows in md_tables(p.read_text(encoding="utf-8")):
-        rate_col = next((i for i, h in enumerate(head) if "rate" in h.lower() or "wilson" in h.lower()), None)
-        side_col = next((i for i, h in enumerate(head) if h.lower() == "side"), None)
-        if rate_col is None or not rows:
+        if len(head) < 2 or head[0] != "side" or head[1] not in ("depth", "tx count"):
             continue
-        key = head[0].lower()
-        if key in ("depth", "tx count", "transaction count", "call depth"):
-            rs = [r for r in rows if side_col is None or r[side_col] == "faulty"]
-            out[f"p63-{key.replace(' ', '-')}.svg"] = dot_interval(
-                f"P6.3 violation replayed vs {key} (faulty, 95 % Wilson)", [f"{key} {r[0]}" for r in rs],
-                {"rate": [interval(r[rate_col]) for r in rs]}, 0.0, 1.0, "violation replayed / known runs")
-    return out
+        name = "call depth (1 transaction)" if head[1] == "depth" else "transaction count (depth 1)"
+        r_i = head.index("rate (decided)")
+        w_i = head.index("Wilson 95 % (decided)")
+        for r in rows:
+            if r[0] == "faulty":
+                series.setdefault(name, {})[r[1]] = interval(f"{r[r_i]} {r[w_i]}")
+    if not series:
+        return {}
+    levels = sorted({lv for v in series.values() for lv in v}, key=float)
+    return {"p63-depth-tx.svg": dot_interval(
+        "P6.3 violation replayed, faulty side (95 % Wilson, n = 3 per level)", [f"level {lv}" for lv in levels],
+        {k: [v.get(lv, (None, None, None)) for lv in levels] for k, v in series.items()}, 0.0, 1.0,
+        "violation replayed / decided runs")}
 
 
 def main(argv=None) -> int:

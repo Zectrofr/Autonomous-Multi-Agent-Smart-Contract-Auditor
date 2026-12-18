@@ -132,7 +132,28 @@ matched each other and the recorded replays, and both violated the property. Tab
 
 ## 3. Challenge stratum: depth and transaction count (P6.3)
 
-P6.3_SECTION
+Source: [p6.3-results.md](results/p6.3-results.md). Run `p63-challenge-20261218`: one defect family
+(unguarded owner change, property ACCESS-INTEGRITY-02), 5 cells built so that call depth (delegatecall hops, one
+transaction) and transaction count (time-gated stages, depth 1) vary separately; faulty and patched side; seeds
+7 / 2 / 3; the P6.2 per-job budget. 30 / 30 jobs, 0 unknown.
+
+Success = **violation replayed** (valid manifest, every fresh replay violated). The cases are UNREVIEWED, so every
+attempt stays UNCONFIRMED (EVIDENCE_INCOMPLETE); none is CONFIRMED.
+
+| varied (faulty side) | 1 | 2 | 3 |
+|---|---|---|---|
+| call depth, 1 transaction | 3 / 3 [0.44, 1.00] | 2 / 3 [0.21, 0.94] | 0 / 3 [0.00, 0.56] |
+| transaction count, depth 1 | 3 / 3 [0.44, 1.00] | 3 / 3 [0.44, 1.00] | 3 / 3 [0.44, 1.00] |
+
+Patched side: 0 / 15 violation replayed. Failure profile: all 4 faulty non-successes are COMPLETED / UNCONFIRMED /
+NO_VIOLATION_ESTABLISHED (the check sequence ran but did not reach the owner change through the delegatecall
+chain); no build, environment, timeout or policy failure.
+
+![P6.3](results/plots/p63-depth-tx.svg)
+
+Within this family, model and budget, success falls with call depth and not with transaction count up to 3. With
+n = 3 per cell the intervals are wide; this is a failure profile, not a general horizon. Other property families
+for the challenge stratum were not built (**Unresolved**).
 
 ## 4. Single attempt vs bounded revision (P5.3)
 
