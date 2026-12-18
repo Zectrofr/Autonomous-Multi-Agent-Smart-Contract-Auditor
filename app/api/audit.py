@@ -57,6 +57,8 @@ def demo_contracts(ctx: Optional[Ctx] = None) -> List[Dict[str, Any]]:
     man = ctx.load(cd / "manifest.json") if (cd / "manifest.json").is_file() else None
     ref = {c.get("case_id"): c for c in (man or {}).get("cases") or []}
     man_run = (man or {}).get("run_id")
+    from .readers import reference_rerun
+    rr = reference_rerun(ctx)
     out: List[Dict[str, Any]] = []
     for cp in sorted(glob.glob(str(cd / "*" / "case.json"))):
         try:
@@ -81,6 +83,11 @@ def demo_contracts(ctx: Optional[Ctx] = None) -> List[Dict[str, Any]]:
                         "class": case.get("class"), "review_status": st,
                         "path": sol.relative_to(C.repo_root()).as_posix(), "sha256": _sha256(sol),
                         "bytes": sol.stat().st_size,
+                        "description": case.get("description"),
+                        "reference_rerun": _rerun_side(rr, cid, side),
+                        "earlier_run": None if not man_run else {
+                            "run_id": man_run, "verdict": o.get("verdict"),
+                            "execution_status": o.get("execution_status"), "reason_code": o.get("reason_code")},
                         "expected_note": f"{case.get('description')}. Case review: {st}. {ref_txt}."})
     for sol in sorted((C.repo_root() / "docs" / "demo").glob("*.sol")):
         out.append({"id": f"demo-{sol.stem}", "label": f"{sol.stem} (docs/demo)", "case_id": None, "side": None,
@@ -90,6 +97,21 @@ def demo_contracts(ctx: Optional[Ctx] = None) -> List[Dict[str, Any]]:
     # sb-multiowned first (the main demo case), otherwise as listed
     out.sort(key=lambda d: (0 if d.get("case_id") == "sb-multiowned" else 1 if d["case_id"] is None else 2))
     return out
+
+
+def _rerun_side(rr: Optional[Dict[str, Any]], case_id: str, side: str) -> Optional[Dict[str, Any]]:
+    """This fixture's outcome in the newest reference re-run (same source as /api/verification):
+    {run_id, in_rerun, targets, counts{verdict or execution_status: n}}. in_rerun false when the case / side
+    is not in that re-run; None when no re-run file exists."""
+    if rr is None:
+        return None
+    recs = (rr["by_case"].get(case_id) or {}).get(side) or []
+    counts: Dict[str, int] = {}
+    for r in recs:
+        k = r.get("verdict") or r.get("execution_status") or "unknown"
+        counts[k] = counts.get(k, 0) + 1
+    return {"run_id": rr.get("run_id"), "in_rerun": bool(recs), "targets": len(recs), "counts": counts,
+            "target_names": [r.get("target") for r in recs]}
 
 
 def models_available() -> Dict[str, Any]:
@@ -195,6 +217,127 @@ def preflight(provider: str, model: Optional[str]) -> List[Dict[str, str]]:
     return missing
 
 
+def check_foundry() -> Optional[str]:
+    """None when forge and anvil are on the PATH the pipeline child gets (foundry bin added), else why not."""
+    import shutil
+    path = C.child_env().get("PATH")
+    absent = [t for t in ("forge", "anvil") if shutil.which(t, path=path) is None]
+    if absent:
+        return " and ".join(absent) + " not found on PATH (install foundry; ~/.foundry/bin is added)"
+    return None
+
+
+def service_status(model: Optional[str] = None) -> Dict[str, Any]:
+    """GET /api/preflight: the same checks as POST /api/audit, each {ok: true|false|null, detail}.
+    ok null = not checked / not needed (unknown), never shown as a failure or a pass."""
+    from concurrent.futures import ThreadPoolExecutor
+    from pipeline import run as R
+    model = model or R.DEFAULT_OLLAMA_MODEL
+    host = _ollama_host()
+    needs_docker = os.environ.get("AMASCA_ISOLATION", "auto").strip().lower() != "host"
+    with ThreadPoolExecutor(max_workers=3) as ex:
+        f_o = ex.submit(check_ollama, model)
+        f_d = ex.submit(check_docker) if needs_docker else None
+        f_f = ex.submit(check_foundry)
+        why_o, why_d, why_f = f_o.result(), (f_d.result() if f_d else None), f_f.result()
+    return {
+        "ollama": {"ok": why_o is None, "model": model, "host": host,
+                   "detail": why_o or f"answers at {host}; model {model} is installed"},
+        "docker": ({"ok": why_d is None, "detail": why_d or "Docker engine answers"} if needs_docker else
+                   {"ok": None, "detail": "not checked: AMASCA_ISOLATION=host (runs without containers)"}),
+        "foundry": {"ok": why_f is None, "detail": why_f or "forge and anvil found on PATH"},
+        "checked_at": _dt.datetime.now(_dt.timezone.utc).isoformat(timespec="seconds"),
+        "stub": os.environ.get("AMASCA_CONSOLE_STUB") == "1",
+        "active_run_id": active_run(),
+        "note": "same checks as POST /api/audit (foundry is checked here only); ok null = not checked",
+        "sources": [host + "/api/tags", "docker info", "PATH (forge, anvil)"], "missing": []}
+
+
+# run_id -> stub flag of runs started by this server process
+RUN_STUB: Dict[str, bool] = {}
+# runs being cancelled: the event stream waits for the cancelled / done events instead of reporting a crash
+CANCELLING: set = set()
+
+
+def active_run() -> Optional[str]:
+    """The run id of a non-stub run started by this server that is still running, else None."""
+    for rid, proc in list(PROCS.items()):
+        if not RUN_STUB.get(rid, False) and proc.poll() is None:
+            return rid
+    return None
+
+
+class ActiveRunError(RuntimeError):
+    def __init__(self, run_id: str):
+        super().__init__(f"run {run_id} is in progress")
+        self.run_id = run_id
+
+
+def _kill_tree(proc: subprocess.Popen) -> None:
+    if os.name == "nt":
+        subprocess.run(["taskkill", "/T", "/F", "/PID", str(proc.pid)], capture_output=True,
+                       stdin=subprocess.DEVNULL, timeout=60)
+    else:
+        import signal
+        try:
+            os.killpg(proc.pid, signal.SIGKILL)
+        except OSError:
+            pass
+    try:
+        proc.wait(timeout=30)
+    except subprocess.TimeoutExpired:
+        proc.kill()
+
+
+def cancel_run(run_id: str) -> Optional[Dict[str, Any]]:
+    """Stop the child process tree of a console run started by this server, then append a `cancelled` event
+    and a `done` event (exit_code null). Stages that had not finished stay without an outcome (unknown).
+    None when the run is not known to this server; {cancelled: false, reason} when it had already finished."""
+    proc = PROCS.get(run_id)
+    d = C.artifacts_root() / run_id
+    if proc is None or not d.is_dir():
+        return None
+    ev_path = d / "console-events.jsonl"
+    if proc.poll() is not None:
+        return {"run_id": run_id, "cancelled": False, "reason": f"the run had already ended (exit code "
+                f"{proc.returncode})"}
+    CANCELLING.add(run_id)
+    try:
+        return _cancel(run_id, proc, ev_path)
+    finally:
+        CANCELLING.discard(run_id)
+
+
+def _cancel(run_id: str, proc: subprocess.Popen, ev_path: Path) -> Dict[str, Any]:
+    _kill_tree(proc)
+    first = read_events(ev_path)[:1] if ev_path.is_file() else []
+    off = None
+    if first and first[0].get("t"):
+        try:
+            start = _dt.datetime.fromisoformat(first[0]["t"]).timestamp()
+            off = max(0, int((time.time() - start) * 1000) + int(first[0].get("offset_ms") or 0))
+        except ValueError:
+            off = None
+    # the child may have written done itself just before it was stopped
+    if any(e.get("type") == "done" for e in (read_events(ev_path) if ev_path.is_file() else [])):
+        return {"run_id": run_id, "cancelled": False, "reason": "the run ended before it could be stopped"}
+    unfinished = _unfinished_stages(ev_path)
+    with open(ev_path, "a", encoding="utf-8", newline="\n") as fh:
+        for ev in ({"type": "cancelled", "message": "cancelled from the console; stages that had not finished "
+                    "have no outcome (unknown)", "unfinished": unfinished},
+                   {"type": "done", "run_id": run_id, "exit_code": None, "cancelled": True}):
+            ev = {**ev, "t": _now(), **({"offset_ms": off} if off is not None else {})}
+            fh.write(json.dumps(ev, ensure_ascii=False) + "\n")
+    return {"run_id": run_id, "cancelled": True, "unfinished_stages": unfinished, "exit_code": proc.returncode}
+
+
+def _unfinished_stages(ev_path: Path) -> List[str]:
+    from pipeline import run as R
+    done = {e.get("stage") for e in (read_events(ev_path) if ev_path.is_file() else [])
+            if e.get("type") == "stage" and e.get("status") not in (None, "running")}
+    return [s for s in R.STAGES if s not in done]
+
+
 def start_audit(body: Dict[str, Any]) -> Dict[str, Any]:
     provider = body.get("provider") or "ollama"
     from pipeline import run as R
@@ -215,6 +358,10 @@ def start_audit(body: Dict[str, Any]) -> Dict[str, Any]:
         raise InputError("give exactly one of contract_id or source_text")
     if cid and cid not in {d["id"] for d in demo_contracts()}:
         raise InputError(f"unknown contract_id {cid!r}; pick one from /api/demo-contracts")
+    stub_run = os.environ.get("AMASCA_CONSOLE_STUB") == "1"
+    busy = active_run()
+    if busy and not stub_run:
+        raise ActiveRunError(busy)
     missing = preflight(provider, model)
     if missing:
         raise PreflightError(missing)
@@ -268,6 +415,7 @@ def start_audit(body: Dict[str, Any]) -> Dict[str, Any]:
     finally:
         log.close()
     PROCS[run_id] = proc
+    RUN_STUB[run_id] = req["stub"]
     return {"run_id": run_id, "pid": proc.pid, "contract_path": cpath, "stub": req["stub"]}
 
 
@@ -360,7 +508,7 @@ async def event_stream(run_id: str) -> AsyncIterator[str]:
                 out.append(ev)
         if done is None and not out:
             proc = PROCS.get(run_id)
-            if proc is not None and proc.poll() is not None:
+            if proc is not None and proc.poll() is not None and run_id not in CANCELLING:
                 exited_polls += 1
                 if exited_polls >= 4:
                     # the child exited without writing done (crash / killed): the outcome is unknown

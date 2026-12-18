@@ -1,5 +1,5 @@
 import * as React from "react";
-import { useSearchParams } from "react-router-dom";
+import { Link, useSearchParams } from "react-router-dom";
 import {
   ClipboardPaste,
   FastForward,
@@ -14,6 +14,7 @@ import {
   Radio,
   RotateCcw,
   ScanSearch,
+  Square,
   TriangleAlert,
   Upload,
 } from "lucide-react";
@@ -22,12 +23,16 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { AttemptList, ElapsedClock, StageTimeline } from "@/components/console/StageTimeline";
 import { RunResults } from "@/components/console/RunResults";
 import {
   ApiError,
+  apiErrorBody,
   useAvailableModels,
+  useCancelAudit,
+  usePreflight,
   useDemoContracts,
   useEventStream,
   useReplay,
@@ -42,7 +47,7 @@ import {
   type RunSummary,
 } from "@/lib/api";
 import { formatBytes, formatDate, formatInt, formatMs } from "@/lib/format";
-import { foldEvents, modelChoicesOf, defaultReplayRun } from "@/lib/run";
+import { foldEvents, modelChoicesOf, defaultReplayRun, earlierRunNote, rerunLine } from "@/lib/run";
 import { cn } from "@/lib/utils";
 
 type Mode = "audit" | "replay";
@@ -121,7 +126,9 @@ function DemoList({ demos, value, onChange }: { demos: DemoContract[]; value: st
     <div role="radiogroup" aria-label="Demo contracts" className="flex max-h-[340px] flex-col gap-2 overflow-y-auto pr-1">
       {demos.map((d) => {
         const sel = d.id === value;
-        const extra = d;
+        const line = rerunLine(d);
+        const earlier = earlierRunNote(d);
+        const second = line ?? d.expected_note ?? d.path;
         return (
           <button
             key={d.id}
@@ -129,6 +136,7 @@ function DemoList({ demos, value, onChange }: { demos: DemoContract[]; value: st
             role="radio"
             aria-checked={sel}
             onClick={() => onChange(d.id)}
+            title={[d.path, line, earlier].filter(Boolean).join("\n")}
             className={cn(
               "flex min-w-0 flex-col gap-1 rounded-md border px-3 py-2 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent",
               sel ? "border-accent/60 bg-accent/10" : "border-border bg-surface-2/50 hover:bg-surface-3",
@@ -136,17 +144,18 @@ function DemoList({ demos, value, onChange }: { demos: DemoContract[]; value: st
           >
             <span className="flex min-w-0 items-center justify-between gap-2">
               <span className={cn("truncate text-sm font-semibold", sel ? "text-accent" : "text-fg")}>{d.label}</span>
-              {extra.class ? <span className="shrink-0 rounded-sm bg-surface-3 px-1.5 text-xs text-fg-muted">{extra.class}</span> : null}
+              {d.class ? <span className="shrink-0 rounded-sm bg-surface-3 px-1.5 text-xs text-fg-muted">{d.class}</span> : null}
             </span>
-            <span className="truncate font-mono text-xs text-fg-subtle" title={d.path}>
-              {d.path}
-            </span>
-            {sel && d.expected_note ? (
-              <span className="mt-1 text-xs leading-5 text-fg-muted">
-                <span className="font-semibold text-fg-subtle">Expected (from the case record): </span>
-                {d.expected_note}
+            <span className="flex min-w-0 items-baseline gap-2 text-xs">
+              <span className={cn("min-w-0 truncate", line && line !== "Not in latest rerun" ? "text-fg-muted" : "text-fg-subtle")} data-testid="demo-rerun-line">
+                {second}
               </span>
-            ) : null}
+              {earlier ? (
+                <span className="shrink-0 rounded-sm border border-border px-1 text-xs leading-4 text-fg-subtle" aria-label={earlier}>
+                  earlier run
+                </span>
+              ) : null}
+            </span>
           </button>
         );
       })}
@@ -166,6 +175,7 @@ function AuditInput({
   const demos = useDemoContracts();
   const avail = useAvailableModels();
   const start = useStartAudit();
+  const preflight = usePreflight();
   const models = modelChoicesOf(avail.data);
   const [s, setS] = React.useState<InputState>({
     tab: "demo",
@@ -200,7 +210,10 @@ function AuditInput({
   const topKValid = Number.isInteger(topK) && topK >= 1 && topK <= 50;
   const sourceReady =
     s.tab === "demo" ? !!s.demoId : s.tab === "file" ? !!s.file : s.pasteText.trim().length > 0 && /\.sol$/i.test(s.pasteName);
-  const canRun = sourceReady && topKValid && !!s.provider && !busy && !start.isPending;
+  // 409 from POST /api/audit, or a run this server reports as active: one real run at a time.
+  const conflict = start.error instanceof ApiError && start.error.status === 409 ? apiErrorBody<{ active_run_id?: string }>(start.error) : null;
+  const activeRunId = conflict?.active_run_id ?? preflight.data?.active_run_id ?? null;
+  const canRun = sourceReady && topKValid && !!s.provider && !busy && !start.isPending && !activeRunId;
 
   const run = () => {
     const req: AuditRequest = { top_k: topK, provider: s.provider, model: s.model };
@@ -231,7 +244,7 @@ function AuditInput({
           }
         })()
       : null;
-  const startError = unavailable
+  const startError = unavailable || conflict
     ? null
     : start.error
     ? start.error instanceof ApiError
@@ -369,6 +382,17 @@ function AuditInput({
         <p className="help-text measure text-sm text-fg-muted">
           Starts the real pipeline on this machine (scanner, ranking model, generation model, verifier). A run can take several minutes.
         </p>
+        {activeRunId && !busy ? (
+          <div role="status" className="flex flex-col gap-1 rounded-md border border-accent/40 bg-accent/5 px-4 py-3" data-testid="run-in-progress">
+            <p className="text-base font-semibold text-fg">A run is in progress</p>
+            <p className="text-sm text-fg-muted">
+              One run at a time.{" "}
+              <Link to={`/audit?run=${encodeURIComponent(activeRunId)}`} className="font-mono text-accent underline-offset-2 hover:underline">
+                Open {activeRunId}
+              </Link>
+            </p>
+          </div>
+        ) : null}
         {unavailable ? (
           <div role="alert" className="flex flex-col gap-3 rounded-md border border-dashed border-unknown/60 bg-unknown/5 px-4 py-3">
             <p className="flex items-start gap-2 text-base font-semibold text-unknown-fg">
@@ -579,10 +603,17 @@ function LiveRun({
   React.useEffect(() => {
     if (!running && frozen === null && stream.status !== "idle") setFrozen(Date.now() - startWall);
   }, [running]); // eslint-disable-line react-hooks/exhaustive-deps
+  const cancel = useCancelAudit();
+  const [confirmOpen, setConfirmOpen] = React.useState(false);
   const lastOffset = folded.done?.offset ?? null;
   const elapsed = frozen !== null ? (lastOffset ?? frozen) : clock;
 
-  const note =
+  const note = folded.cancelled ? (
+    <div role="status" className="mb-4 rounded-md border border-dashed border-unknown/70 bg-unknown/5 px-3 py-2 text-sm text-unknown-fg">
+      Run cancelled from the console. {folded.cancelled.unfinished.length ? `Not finished: ${folded.cancelled.unfinished.join(", ")}. ` : ""}
+      Their outcome is unknown.
+    </div>
+  ) :
     stream.status === "error" ? (
       <div role="alert" className="mb-4 rounded-md border border-dashed border-unknown/70 bg-unknown/5 px-3 py-2 text-sm text-unknown-fg">
         {stream.error ?? "The event stream closed before the run reported completion."} The outcome is unknown.
@@ -593,18 +624,59 @@ function LiveRun({
     <>
       <div className="flex flex-wrap items-center justify-between gap-3 rounded-card border border-border bg-surface px-5 py-3">
         <div className="flex min-w-0 items-center gap-3">
-          <span className={cn("h-2.5 w-2.5 shrink-0 rounded-full", running ? "animate-pulse bg-accent" : stream.status === "done" ? "bg-accent" : "bg-unknown")} aria-hidden />
-          <span className="text-sm text-fg-muted">{running ? "Live run" : stream.status === "done" ? "Run finished" : "Stream ended"}</span>
+          <span className={cn("h-2.5 w-2.5 shrink-0 rounded-full", running ? "animate-pulse bg-accent" : stream.status === "done" && !folded.cancelled ? "bg-accent" : "bg-unknown")} aria-hidden />
+          <span className="text-sm text-fg-muted">{running ? "Live run" : folded.cancelled ? "Run cancelled" : stream.status === "done" ? "Run finished" : "Stream ended"}</span>
           <span className="truncate font-mono text-sm text-fg" title={runId}>
             {runId}
           </span>
           {stub ? <StubMarker /> : null}
         </div>
-        <Button size="sm" variant="ghost" onClick={onReset} disabled={running}>
-          <RotateCcw aria-hidden />
-          New audit
-        </Button>
+        <div className="flex items-center gap-2">
+          {running ? (
+            <Button size="sm" variant="outline" onClick={() => setConfirmOpen(true)} disabled={cancel.isPending}>
+              {cancel.isPending ? <Loader2 className="animate-spin" aria-hidden /> : <Square aria-hidden />}
+              {cancel.isPending ? "Stopping" : "Cancel run"}
+            </Button>
+          ) : null}
+          <Button size="sm" variant="ghost" onClick={onReset} disabled={running}>
+            <RotateCcw aria-hidden />
+            New audit
+          </Button>
+        </div>
       </div>
+      <Dialog open={confirmOpen} onOpenChange={setConfirmOpen}>
+        <DialogContent className="max-w-lg">
+          <DialogHeader>
+            <DialogTitle>Cancel this run?</DialogTitle>
+            <DialogDescription>
+              Stops the pipeline process for <span className="font-mono">{runId}</span>. Stages that have not finished get no
+              outcome: they are shown as unknown, not as failed or negative. Files already written stay on disk.
+            </DialogDescription>
+          </DialogHeader>
+          <DialogFooter>
+            <Button variant="ghost" onClick={() => setConfirmOpen(false)}>
+              Keep running
+            </Button>
+            <Button
+              variant="secondary"
+              onClick={() => {
+                setConfirmOpen(false);
+                cancel.mutate(runId);
+              }}
+            >
+              <Square aria-hidden />
+              Cancel run
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+      {cancel.isError ? (
+        <p role="alert" className="text-sm text-unknown-fg">
+          Could not cancel: {apiErrorBody(cancel.error)?.error ?? cancel.error.message}
+        </p>
+      ) : cancel.data && !cancel.data.cancelled ? (
+        <p role="status" className="text-sm text-fg-muted">Not cancelled: {cancel.data.reason}</p>
+      ) : null}
       <ProgressColumn folded={folded} elapsedMs={elapsed} streamNote={note} />
     </>
   );

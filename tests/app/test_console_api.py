@@ -36,7 +36,7 @@ class EnvCase(unittest.TestCase):
     build = True
 
     def setUp(self):
-        self.tmp = tempfile.TemporaryDirectory()
+        self.tmp = tempfile.TemporaryDirectory(ignore_cleanup_errors=True)  # Windows: a child log may close late
         base = Path(self.tmp.name)
         self.repo = base / "repo"
         self.art = base / "artifacts"
@@ -603,6 +603,138 @@ class PolishChecks(EnvCase):
         os.environ.pop("AMASCA_CONSOLE_STUB", None)
         r = self.client.post("/api/audit", json={"contract_id": "nope", "provider": "ollama"})
         self.assertEqual(r.status_code, 400)
+
+
+class UxChecks(EnvCase):
+    """Console UX pass: demo cards read the reference re-run, GET /api/preflight, one run at a time, cancel."""
+
+    _rerun = PolishChecks._rerun
+
+    def tearDown(self):
+        for p in audit.PROCS.values():
+            if p.poll() is None:
+                p.kill()
+            p.wait(timeout=30)
+        audit.PROCS.clear()
+        audit.RUN_STUB.clear()
+        super().tearDown()
+
+    def test_demo_contracts_read_reference_rerun(self):
+        self._rerun("auto-val-new", ["case-a"], 1_800_000_000)
+        demos = {d["id"]: d for d in self.get("/api/demo-contracts")}
+        f = demos["case-a.faulty"]["reference_rerun"]
+        self.assertEqual((f["run_id"], f["in_rerun"], f["targets"], f["counts"]),
+                         ("auto-val-new", True, 3, {"CONFIRMED": 3}))
+        p = demos["case-a.patched"]["reference_rerun"]
+        self.assertEqual(p["counts"], {"UNCONFIRMED": 3})
+        # same figures as the Verification page
+        v = {c["case_id"]: c for c in self.get("/api/verification")["cases"]}["case-a"]["rerun"]
+        self.assertEqual(len(v["faulty"]), f["targets"])
+        others = [d for d in demos.values() if d.get("case_id") and d["case_id"] != "case-a"]
+        for d in others:                                   # not in the re-run: no outcome, not a negative
+            self.assertFalse(d["reference_rerun"]["in_rerun"])
+            self.assertEqual(d["reference_rerun"]["counts"], {})
+        self.assertIn("run_id", demos["case-a.faulty"]["earlier_run"])
+
+    def test_case_figures_one_source(self):
+        ov = self.get("/api/overview")["kpis"]
+        vk = self.get("/api/verification")["kpis"]
+        self.assertEqual((vk["validated_cases"], vk["cases_total"]), (ov["validated_cases"], ov["cases_total"]))
+        self.assertIsNotNone(vk["validated_cases"])
+
+    def test_demo_contracts_without_rerun(self):
+        for d in self.get("/api/demo-contracts"):
+            if d.get("case_id"):
+                self.assertIsNone(d["reference_rerun"])    # no re-run file: unknown
+
+    def _patched_checks(self, ollama, docker, foundry):
+        saved = (audit.check_ollama, audit.check_docker, audit.check_foundry)
+        audit.check_ollama = lambda model, timeout_s=4.0: ollama
+        audit.check_docker = lambda timeout_s=15.0: docker
+        audit.check_foundry = lambda: foundry
+        return saved
+
+    def test_preflight_endpoint(self):
+        saved = self._patched_checks("Ollama is not reachable at http://localhost:1", None, None)
+        old_iso = os.environ.get("AMASCA_ISOLATION")
+        try:
+            pf = self.get("/api/preflight")
+            self.assertIs(pf["ollama"]["ok"], False)
+            self.assertIn("not reachable", pf["ollama"]["detail"])
+            self.assertIs(pf["docker"]["ok"], True)
+            self.assertIs(pf["foundry"]["ok"], True)
+            self.assertIsNone(pf["active_run_id"])
+            pf = self.get("/api/preflight?model=qwen2.5-coder:7b")
+            self.assertEqual(pf["ollama"]["model"], "qwen2.5-coder:7b")
+            os.environ["AMASCA_ISOLATION"] = "host"           # Docker not needed: not checked (null), not a failure
+            pf = self.get("/api/preflight")
+            self.assertIsNone(pf["docker"]["ok"])
+            audit.check_foundry = lambda: "forge and anvil not found on PATH"
+            self.assertIs(self.get("/api/preflight")["foundry"]["ok"], False)
+            self.get("/api/preflight?model=bad%20name!", status=400)
+        finally:
+            audit.check_ollama, audit.check_docker, audit.check_foundry = saved
+            if old_iso is None:
+                os.environ.pop("AMASCA_ISOLATION", None)
+            else:
+                os.environ["AMASCA_ISOLATION"] = old_iso
+
+    def test_foundry_check_real(self):
+        r = audit.check_foundry()
+        self.assertTrue(r is None or "not found" in r)
+
+    def test_one_run_at_a_time(self):
+        class Running:
+            pid, returncode = 0, None
+            def poll(self): return None
+            def kill(self): pass
+            def wait(self, timeout=None): return 0
+        audit.PROCS["console-busy"] = Running()
+        audit.RUN_STUB["console-busy"] = False
+        os.environ.pop("AMASCA_CONSOLE_STUB", None)
+        dirs_before = sorted(p.name for p in self.art.iterdir())
+        r = self.client.post("/api/audit", json={"contract_id": "case-a.faulty", "provider": "ollama"})
+        self.assertEqual(r.status_code, 409, r.text[:300])
+        self.assertEqual(r.json()["active_run_id"], "console-busy")
+        self.assertIn("in progress", r.json()["error"])
+        self.assertEqual(sorted(p.name for p in self.art.iterdir()), dirs_before)
+        self.assertEqual(audit.active_run(), "console-busy")
+        audit.RUN_STUB["console-busy"] = True                # a stub run does not block
+        self.assertIsNone(audit.active_run())
+        del audit.PROCS["console-busy"]
+
+    def test_cancel_stub_run(self):
+        import time
+        os.environ["AMASCA_CONSOLE_STUB"] = "1"
+        os.environ["AMASCA_CONSOLE_STUB_DELAY"] = "3"
+        r = self.client.post("/api/audit", json={"contract_id": "case-a.faulty", "top_k": 3})
+        self.assertEqual(r.status_code, 200, r.text)
+        rid = r.json()["run_id"]
+        ev = self.art / rid / "console-events.jsonl"
+        t0 = time.monotonic()
+        while time.monotonic() - t0 < 120 and not (ev.is_file() and ev.read_text(encoding="utf-8").strip()):
+            time.sleep(0.2)
+        res = self.client.post(f"/api/audit/{rid}/cancel")
+        self.assertEqual(res.status_code, 200, res.text)
+        body = res.json()
+        self.assertTrue(body["cancelled"], body)
+        self.assertTrue(body["unfinished_stages"])
+        self.assertIsNot(audit.PROCS[rid].poll(), None)        # the child is stopped
+        lines = [json.loads(x) for x in ev.read_text(encoding="utf-8").splitlines() if x.strip()]
+        self.assertEqual(lines[-1]["type"], "done")
+        self.assertIsNone(lines[-1]["exit_code"])              # no exit code: outcome unknown, not a failure
+        self.assertEqual(lines[-2]["type"], "cancelled")
+        self.assertEqual(lines[-2]["unfinished"], body["unfinished_stages"])
+        finals = {e["stage"]: e["status"] for e in lines if e["type"] == "stage" and e["status"] != "running"}
+        for st in body["unfinished_stages"]:                  # unfinished stages get no status at all
+            self.assertNotIn(st, finals)
+        # the stream replays to the end and stops
+        with self.client.stream("GET", f"/api/audit/{rid}/events") as s:
+            got = [json.loads(l[6:]) for l in s.iter_lines() if l.startswith("data: ")]
+        self.assertEqual([e["type"] for e in got[-2:]], ["cancelled", "done"])
+        again = self.client.post(f"/api/audit/{rid}/cancel").json()
+        self.assertFalse(again["cancelled"])
+        self.assertEqual(self.client.post("/api/audit/console-unknown/cancel").status_code, 404)
 
 
 if __name__ == "__main__":

@@ -1,7 +1,7 @@
 import * as React from "react";
 import { NavLink, Outlet, useLocation } from "react-router-dom";
 import { GitCommitHorizontal, Presentation, ShieldCheck } from "lucide-react";
-import { useHealth } from "@/lib/api";
+import { usePreflight, useHealth, type ServiceCheck } from "@/lib/api";
 import { NAV, navForPath } from "@/nav";
 import { cn } from "@/lib/utils";
 import { SimpleTooltip } from "@/components/ui/tooltip";
@@ -121,6 +121,67 @@ function RepoHead() {
   );
 }
 
+/** One service chip: accent dot = available, amber dashed = not available, neutral = not checked (unknown). */
+function ServiceChip({
+  name,
+  suffix,
+  check,
+  pending,
+}: {
+  name: string;
+  suffix?: string;
+  check: ServiceCheck | undefined;
+  pending: boolean;
+}) {
+  const ok = check?.ok;
+  const state = pending && !check ? "checking" : ok === true ? "available" : ok === false ? "not available" : "not checked";
+  return (
+    <SimpleTooltip content={<span className="block max-w-[320px]">{name}{suffix ? ` (${suffix})` : ""}: {state}. {check?.detail ?? ""}</span>}>
+      <span
+        data-service={name}
+        data-state={state}
+        className={cn(
+          "inline-flex h-7 items-center gap-1.5 whitespace-nowrap rounded-md border px-2 text-xs font-medium",
+          ok === true && "border-border-strong text-fg-muted",
+          ok === false && "border-dashed border-unknown/70 bg-unknown/5 text-unknown-fg",
+          (ok === null || ok === undefined) && "border-border text-fg-subtle",
+        )}
+      >
+        <span
+          className={cn(
+            "h-1.5 w-1.5 rounded-full",
+            ok === true ? "bg-accent" : ok === false ? "bg-unknown" : "border border-fg-subtle bg-transparent",
+          )}
+          aria-hidden
+        />
+        {name}
+        {suffix ? <span className="hidden font-mono text-fg-subtle 2xl:inline">{suffix}</span> : null}
+        <span className="sr-only">: {state}</span>
+      </span>
+    </SimpleTooltip>
+  );
+}
+
+/** Header service status from GET /api/preflight (same checks as starting a run); refreshes every 30 s and on click. */
+function ServiceStatus() {
+  const pf = usePreflight();
+  const o = pf.data?.ollama;
+  return (
+    <button
+      type="button"
+      onClick={() => void pf.refetch()}
+      aria-label="Service status: click to check again"
+      title={pf.data ? `Checked ${new Date(pf.data.checked_at).toLocaleTimeString()}; click to check again` : "Click to check again"}
+      className="group flex items-center gap-1.5 rounded-md p-0.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+    >
+      <ServiceChip name="Ollama" suffix={o?.model} check={o} pending={pf.isFetching} />
+      <ServiceChip name="Docker" check={pf.data?.docker} pending={pf.isFetching} />
+      <ServiceChip name="foundry" check={pf.data?.foundry} pending={pf.isFetching} />
+      {pf.isFetching ? <span className="sr-only">checking services</span> : null}
+    </button>
+  );
+}
+
 const PRESENTATION_KEY = "amasca.console.presentation";
 
 function readPresentation(): boolean {
@@ -187,6 +248,7 @@ function TopBar() {
       </div>
       <div className="flex shrink-0 items-center gap-4">
         {actions}
+        <ServiceStatus />
         <PresentationToggle />
         <RepoHead />
       </div>

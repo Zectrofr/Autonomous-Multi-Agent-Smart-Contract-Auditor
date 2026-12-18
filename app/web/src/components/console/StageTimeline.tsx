@@ -81,6 +81,7 @@ function detailChips(d: Record<string, unknown> | null): { k: string; v: string 
 function stagePill(s: StageState) {
   if (s.status === "failed") return <StatusPill status="failed" label="Failed: outcome unknown" />;
   if (s.status === "timeout") return <StatusPill status="timeout" label="Timed out: unknown" />;
+  if (s.status === "cancelled") return <StatusPill status="cancelled" tone="unknown" label="Stopped: outcome unknown" />;
   if (s.status === "running") return <StatusPill status="running" />;
   if (s.status === "ok") return <StatusPill status="ok" />;
   if (s.status === "skipped") return <StatusPill status="skipped" />;
