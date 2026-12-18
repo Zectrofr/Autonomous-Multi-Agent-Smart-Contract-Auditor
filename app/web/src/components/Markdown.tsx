@@ -170,7 +170,8 @@ const H_CLASS: Record<number, string> = {
   3: "text-lg font-semibold text-fg",
 };
 
-export function Markdown({ source, className }: { source: string; className?: string }) {
+/** `wrapTables`: table cells wrap anywhere (no sideways scroll in narrow dialogs, e.g. Presentation at 1366). */
+export function Markdown({ source, className, wrapTables }: { source: string; className?: string; wrapTables?: boolean }) {
   const blocks = React.useMemo(() => parseMarkdown(source), [source]);
   return (
     <div className={cn("flex min-w-0 flex-col gap-4 text-sm leading-6 text-fg-muted", className)}>
@@ -210,13 +211,13 @@ export function Markdown({ source, className }: { source: string; className?: st
           case "table":
             return (
               <div key={k} className="overflow-x-auto rounded-md border border-border">
-                <table className="w-full text-sm">
+                <table className={cn("w-full", wrapTables ? "text-[length:calc(13px+var(--fs-bump))]" : "text-sm")}>
                   <thead className="bg-surface-2">
                     <tr>
                       {b.head.map((h, j) => (
                         <th
                           key={j}
-                          className={cn("eyebrow whitespace-nowrap px-3 py-2", b.align[j] === "right" ? "text-right" : b.align[j] === "center" ? "text-center" : "text-left")}
+                          className={cn("eyebrow px-3 py-2", wrapTables ? "[overflow-wrap:anywhere]" : "whitespace-nowrap", b.align[j] === "right" ? "text-right" : b.align[j] === "center" ? "text-center" : "text-left")}
                         >
                           {inline(h, `${k}-h${j}`)}
                         </th>
@@ -231,6 +232,7 @@ export function Markdown({ source, className }: { source: string; className?: st
                             key={j}
                             className={cn(
                               "px-3 py-1.5 text-fg-muted",
+                              wrapTables && "[overflow-wrap:anywhere]",
                               b.align[j] === "right" ? "text-right" : b.align[j] === "center" ? "text-center" : "text-left",
                             )}
                           >

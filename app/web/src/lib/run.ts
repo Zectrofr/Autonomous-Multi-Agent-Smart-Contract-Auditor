@@ -142,8 +142,10 @@ export interface AttemptEvent {
 export interface FoldedEvents {
   stages: StageState[];
   attempts: AttemptEvent[];
-  done: { exit_code: number | null; offset: number | null } | null;
+  done: { exit_code: number | null; offset: number | null; cancelled?: boolean } | null;
   errors: string[];
+  /** Set when the run was cancelled from the console: stages that had not finished have no outcome. */
+  cancelled: { message: string; unfinished: string[] } | null;
 }
 
 /** Fold the event list (live or replay) into per-stage state, attempts, done and errors. */
@@ -152,6 +154,7 @@ export function foldEvents(events: ConsoleEvent[]): FoldedEvents {
   const attempts = new Map<string, AttemptEvent>();
   let done: FoldedEvents["done"] = null;
   const errors: string[] = [];
+  let cancelled: FoldedEvents["cancelled"] = null;
   const first = events.map(eventTime).find((t) => t !== null) ?? null;
   for (const e of events) {
     const off = eventOffset(e, first);
@@ -181,14 +184,18 @@ export function foldEvents(events: ConsoleEvent[]): FoldedEvents {
         offset: typeof e.offset_ms === "number" ? e.offset_ms : null,
       });
     } else if (e.type === "done") {
-      done = { exit_code: e.exit_code ?? null, offset: off };
+      done = { exit_code: e.exit_code ?? null, offset: off, cancelled: e.cancelled === true };
+    } else if (e.type === "cancelled") {
+      cancelled = { message: e.message, unfinished: e.unfinished ?? [] };
+      // a stage that was running when the run was stopped has no outcome: unknown, not failed
+      for (const [k, st] of byStage) if (st.status === "running") byStage.set(k, { ...st, status: "cancelled" });
     } else if (e.type === "error") {
       errors.push(e.message);
     }
   }
   const known = STAGE_ORDER.filter((s) => byStage.has(s)).map((s) => byStage.get(s)!);
   const extra = Array.from(byStage.values()).filter((s) => !(STAGE_ORDER as readonly string[]).includes(s.stage));
-  return { stages: [...known, ...extra], attempts: Array.from(attempts.values()), done, errors };
+  return { stages: [...known, ...extra], attempts: Array.from(attempts.values()), done, errors, cancelled };
 }
 
 /* ------------------------------------------------------------------ */
@@ -240,4 +247,47 @@ export function defaultReplayRun<
     withReport?.find((r) => r.console === true && r.stub !== true && (r.verdict_counts?.CONFIRMED ?? 0) > 0) ??
     newestConfirmedRun(withReport)
   );
+}
+
+/* ------------------------------------------------------------------ */
+/* Reference re-run line (Audit demo cards)                           */
+/* ------------------------------------------------------------------ */
+
+/**
+ * One line for a demo fixture from the newest reference re-run, e.g.
+ * "Reference re-run auto-val-20261211b: faulty CONFIRMED (3 of 3 targets)".
+ * Reads `reference_rerun` of GET /api/demo-contracts (same file as the Verification page).
+ * Returns null for contracts that are not case fixtures.
+ */
+export function rerunLine(d: {
+  side?: string | null;
+  case_id?: string | null;
+  reference_rerun?: { run_id: string | null; in_rerun: boolean; targets: number; counts: Record<string, number> } | null;
+}): string | null {
+  if (!d.case_id) return null;
+  const rr = d.reference_rerun;
+  if (rr === undefined || rr === null) return "Reference re-run: not available";
+  if (!rr.in_rerun) return "Not in latest rerun";
+  const parts = Object.entries(rr.counts).sort((a, b) => b[1] - a[1]);
+  const side = d.side ?? "";
+  const body =
+    parts.length === 1
+      ? `${parts[0][0]} (${parts[0][1]} of ${rr.targets} targets)`
+      : `${parts.map(([k, n]) => `${k} ${n}`).join(", ")} (${rr.targets} targets)`;
+  return `Reference re-run ${rr.run_id ?? "(id not recorded)"}: ${side} ${body}`.replace(/\s+/g, " ");
+}
+
+/** Short note for the earlier case manifest outcome (before review). */
+export function earlierRunNote(d: {
+  earlier_run?: { run_id: string; verdict: string | null; execution_status: string | null; reason_code: string | null } | null;
+  side?: string | null;
+}): string | null {
+  const e = d.earlier_run;
+  if (!e) return null;
+  const what = e.verdict
+    ? `${e.verdict} / ${e.reason_code ?? "no reason code"}`
+    : e.execution_status || e.reason_code
+    ? `no verdict (${e.execution_status ?? "?"} / ${e.reason_code ?? "?"})`
+    : "not recorded";
+  return `Earlier run ${e.run_id} (before review), ${d.side ?? ""} fixture: ${what}`.replace(/\s+/g, " ");
 }

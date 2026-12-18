@@ -146,6 +146,10 @@ def create_app() -> FastAPI:
             return audit.start_audit(body)
         except audit.InputError as exc:
             return JSONResponse(status_code=400, content={"error": str(exc)})
+        except audit.ActiveRunError as exc:
+            return JSONResponse(status_code=409, content={
+                "error": f"A run is in progress ({exc.run_id}); start a new one when it has finished.",
+                "active_run_id": exc.run_id})
         except audit.PreflightError as exc:
             replay = next((r["run_id"] for r in runs.list_runs()
                            if r.get("has_report") and r.get("stub") is not True
@@ -154,6 +158,22 @@ def create_app() -> FastAPI:
                 "error": "The audit was not started: " + ", ".join(m["component"] for m in exc.missing)
                          + (" is" if len(exc.missing) == 1 else " are") + " not available.",
                 "missing": exc.missing, "replay_run_id": replay})
+
+    @app.get("/api/preflight")
+    def preflight(model: str | None = None):
+        if model is not None and not audit.MODEL_RE.match(model):
+            return JSONResponse(status_code=400, content={"error": "model must be a short model name"})
+        return audit.service_status(model)
+
+    @app.post("/api/audit/{run_id}/cancel")
+    def cancel_audit(run_id: str):
+        if not C.safe_id(run_id):
+            _404("run")
+        res = audit.cancel_run(run_id)
+        if res is None:
+            return JSONResponse(status_code=404, content={
+                "error": "this server did not start that run, or it is not running; nothing was stopped"})
+        return res
 
     @app.get("/api/audit/{run_id}/events")
     def audit_events(run_id: str):

@@ -76,10 +76,8 @@ export default function VerificationPage() {
 function VerificationContent({ data }: { data: Verification }) {
   const cases = Array.isArray(data.cases) ? data.cases : [];
   const counts = isObj(data.status_counts) ? (data.status_counts as Record<string, number>) : {};
-  const total = cases.length;
-  const qualifies = cases.filter((c) => c.auto_validation?.qualifies === true).length;
-  const variantsTotal = cases.reduce((a, c) => a + (n(c.variants?.total) ?? 0), 0);
-  const variantsPinned = cases.reduce((a, c) => a + (n(c.variants?.pinned) ?? 0), 0);
+  const kp = data.kpis;
+  const total = kp?.cases_total ?? null;
   const note = typeof (data as unknown as Obj).note === "string" ? ((data as unknown as Obj).note as string) : null;
 
   return (
@@ -88,21 +86,21 @@ function VerificationContent({ data }: { data: Verification }) {
         <KpiCard label="Reference cases" value={total} unit="cases" sub={<StatusCounts counts={counts} />} />
         <KpiCard
           label="Validated cases"
-          value={(counts.AUTO_VALIDATED ?? 0) + (counts.REVIEWED ?? 0)}
+          value={kp?.validated_cases ?? null}
           unit={`of ${formatInt(total)}`}
           sub="Status AUTO_VALIDATED or REVIEWED in case.json"
           emphasis
         />
         <KpiCard
           label="Meet auto criteria now"
-          value={qualifies}
+          value={kp?.qualifies_now ?? null}
           unit={`of ${formatInt(total)}`}
           sub="auto_validation.qualifies is true"
         />
         <KpiCard
           label="Variants pinned"
-          value={variantsPinned}
-          unit={`of ${formatInt(variantsTotal)}`}
+          value={kp?.variants_pinned ?? null}
+          unit={`of ${formatInt(kp?.variants_total ?? null)}`}
           sub="Paired faulty / patched variants accepted and pinned"
         />
       </KpiGrid>

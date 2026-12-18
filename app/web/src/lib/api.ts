@@ -243,6 +243,14 @@ export interface LabelSnapshot {
 export interface Verification extends Sourced {
   cases: VerificationCase[];
   status_counts: Record<string, number>;
+  /** Case figures computed once by the API (the Overview reads the same values); null = not available. */
+  kpis?: {
+    validated_cases: number | null;
+    cases_total: number | null;
+    qualifies_now: number | null;
+    variants_total: number | null;
+    variants_pinned: number | null;
+  };
   /** The case manifest run that recorded the per-side reference trigger outcomes (before review). */
   case_manifest: { run_id: string | null; written_at: string | null; path: string } | null;
   /** The newest reference-trigger re-run (artifacts/auto-val-*), primary outcome source. */
@@ -480,7 +488,8 @@ export type ConsoleEvent =
       execution_status: ExecutionStatus | null;
       reason_code: ReasonCode | null;
     })
-  | (EventBase & { type: "done"; run_id: string; exit_code: number | null })
+  | (EventBase & { type: "done"; run_id: string; exit_code: number | null; cancelled?: boolean })
+  | (EventBase & { type: "cancelled"; message: string; unfinished?: string[] })
   | (EventBase & { type: "error"; message: string });
 
 export interface Replay extends Sourced {
@@ -499,7 +508,54 @@ export interface DemoContract {
   path: string;
   sha256: string | null;
   bytes?: number | null;
+  description?: string | null;
+  /** This fixture's targets in the newest reference re-run (the same file the Verification page reads);
+   * null when no re-run file exists. */
+  reference_rerun?: DemoRerun | null;
+  /** Outcome recorded by the earlier case manifest run (before review). */
+  earlier_run?: {
+    run_id: string;
+    verdict: Verdict | null;
+    execution_status: ExecutionStatus | null;
+    reason_code: ReasonCode | null;
+  } | null;
   expected_note: string | null;
+}
+
+export interface DemoRerun {
+  run_id: string | null;
+  in_rerun: boolean;
+  targets: number;
+  /** verdict (or execution status when there is no verdict) -> number of targets */
+  counts: Record<string, number>;
+  target_names: (string | null)[];
+}
+
+/** GET /api/preflight: one service check. ok null = not checked / unknown (neutral, never a failure). */
+export interface ServiceCheck {
+  ok: boolean | null;
+  detail: string;
+  model?: string;
+  host?: string;
+}
+
+export interface Preflight extends Sourced {
+  ollama: ServiceCheck;
+  docker: ServiceCheck;
+  foundry: ServiceCheck;
+  checked_at: string;
+  stub: boolean;
+  /** A non-stub run this server started that is still running. */
+  active_run_id: string | null;
+  note?: string;
+}
+
+export interface CancelResult {
+  run_id: string;
+  cancelled: boolean;
+  reason?: string;
+  unfinished_stages?: string[];
+  exit_code?: number | null;
 }
 
 /** GET /api/models/available: choices from pipeline.run defaults plus models seen in past runs. */
@@ -605,6 +661,8 @@ export const api = {
     }),
   startAudit: (req: AuditRequest) =>
     apiFetch<AuditStarted>("/audit", { method: "POST", body: JSON.stringify(req) }),
+  preflight: (model?: string) => apiFetch<Preflight>(`/preflight${model ? `?model=${enc(model)}` : ""}`),
+  cancelAudit: (runId: string) => apiFetch<CancelResult>(`/audit/${enc(runId)}/cancel`, { method: "POST" }),
   eventsUrl: (runId: string) => `${API_BASE}/audit/${enc(runId)}/events`,
 };
 
@@ -628,6 +686,7 @@ export const qk = {
   registry: (id: string) => ["runs", id, "registry"] as const,
   replay: (id: string) => ["runs", id, "replay"] as const,
   demoContracts: ["demo-contracts"] as const,
+  preflight: (model?: string) => ["preflight", model ?? ""] as const,
 };
 
 type Opts<T> = Omit<UseQueryOptions<T, Error>, "queryKey" | "queryFn">;
@@ -668,6 +727,39 @@ export const useReplay = (runId: string | undefined, o?: Opts<Replay>) =>
   useQuery({ queryKey: qk.replay(runId ?? ""), queryFn: () => api.replay(runId!), enabled: !!runId, ...o });
 export const useDemoContracts = (o?: Opts<DemoContract[]>) =>
   useQuery({ queryKey: qk.demoContracts, queryFn: api.demoContracts, ...o });
+
+/** Service checks for the header chips and the Run button; refreshed every 30 s. */
+export const usePreflight = (model?: string, o?: Opts<Preflight>) =>
+  useQuery({
+    queryKey: qk.preflight(model),
+    queryFn: () => api.preflight(model),
+    refetchInterval: 30_000,
+    staleTime: 10_000,
+    retry: false,
+    ...o,
+  });
+
+/** Stop a live run (child process tree); unfinished stages stay unknown. */
+export function useCancelAudit() {
+  const qc = useQueryClient();
+  return useMutation<CancelResult, Error, string>({
+    mutationFn: (runId: string) => api.cancelAudit(runId),
+    onSuccess: () => {
+      void qc.invalidateQueries({ queryKey: qk.runs });
+      void qc.invalidateQueries({ queryKey: ["preflight"] });
+    },
+  });
+}
+
+/** JSON body of an ApiError ({error, ...}), or null. */
+export function apiErrorBody<T = { error?: string }>(e: unknown): (T & { error?: string }) | null {
+  if (!(e instanceof ApiError)) return null;
+  try {
+    return JSON.parse(e.body) as T & { error?: string };
+  } catch {
+    return null;
+  }
+}
 
 /** Start an audit run. On success the runs list is invalidated. */
 export function useStartAudit() {

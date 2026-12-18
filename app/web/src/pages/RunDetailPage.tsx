@@ -924,7 +924,7 @@ function ReportDialog({ run, open, onOpenChange }: { run: RunView; open: boolean
         ) : md.isError ? (
           <ErrorState compact title="Could not load report.md" error={md.error} onRetry={() => void md.refetch()} />
         ) : (
-          <Markdown source={md.data ?? ""} />
+          <Markdown source={md.data ?? ""} wrapTables />
         )}
         <details className="text-sm" open={missingMd}>
           <summary className="cursor-pointer text-fg-subtle hover:text-fg">report.json</summary>

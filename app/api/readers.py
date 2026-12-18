@@ -388,6 +388,22 @@ def cases(ctx: Ctx, rr: Optional[Dict[str, Any]] = None) -> Tuple[List[Dict[str,
     return out, counts
 
 
+def case_kpis(case_rows: List[Dict[str, Any]], counts: Dict[str, int]) -> Dict[str, Any]:
+    """Case figures shown on Overview and Verification (one computation for both pages). null when no case.json
+    was found (unknown, never 0)."""
+    if not case_rows:
+        return {"validated_cases": None, "cases_total": None, "qualifies_now": None, "variants_total": None,
+                "variants_pinned": None}
+    av_known = [c for c in case_rows if isinstance(c.get("auto_validation"), dict)
+                and c["auto_validation"].get("qualifies") is not None]
+    var = [c["variants"] for c in case_rows if isinstance(c.get("variants"), dict)]
+    return {"validated_cases": sum(v for k, v in counts.items() if k in ACCEPTED_REVIEW),
+            "cases_total": len(case_rows),
+            "qualifies_now": sum(1 for c in av_known if c["auto_validation"]["qualifies"] is True) if av_known else None,
+            "variants_total": sum(v.get("total") or 0 for v in var) if var else None,
+            "variants_pinned": sum(v.get("pinned") or 0 for v in var) if var else None}
+
+
 def verification(ctx: Optional[Ctx] = None) -> Dict[str, Any]:
     ctx = ctx or Ctx()
     rr = reference_rerun(ctx)
@@ -424,7 +440,8 @@ def verification(ctx: Optional[Ctx] = None) -> Dict[str, Any]:
                                                             "written_at": man.get("written_at"),
                                                             "path": C.show(C.cases_dir() / "manifest.json")}
     rerun = None if rr is None else {k: rr[k] for k in ("run_id", "policy", "path", "written_at", "totals")}
-    return ctx.wrap({"cases": case_rows, "status_counts": counts, "case_manifest": case_manifest,
+    return ctx.wrap({"cases": case_rows, "status_counts": counts, "kpis": case_kpis(case_rows, counts),
+                     "case_manifest": case_manifest,
                      "reference_rerun": rerun,
                      "snapshots": snaps, "generated": {"selection": selection, "batch": batch},
                      "note": "UNCONFIRMED means no violation was established within the budget; it is not "
@@ -448,7 +465,7 @@ def overview(ctx: Optional[Ctx] = None, recent_runs: Optional[List[Dict[str, Any
     inventory = ctx.need(dig(istats, "unique_raw_sha256_total"), f"{C.show(ip)}#unique_raw_sha256_total") \
         if istats is not None else None
     case_rows, counts = cases(ctx)
-    validated = sum(v for k, v in counts.items() if k in ACCEPTED_REVIEW) if case_rows else None
+    ck = case_kpis(case_rows, counts)
     rp = registry_path()
     reg = ctx.load(rp)
     snaps = snapshots(ctx, reg)
@@ -477,8 +494,8 @@ def overview(ctx: Optional[Ctx] = None, recent_runs: Optional[List[Dict[str, Any
         "scan_set": from_funnel("scan_set"),
         "scanned": from_funnel("scanned"),
         "findings": from_funnel("findings"),
-        "validated_cases": validated,
-        "cases_total": len(case_rows) if case_rows else None,
+        "validated_cases": ck["validated_cases"],
+        "cases_total": ck["cases_total"],
         "verifier_positives": positives,
         "latest_snapshot": latest["version"] if latest else None,
         "promoted": prom_out,
