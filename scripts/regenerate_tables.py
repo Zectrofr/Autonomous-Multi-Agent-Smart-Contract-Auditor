@@ -264,7 +264,7 @@ def build(args) -> Dict[str, str]:
     if args.p62:
         files["p6.2-results.md"] = p62_tables(root / args.p62 / "records")
     if args.p53:
-        from scripts.tables_extra import p53_tables
+        from scripts.tables_p53 import p53_tables
         files["p5.3-results.md"] = p53_tables(root / args.p53 / "records")
     if args.p63:
         from scripts.tables_extra import p63_tables
