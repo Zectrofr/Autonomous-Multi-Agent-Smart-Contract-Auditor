@@ -56,7 +56,7 @@ const NODES: PipelineNode[] = [
     title: "Check sequence",
     caption: (
       <>
-        An agent proposes a <Term k="check_sequence">check sequence</Term> (actor, call, value) for a top finding.
+        An agent proposes a check sequence (<Term k="actor">actor</Term>, call, value) for a top finding.
       </>
     ),
     icon: Workflow,
@@ -67,7 +67,8 @@ const NODES: PipelineNode[] = [
     title: "Verify",
     caption: (
       <>
-        An independent oracle and two fresh replays with matching <Term k="replay_digest">digests</Term> decide{" "}
+        An <Term k="oracle">independent oracle</Term> and two fresh replays with matching{" "}
+        <Term k="replay_digest">digests</Term> decide{" "}
         <Term k="CONFIRMED">Confirmed</Term>.
       </>
     ),
@@ -79,7 +80,8 @@ const NODES: PipelineNode[] = [
     title: "Registry",
     caption: (
       <>
-        Evidence manifest hashes become <Term k="registry_record">registry records</Term> that can be re-verified.
+        <Term k="evidence_manifest">Evidence manifest</Term> hashes become <Term k="registry_record">registry records</Term>{" "}
+        that can be re-verified.
       </>
     ),
     icon: Stamp,
@@ -101,12 +103,12 @@ const NODES: PipelineNode[] = [
 const SHOWS: React.ReactNode[] = [
   "Figures read from the recorded artifacts and corpus files, with the files behind each block listed under Sources.",
   <>
-    Per finding, the recorded outcome: <Term k="CONFIRMED">Confirmed</Term>, <Term k="UNCONFIRMED">No violation established</Term>,{" "}
+    Per finding, the recorded outcome: Confirmed, <Term k="UNCONFIRMED">No violation established</Term>,{" "}
     <Term k="VERIFIED_NEGATIVE_SCOPE">Verified negative (scoped)</Term> or <Term k="no_verdict">Not tested (unknown)</Term>.
   </>,
   <>
-    The evidence behind a confirmed finding: the check sequence, both replay digests, the evidence manifest and its{" "}
-    <Term k="registry_record">registry record</Term>.
+    The evidence behind a confirmed finding: the check sequence, both replay digests, the evidence manifest and its
+    registry record.
   </>,
   <>
     Ranking quality of the models as <Term k="pr_auc">PR-AUC</Term> with a 95%{" "}
@@ -190,7 +192,12 @@ export default function HelpPage() {
           className="scroll-mt-24"
           title="The pipeline"
           icon={Layers}
-          description="Scan, rank, generate a check sequence, verify by fresh replay, record, learn. Each step writes its outputs under artifacts/<run_id>/; the pages named under each step show its figures."
+          description={
+            <>
+              Scan, rank, generate a <Term k="check_sequence">check sequence</Term>, verify by fresh replay, record, learn.
+              Each step writes its outputs under artifacts/&lt;run_id&gt;/; the pages named under each step show its figures.
+            </>
+          }
         >
           <PipelineDiagram nodes={NODES} feedbackLabel="verifier labels feed the next ranking model" />
         </Panel>

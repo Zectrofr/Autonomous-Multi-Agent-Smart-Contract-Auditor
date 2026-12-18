@@ -18,7 +18,7 @@ import {
   TriangleAlert,
   Upload,
 } from "lucide-react";
-import { EmptyState, ErrorState, PageHeader, Panel, SkeletonBlock, SourcesFootnote, WrapId } from "@/components";
+import { EmptyState, ErrorState, PageHeader, Panel, SkeletonBlock, SourcesFootnote, Term, WrapId } from "@/components";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
@@ -376,7 +376,7 @@ function AuditInput({
 
       <div className="grid grid-cols-[96px_minmax(0,1fr)] gap-3 2xl:grid-cols-[88px_minmax(0,0.8fr)_minmax(0,1.7fr)]">
         <label className="flex flex-col gap-1 text-sm text-fg-muted">
-          Top-k
+          <Term k="top_k">Top-k</Term>
           <Input
             type="number"
             min={1}
@@ -517,7 +517,7 @@ function RunPicker({ runs, value, onChange }: { runs: RunSummary[]; value: strin
           .map((r) => (
             <SelectItem key={r.run_id} value={r.run_id} className="font-mono">
               {r.run_id}
-              {(r.verdict_counts?.CONFIRMED ?? 0) > 0 ? "  · confirmed" : ""}
+              {(r.verdict_counts?.CONFIRMED ?? 0) > 0 ? "  · Confirmed" : ""}
             </SelectItem>
           ))}
       </SelectContent>
@@ -832,7 +832,12 @@ export default function AuditPage() {
     <>
       <PageHeader
         title="Audit"
-        description="Run the pipeline on a contract: scan, rank, generate a check sequence, verify with two fresh replays, record in the registry."
+        description={
+          <>
+            Run the pipeline on a contract: scan, rank, generate a <Term k="check_sequence">check sequence</Term>, verify
+            with two fresh replays, record in the registry.
+          </>
+        }
         subtitle={mode === "replay" ? (replayId ? `Replay of ${replayId}` : "Replay") : liveId ?? "New audit"}
         actions={
           <Tabs value={mode} onValueChange={(v) => setMode(v as Mode)}>

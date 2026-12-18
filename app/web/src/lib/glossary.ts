@@ -36,7 +36,7 @@ export const GLOSSARY = {
   family_ci: {
     term: "Family bootstrap CI",
     definition:
-      "95% interval from resampling contract families (not single contracts), so near-duplicate contracts do not narrow the interval artificially.",
+      "95% confidence interval (CI) from resampling contract families, not single contracts. Near-duplicate contracts therefore do not narrow the interval artificially.",
   },
   check_sequence: {
     term: "Check sequence",
@@ -46,7 +46,7 @@ export const GLOSSARY = {
   reference_trigger: {
     term: "Reference trigger",
     definition:
-      "A hand-written check sequence for a reference case, used to show that the verifier reports the violation on the faulty fixture and not on the patched one.",
+      "A hand-written check sequence for a reference case. It shows that the verifier reports the violation on the faulty fixture and not on the patched one.",
   },
   faulty_patched: {
     term: "Faulty / patched fixture",
@@ -66,7 +66,7 @@ export const GLOSSARY = {
   registry_record: {
     term: "Registry record",
     definition:
-      "An entry in the local provenance registry that commits the evidence manifest hash of an attempt, so later changes to the evidence can be detected.",
+      "An entry in the local provenance registry that commits the evidence manifest hash of an attempt. Later changes to the evidence can then be detected.",
   },
   label_snapshot: {
     term: "Label snapshot",
@@ -76,6 +76,26 @@ export const GLOSSARY = {
   finding: {
     term: "Finding",
     definition: "A location reported by a scanner as suspicious. A warning, not a result: it becomes a result only after verification.",
+  },
+  actor: {
+    term: "Actor",
+    definition:
+      "The account the verifier sends each step of a check sequence from. Its privilege and funding come from the recipe and are recorded in the evidence manifest.",
+  },
+  oracle: {
+    term: "Independent oracle",
+    definition:
+      "The check that decides whether a replay violated the stated property. It is separate from the agent that proposed the check sequence.",
+  },
+  evidence_manifest: {
+    term: "Evidence manifest",
+    definition:
+      "The file the verifier writes for one attempt, listing its evidence files with their hashes. Its own hash is what a registry record commits.",
+  },
+  top_k: {
+    term: "Top-k",
+    definition:
+      "How many of the highest-ranked findings a run selects for testing. Findings below that cut are not tested in the run: their outcome is unknown.",
   },
   model_score: {
     term: "Model score",

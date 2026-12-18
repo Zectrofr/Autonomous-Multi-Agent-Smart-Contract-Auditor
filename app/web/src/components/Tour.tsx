@@ -74,7 +74,7 @@ function useSteps(enabled: boolean): Step[] {
       title: "Play at 2x",
       path: replayPath,
       target: "replay-speed",
-      body: `The stages play at double speed. Recorded outcome of this run: ${VERDICT_LABELS.CONFIRMED} ${formatInt(vc?.CONFIRMED ?? (vc ? 0 : null))}, ${VERDICT_LABELS.none} ${formatInt(vc?.no_verdict ?? (vc ? 0 : null))} of ${formatInt(def?.findings)} ranked findings. The model score ranks findings; it is not a verdict.`,
+      body: `The stages play at double speed. Recorded outcome of this run, of ${formatInt(def?.findings)} ranked findings: ${VERDICT_LABELS.CONFIRMED} ${formatInt(vc?.CONFIRMED ?? (vc ? 0 : null))}, ${VERDICT_LABELS.none} ${formatInt(vc?.no_verdict ?? (vc ? 0 : null))}. The model score ranks findings; it is not a verdict.`,
     },
     {
       title: "Run details",
@@ -98,13 +98,13 @@ function useSteps(enabled: boolean): Step[] {
       title: "Verification: reference cases",
       path: "/verification",
       target: "verification-kpis",
-      body: `${formatInt(vk?.cases_total)} reference cases, ${formatInt(vk?.validated_cases)} validated, ${formatInt(vk?.qualifies_now)} meet the auto criteria now, ${formatInt(vk?.variants_pinned)} of ${formatInt(vk?.variants_total)} variants pinned. Reference re-run ${rr?.run_id ?? na}: faulty CONFIRMED ${tot("faulty", "CONFIRMED")}, patched UNCONFIRMED ${tot("patched", "UNCONFIRMED")}.`,
+      body: `${formatInt(vk?.cases_total)} reference cases, ${formatInt(vk?.validated_cases)} validated, ${formatInt(vk?.qualifies_now)} meet the auto criteria now, ${formatInt(vk?.variants_pinned)} of ${formatInt(vk?.variants_total)} variants pinned. Reference re-run ${rr?.run_id ?? na}: faulty fixture ${VERDICT_LABELS.CONFIRMED} ${tot("faulty", "CONFIRMED")}, patched fixture ${VERDICT_LABELS.UNCONFIRMED} ${tot("patched", "UNCONFIRMED")}.`,
     },
     {
       title: "Models: ranking quality",
       path: "/models",
       target: "models-comparison",
-      body: `Curated test PR-AUC (95% CI): C1 XGBoost ${arm("C1 XGBoost")}, C2 GNN ${arm("C2 GNN")}, severity baseline ${arm("severity baseline")}, random baseline ${arm("random baseline")}, all on the same pool.`,
+      body: `Curated test PR-AUC (area under the precision-recall curve) with its 95% confidence interval, all on the same pool. C1 XGBoost ${arm("C1 XGBoost")}, C2 GNN (graph neural network) ${arm("C2 GNN")}, severity baseline ${arm("severity baseline")}, random baseline ${arm("random baseline")}.`,
     },
     {
       title: "Dataset: the scan funnel",

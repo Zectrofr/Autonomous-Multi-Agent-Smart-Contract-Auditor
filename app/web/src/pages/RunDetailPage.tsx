@@ -33,6 +33,7 @@ import {
   SkeletonBlock,
   SourcesFootnote,
   StatusPill,
+  Term,
   VerdictBadge,
   VerdictLegend,
   type Column,
@@ -110,7 +111,13 @@ export default function RunDetailPage() {
         }
         title={runId}
         subtitle={runId}
-        description="Stages, ranked findings and outcomes, attempts, evidence manifests and registry records for this run."
+        description={
+          <>
+            Stages, ranked <Term k="finding">findings</Term> and outcomes, attempts,{" "}
+            <Term k="evidence_manifest">evidence manifests</Term> and <Term k="registry_record">registry records</Term> for
+            this run.
+          </>
+        }
         actions={
           <div className="print-hide flex flex-wrap items-center gap-2">
             <Button variant="outline" onClick={() => window.print()} disabled={!run}>
@@ -188,7 +195,16 @@ function RunContent({ run, verify, nav }: { run: RunView; verify: VerifyMutation
   return (
     <div className="flex flex-col gap-6">
       <KpiGrid cols={4}>
-        <KpiCard label="Findings ranked" value={rows.length} unit="findings" sub={`Top-k ${num(r.top_k) ?? "not available"}`} />
+        <KpiCard
+          label="Findings ranked"
+          value={rows.length}
+          unit="findings"
+          sub={
+            <>
+              <Term k="top_k">Top-k</Term> {num(r.top_k) ?? "not available"}
+            </>
+          }
+        />
         <KpiCard
           label="Confirmed"
           value={confirmed}
@@ -478,7 +494,13 @@ function FindingsPanel({
       title="Ranked findings and outcomes"
       icon={ListOrdered}
       className="print:hidden"
-      description="The ranking score orders findings for testing; it is a prediction, never a verdict. Click a finding to open its detail: source lines, check sequence, replays and evidence manifest."
+      description={
+        <>
+          The <Term k="model_score">ranking score</Term> orders findings for testing; it is a prediction, never a verdict.
+          Click a finding to open its detail: source lines, <Term k="check_sequence">check sequence</Term>, replays and
+          evidence manifest.
+        </>
+      }
     >
       <div className="flex flex-col gap-4">
         <DataTable
@@ -535,7 +557,7 @@ function StepsTable({ steps }: { steps: unknown[] }) {
         <thead className="bg-surface-2">
           <tr className="text-left">
             <th className="eyebrow px-3 py-2">#</th>
-            <th className="eyebrow px-3 py-2">Op</th>
+            <th className="eyebrow px-3 py-2">Operation</th>
             <th className="eyebrow px-3 py-2">Target</th>
             <th className="eyebrow px-3 py-2">Function / contract</th>
             <th className="eyebrow px-3 py-2">Args</th>
@@ -719,7 +741,7 @@ function AttemptsPanel({ run, nav }: { run: RunView; nav: DetailNav }) {
         id="evidence-manifest"
         title="Evidence manifest"
         icon={ScrollText}
-        description="The manifest the verifier wrote for one attempt. Digests have a copy button; Validate manifest re-runs the independent check (read-only) and shows its result here."
+        description="The manifest the verifier wrote for one attempt. Digests have a copy button. Validate manifest re-runs the independent check (read-only) and shows its result here."
       >
         {q.isPending ? (
           <SkeletonBlock height={240} />
@@ -898,7 +920,7 @@ function RegistryPanel({ runId, verify }: { runId: string; verify: VerifyMutatio
                   <HashChip value={r.report_hash} head={12} tail={8} />
                   <span className="text-fg-subtle">manifest</span>
                   <HashChip value={r.manifest_sha256} head={12} tail={8} />
-                  <span className="text-fg-subtle">tx</span>
+                  <span className="text-fg-subtle">transaction</span>
                   <HashChip value={r.tx} head={12} tail={8} />
                 </div>
               )}

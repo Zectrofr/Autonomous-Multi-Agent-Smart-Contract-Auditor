@@ -281,7 +281,12 @@ export default function RunsPage() {
     <>
       <PageHeader
         title="Runs and evidence"
-        description="Recorded pipeline runs. Open one for its stages, findings, attempts, evidence manifests and registry records."
+        description={
+          <>
+            Recorded pipeline runs. Open one for its stages, <Term k="finding">findings</Term>, attempts,{" "}
+            <Term k="evidence_manifest">evidence manifests</Term> and <Term k="registry_record">registry records</Term>.
+          </>
+        }
       />
       {q.isError ? (
         <ErrorState title="Could not load /api/runs" error={q.error} onRetry={() => void q.refetch()} />
@@ -292,8 +297,8 @@ export default function RunsPage() {
           description={
             <>
               Every artifacts/&lt;run_id&gt;/report.json with rows. Outcomes count findings per verdict;{" "}
-              <Term k="no_verdict">Not tested (unknown)</Term> covers not tested, not testable, failed and timed-out findings and is never a
-              negative. Search, filters and sort are kept in the address, so a filtered view can be linked.
+              <Term k="no_verdict">Not tested (unknown)</Term> covers not tested, not testable, failed and timed-out findings.
+              It is never a negative. Search, filters and sort are kept in the address, so a filtered view can be linked.
             </>
           }
         >

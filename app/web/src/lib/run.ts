@@ -294,7 +294,7 @@ export function rerunParts(d: {
   if (!d.case_id) return null;
   const rr = d.reference_rerun;
   if (rr === undefined || rr === null) return { outcome: null, runId: null, codes: null, full: "Reference re-run: not available" };
-  if (!rr.in_rerun) return { outcome: null, runId: rr.run_id, codes: null, full: "Not in latest rerun" };
+  if (!rr.in_rerun) return { outcome: null, runId: rr.run_id, codes: null, full: "Not in latest re-run" };
   const parts = Object.entries(rr.counts).sort((a, b) => b[1] - a[1]);
   const side = d.side ? `${d.side}: ` : "";
   const body =

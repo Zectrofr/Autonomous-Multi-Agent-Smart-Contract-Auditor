@@ -47,7 +47,12 @@ export default function ModelsPage() {
     <>
       <PageHeader
         title="Models"
-        description="Ranking models, their PR-AUC against baselines, and the promotion history from the model registry."
+        description={
+          <>
+            Ranking models, their <Term k="pr_auc">PR-AUC</Term> against baselines, and the promotion history from the
+            model registry.
+          </>
+        }
       />
       {q.isPending ? (
         <div className="flex flex-col gap-6">
@@ -71,8 +76,8 @@ function ModelsContent({ data }: { data: Models }) {
       <div className="flex items-start gap-3 rounded-card border border-border bg-surface-2/50 px-5 py-3 text-sm text-fg-muted">
         <BrainCircuit className="mt-0.5 h-4 w-4 shrink-0 text-fg-subtle" aria-hidden />
         <p>
-          <Term k="pr_auc">PR-AUC</Term> is a <Term k="model_score">model-score</Term> metric: it measures how well a
-          model ranks findings against benchmark labels. It is not a verdict on any contract.
+          PR-AUC is a <Term k="model_score">model-score</Term> metric: it measures how well a model ranks{" "}
+          <Term k="finding">findings</Term> against benchmark labels. It is not a verdict on any contract.
         </p>
       </div>
       <CuratedPanel data={data} comparison={comparison} />
@@ -171,9 +176,9 @@ function CuratedPanel({ data, comparison }: { data: Models; comparison: Comparis
       icon={BrainCircuit}
       description={
         <>
-          PR-AUC seed mean with its 95% <Term k="family_ci">family bootstrap interval</Term> for C1 XGBoost and C2 GNN
-          (registry, promoted models) and the severity and random baselines in the same setting. Curated test (the
-          SmartBugs Curated sources of the test split) is the reference pool.
+          PR-AUC seed mean with its 95% <Term k="family_ci">family bootstrap interval</Term>. Shown for C1 XGBoost and C2
+          GNN (graph neural network), the promoted models in the registry, and for the severity and random baselines in
+          the same setting. Curated test (the SmartBugs Curated sources of the test split) is the reference pool.
         </>
       }
       footer={<SourcesFootnote response={data} />}
@@ -227,7 +232,7 @@ function PoolsPanel({ data, comparison }: { data: Models; comparison: Comparison
             <span className="font-semibold text-fg">Inflated pool{inflated.length > 1 ? "s" : ""}: </span>
             {inflated.map((p) => (p === "test" ? "Test (the whole test split)" : poolLabel(p))).join(", ")} include{inflated.length > 1 ? "" : "s"} SolidiFI sources, whose bugs
             are injected into otherwise unchanged contracts at annotated locations. Those findings are typically easier to
-            rank, so PR-AUC on {inflated.length > 1 ? "these pools" : "this pool"} is higher than on curated test and
+            rank, so PR-AUC on {inflated.length > 1 ? "these pools" : "this pool"} is higher than on curated test. It
             overstates ranking quality on real contracts. Read curated test as the reference figure.
           </p>
         </div>

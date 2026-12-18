@@ -32,6 +32,7 @@ import {
   SkeletonBlock,
   SourcesFootnote,
   VerdictBadge,
+  Term,
   VerdictLegend,
   type Column,
   WrapId,
@@ -645,7 +646,13 @@ export function RunResults({ runId, exitCode }: { runId: string; exitCode?: numb
       <Panel
         title="Ranked findings"
         icon={ListOrdered}
-        description="Select a row to show its lines, evidence manifest and registry record. Model scores rank findings; they are not verdicts."
+        description={
+          <>
+            Select a row to show its lines, <Term k="evidence_manifest">evidence manifest</Term> and{" "}
+            <Term k="registry_record">registry record</Term>. <Term k="model_score">Model scores</Term> rank findings; they
+            are not verdicts.
+          </>
+        }
         actions={
           <Button asChild size="sm" variant="ghost">
             <Link to={`/runs/${encodeURIComponent(runId)}`}>

@@ -35,8 +35,8 @@ function FreshContractNote({ rows }: { rows: RunRow[] }) {
       <p className="flex items-start gap-2 text-sm text-fg-muted">
         <Sparkles className="mt-0.5 h-4 w-4 shrink-0 text-fg-subtle" aria-hidden />
         <span>
-          This contract has no reviewed case recipe, so its <Term k="check_sequence">check sequences</Term> come from generated
-          recipes: property templates filled in from the scanned contract. Their outcomes are shown exactly as recorded.
+          This contract has no reviewed case recipe, so its check sequences come from generated recipes. These are
+          property templates filled in from the scanned contract. Their outcomes are shown exactly as recorded.
         </span>
       </p>
       {generated.length ? (

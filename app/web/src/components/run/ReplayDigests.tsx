@@ -47,7 +47,7 @@ export function ReplayDigests({ replays }: { replays: Attempt["replays"] }) {
             <div key={i} className="flex min-w-0 flex-col gap-2 rounded-md border border-border bg-surface-2/40 p-3 break-inside-avoid">
               <div className="flex items-center justify-between gap-2">
                 <span className="eyebrow">
-                  Replay {i + 1} <Term k="replay_digest">observation digest</Term>
+                  Replay {i + 1} {i === 0 ? <Term k="replay_digest">observation digest</Term> : "observation digest"}
                 </span>
                 {d ? <CopyButton value={d} label={`Copy replay ${i + 1} digest`} className="print:hidden" /> : null}
               </div>
