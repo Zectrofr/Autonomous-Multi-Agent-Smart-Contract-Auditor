@@ -41,6 +41,7 @@ from evidence.canonical import canonical_sha256, write_canonical
 from verification.recipe import REPO_ROOT
 
 FREEZE_PATH = REPO_ROOT / "experiments" / "p6.2" / "freeze.json"
+FREEZE_DOC = REPO_ROOT / "docs" / "member1" / "p6.2-freeze.md"
 FREEZE_SCHEMA = "amasca.p6.2-freeze/v1"
 RUNNER_VERSION = "p6.2-arms-v1"
 PROMPT_FILES = ("agent/bounded.py", "agent/prompts.py", "agent/providers.py")
@@ -208,6 +209,42 @@ def check_freeze(freeze: Dict[str, Any], state: Dict[str, Any]) -> List[str]:
             if ft[n].get(k) != lt[n].get(k):
                 problems.append(f"{n}: {k} differs from the freeze record")
     return problems
+
+
+def render_freeze_md(fr: Dict[str, Any]) -> str:
+    st = fr["state"]
+    L = ["# P6.2 / P7.2 freeze record", "",
+         f"Machine-readable record: `experiments/p6.2/freeze.json`, canonical sha256 **`{freeze_hash(fr)}`** "
+         f"(`evidence.canonical.canonical_sha256`). Frozen at {fr['frozen_at']} before any matrix run. This file is "
+         "rendered from the JSON by `python -m pipeline.arms freeze --write`; `python -m pipeline.arms check` refuses "
+         "to run when the live state differs.", "",
+         "## Arms", ""] + [f"- **{k}**: {v}" for k, v in fr["arms"].items()] + [
+         "", "## Pairing and pool", "",
+         f"- Strata: clean = {fr['strata']['clean']}; transformed = {fr['strata']['transformed']}. Each variant is "
+         "paired with its base case (same base case id, same side).",
+         f"- Candidate pool: {fr['candidate_pool']}.",
+         f"- Labels: {fr['labels']}.",
+         f"- Dedup: {fr['dedup']}.", "",
+         "## Budgets, tries, seeds", "",
+         f"- Per job: {json.dumps(fr['per_job_budget'], sort_keys=True)}; isolation {fr['isolation']}.",
+         f"- Primary budget K (jobs per arm per stratum): {json.dumps(fr['budget_k'], sort_keys=True)}; rule: {fr['budget_k_rule']}.",
+         f"- Seeds: {fr['seeds']}. Random-ordering control: {json.dumps(fr['random_control'], sort_keys=True)}.",
+         f"- Subset rule (pre-registered): {fr['subset_rule']}.", "",
+         "## Models, prompts, scanner, toolchain lock", "",
+         f"- Generation model: {st['generation_model']['provider']} `{st['generation_model']['name']}` digest "
+         f"`{st['generation_model']['digest']}`.",
+         f"- C1 ranker (registry): `{json.dumps(st['ranker_c1'], sort_keys=True)}`.",
+         f"- Scanner: `{json.dumps(st['scanner'], sort_keys=True)}`.",
+         f"- Prompt / provider files: " + ", ".join(f"`{k}` `{v}`" for k, v in sorted(st['prompt_files'].items())) + ".",
+         f"- Toolchain / trusted-set lock `verification/trusted_set.lock.json` sha256 `{st['lock_sha256']}`.", "",
+         "## Measures", "",
+         f"- Stage losses: {fr['stage_losses']}.", f"- Metrics: {fr['metrics']}.", "",
+         f"## Case and variant list ({len(st['targets'])} targets)", "",
+         "| target | kind | side | family | category | review | source sha256 | recipe sha256 |", "|---|---|---|---|---|---|---|---|"]
+    L += [f"| {x['target']} | {x['kind']} | {x['side']} | {x['family_id']} | {x['category']} | {x['review_status']} | "
+          f"`{x['source_sha256'][:16]}` | `{x['recipe_sha256'][:16]}` |" for x in st["targets"]]
+    L += ["", "Full hashes are in the JSON record."]
+    return "\n".join(L) + "\n"
 
 
 def load_freeze(path: Path = FREEZE_PATH) -> Dict[str, Any]:
@@ -573,7 +610,8 @@ def main(argv=None) -> int:
                           "budget_k": fr["budget_k"], "model": fr["state"]["generation_model"]}, indent=2))
         if a.write:
             write_canonical(FREEZE_PATH, fr)
-            print(f"written {_rel(FREEZE_PATH)}")
+            FREEZE_DOC.write_text(render_freeze_md(fr), encoding="utf-8", newline="\n")
+            print(f"written {_rel(FREEZE_PATH)} and {_rel(FREEZE_DOC)}")
         return 0
     freeze = load_freeze()
     problems = check_freeze(freeze, live_state(targets))
