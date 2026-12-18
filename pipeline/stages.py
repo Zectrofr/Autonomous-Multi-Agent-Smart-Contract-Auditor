@@ -10,6 +10,9 @@ rank      a trained XGBoost ranker: --xgb-dir if given; else the promoted C1 ent
           promoted C1 in it) the P4.3c rule triage.p43_train.find_pipeline_model (latest
           artifacts/models/*/manifest.json with a pipeline_model), else the scanner-severity baseline from
           triage.ml_data. The model actually used and where it came from are returned and reported.
+          --ranker c2: the promoted C2 slice GNN of the registry (triage.gnn.infer; per-finding slice graph, the
+          C2 training metadata fallback counted with reasons); no promoted C2 fails the stage (an unknown, never
+          a switch to another model). --ranker severity: the scanner-severity baseline only.
 run_job   agent.bounded.run_job: the bounded check-sequence agent, whose every try goes through the
           independent verifier (route A + two fresh route B replays).
 evidence  agent.report: report entries, local AuditRegistry commitment (signed), re-verification.
@@ -55,9 +58,10 @@ def shared_finding(*, source_id: str, build: str, path: str, function: Optional[
 class RealStages:
     """Default stage set. Every method may raise; the runner records the failure as an unknown."""
 
-    def __init__(self, xgb_dir: Optional[Path] = None, models_root: Optional[Path] = None):
+    def __init__(self, xgb_dir: Optional[Path] = None, models_root: Optional[Path] = None, ranker: str = "c1"):
         self.xgb_dir = xgb_dir
         self.models_root = models_root   # default: <DEFAULT_ARTIFACTS>/models
+        self.ranker = ranker             # c1 (default) | c2 | severity
 
     # ---- scan ---------------------------------------------------------------------------
     def scan(self, contract: Path, solc: str, run_dir: Path, seed_targets) -> Dict[str, Any]:
@@ -212,8 +216,44 @@ class RealStages:
                              "note": f"{why} {reg}; P4.3c rule used (latest models manifest with a pipeline_model)"}
         return find_pipeline_model(root)
 
+    def find_c2(self) -> Dict[str, Any]:
+        """The promoted C2 entry of <models_root>/registry.json. Raises when there is none: --ranker c2 never
+        switches to another model. Where it came from is kept in self.model_source for the report."""
+        from verification.attempt import DEFAULT_ARTIFACTS
+        from triage import model_registry
+        root = Path(self.models_root) if self.models_root else DEFAULT_ARTIFACTS / "models"
+        reg = root / "registry.json"
+        if not reg.is_file():
+            raise LookupError(f"--ranker c2: no model registry at {reg}; no C2 model to rank with")
+        entry = model_registry.current(model_registry.load(reg), "C2")
+        if entry is None:
+            raise LookupError(f"--ranker c2: no promoted C2 model in {reg}")
+        self.model_source = {
+            "source": "registry", "registry": str(reg), "registry_model_id": entry["model_id"],
+            "registry_seq": entry["seq"], "registry_entry_sha256": entry["entry_sha256"],
+            "decision": {k: (entry.get("decision") or {}).get(k) for k in ("rule_id", "compared_against", "reason")},
+            "parent": entry.get("parent"),
+            "note": f"promoted C2 model {entry['model_id']} (registry entry {entry['seq']})"}
+        return entry
+
     def rank(self, shared: List[Dict[str, Any]], meta: Dict[str, Dict[str, Any]],
              features: Optional[Dict[str, List[float]]]) -> Tuple[Dict[str, Any], Dict[str, float]]:
+        choice = getattr(self, "ranker", "c1") or "c1"
+        if choice not in ("c1", "c2", "severity"):
+            raise ValueError(f"unknown ranker {choice!r} (c1, c2 or severity)")
+        if choice == "c2":
+            entry = self.find_c2()
+            from triage.gnn.infer import score_c2
+            info, scores = score_c2(entry, shared, getattr(self, "_scan_ctx", None))
+            return {**info, "requested": "c2", "model_source": self.model_source}, scores
+        if choice == "severity":
+            from triage.ml_data import baseline_scores
+            rows = [{"finding_id": f["finding_id"]} for f in shared]
+            return ({"kind": "severity-baseline", "model_id": FALLBACK_MODEL_ID, "requested": "severity",
+                     "model_source": {"source": "--ranker severity", "note": "scanner-severity baseline requested"},
+                     "note": "scanner-severity ordering (impact*10 + confidence), not a trained model, "
+                             "not a probability"},
+                    {k: float(v) for k, v in baseline_scores(rows, meta, "scanner-severity", 0).items()})
         manifest = self.find_xgb()
         source = getattr(self, "model_source", None)
         if manifest is not None:
