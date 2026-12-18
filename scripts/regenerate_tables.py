@@ -270,6 +270,14 @@ def build(args) -> Dict[str, str]:
         from scripts.tables_batches import batches_tables
         case, gen, lab = args.batches.split(",")
         files["batches-results.md"] = batches_tables(root, case, gen, lab)
+    if args.compare:
+        from agent.compare import summarize, table as compare_table
+        runs = args.compare.split(",")
+        files["model-compare-results.md"] = "\n".join([
+            "# Generation model comparison, 7B vs 14B (rebuilt from the runs' records by agent.compare)", "",
+            "Runs " + ", ".join(f"`{r}`" for r in runs) + ": same 36 targets and budget per run; job outcome = strongest "
+            "try; 'pending review' = every fresh replay violated on an unreviewed recipe (UNCONFIRMED, never CONFIRMED).",
+            "", compare_table([summarize(root / r) for r in runs]), ""])
     if args.p53:
         from scripts.tables_p53 import p53_tables
         files["p5.3-results.md"] = p53_tables(root / args.p53 / "records")
@@ -283,6 +291,7 @@ def main(argv=None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("--p62")
     ap.add_argument("--p53")
+    ap.add_argument("--compare", help="comma-separated agent run ids for agent.compare (7B vs 14B)")
     ap.add_argument("--batches", help="CASE_BATCH,GENERATED_BATCH,LABEL_VERSION e.g. batch-20261217c,gen-batch-20261217,v5")
     ap.add_argument("--models", help="model run id under artifacts/models/ (e.g. p5-retrain-v3)")
     ap.add_argument("--p63")

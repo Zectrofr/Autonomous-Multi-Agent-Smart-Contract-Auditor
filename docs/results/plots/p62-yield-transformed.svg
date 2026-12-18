@@ -1,0 +1,49 @@
+<svg xmlns='http://www.w3.org/2000/svg' width='520' height='300' viewBox='0 0 520 300' role='img' aria-label='Distinct confirmed faulty targets per budget (transformed)'>
+<rect width='520' height='300' fill='#ffffff'/>
+<text x='16' y='24' font-family='Inter, Segoe UI, Arial, sans-serif' font-size='15' font-weight='600' fill='#191919'>Distinct confirmed faulty targets per budget (transformed)</text>
+<line x1='56' y1='254.0' x2='400' y2='254.0' stroke='#e6e6e6'/><text x='48' y='258.0' font-family='Inter, Segoe UI, Arial, sans-serif' font-size='11' fill='#666666' text-anchor='end'>0</text>
+<line x1='56' y1='203.5' x2='400' y2='203.5' stroke='#e6e6e6'/><text x='48' y='207.5' font-family='Inter, Segoe UI, Arial, sans-serif' font-size='11' fill='#666666' text-anchor='end'>1</text>
+<line x1='56' y1='153.0' x2='400' y2='153.0' stroke='#e6e6e6'/><text x='48' y='157.0' font-family='Inter, Segoe UI, Arial, sans-serif' font-size='11' fill='#666666' text-anchor='end'>2</text>
+<line x1='56' y1='102.5' x2='400' y2='102.5' stroke='#e6e6e6'/><text x='48' y='106.5' font-family='Inter, Segoe UI, Arial, sans-serif' font-size='11' fill='#666666' text-anchor='end'>3</text>
+<line x1='56' y1='52.0' x2='400' y2='52.0' stroke='#e6e6e6'/><text x='48' y='56.0' font-family='Inter, Segoe UI, Arial, sans-serif' font-size='11' fill='#666666' text-anchor='end'>4</text>
+<text x='56.0' y='270' font-family='Inter, Segoe UI, Arial, sans-serif' font-size='11' fill='#666666' text-anchor='middle'>1</text>
+<text x='105.1' y='270' font-family='Inter, Segoe UI, Arial, sans-serif' font-size='11' fill='#666666' text-anchor='middle'>2</text>
+<text x='154.3' y='270' font-family='Inter, Segoe UI, Arial, sans-serif' font-size='11' fill='#666666' text-anchor='middle'>3</text>
+<text x='203.4' y='270' font-family='Inter, Segoe UI, Arial, sans-serif' font-size='11' fill='#666666' text-anchor='middle'>4</text>
+<text x='252.6' y='270' font-family='Inter, Segoe UI, Arial, sans-serif' font-size='11' fill='#666666' text-anchor='middle'>5</text>
+<text x='301.7' y='270' font-family='Inter, Segoe UI, Arial, sans-serif' font-size='11' fill='#666666' text-anchor='middle'>6</text>
+<text x='350.9' y='270' font-family='Inter, Segoe UI, Arial, sans-serif' font-size='11' fill='#666666' text-anchor='middle'>7</text>
+<text x='400.0' y='270' font-family='Inter, Segoe UI, Arial, sans-serif' font-size='11' fill='#666666' text-anchor='middle'>8</text>
+<text x='228.0' y='292' font-family='Inter, Segoe UI, Arial, sans-serif' font-size='11' fill='#666666' text-anchor='middle'>budget K (jobs)</text>
+<text x='14' y='153.0' font-family='Inter, Segoe UI, Arial, sans-serif' font-size='11' fill='#666666' text-anchor='middle' transform='rotate(-90 14 153.0)'>confirmed (mean over seeds)</text>
+<polyline fill='none' stroke='#257de0' stroke-width='2' points='56.0,203.5 105.1,203.5 154.3,203.5 203.4,153.0 252.6,102.5 301.7,102.5 350.9,102.5 400.0,52.0'/>
+<circle cx='56.0' cy='203.5' r='4' fill='#257de0' stroke='#ffffff' stroke-width='2'/>
+<circle cx='105.1' cy='203.5' r='4' fill='#257de0' stroke='#ffffff' stroke-width='2'/>
+<circle cx='154.3' cy='203.5' r='4' fill='#257de0' stroke='#ffffff' stroke-width='2'/>
+<circle cx='203.4' cy='153.0' r='4' fill='#257de0' stroke='#ffffff' stroke-width='2'/>
+<circle cx='252.6' cy='102.5' r='4' fill='#257de0' stroke='#ffffff' stroke-width='2'/>
+<circle cx='301.7' cy='102.5' r='4' fill='#257de0' stroke='#ffffff' stroke-width='2'/>
+<circle cx='350.9' cy='102.5' r='4' fill='#257de0' stroke='#ffffff' stroke-width='2'/>
+<circle cx='400.0' cy='52.0' r='4' fill='#257de0' stroke='#ffffff' stroke-width='2'/>
+<polyline fill='none' stroke='#f47230' stroke-width='2' points='56.0,254.0 105.1,254.0 154.3,254.0 203.4,254.0 252.6,203.5 301.7,153.0 350.9,102.5 400.0,52.0'/>
+<circle cx='56.0' cy='254.0' r='4' fill='#f47230' stroke='#ffffff' stroke-width='2'/>
+<circle cx='105.1' cy='254.0' r='4' fill='#f47230' stroke='#ffffff' stroke-width='2'/>
+<circle cx='154.3' cy='254.0' r='4' fill='#f47230' stroke='#ffffff' stroke-width='2'/>
+<circle cx='203.4' cy='254.0' r='4' fill='#f47230' stroke='#ffffff' stroke-width='2'/>
+<circle cx='252.6' cy='203.5' r='4' fill='#f47230' stroke='#ffffff' stroke-width='2'/>
+<circle cx='301.7' cy='153.0' r='4' fill='#f47230' stroke='#ffffff' stroke-width='2'/>
+<circle cx='350.9' cy='102.5' r='4' fill='#f47230' stroke='#ffffff' stroke-width='2'/>
+<circle cx='400.0' cy='52.0' r='4' fill='#f47230' stroke='#ffffff' stroke-width='2'/>
+<polyline fill='none' stroke='#00b894' stroke-width='2' points='56.0,228.8 105.1,206.0 154.3,181.8 203.4,154.5 252.6,127.2 301.7,101.5 350.9,78.3 400.0,52.0'/>
+<circle cx='56.0' cy='228.8' r='4' fill='#00b894' stroke='#ffffff' stroke-width='2'/>
+<circle cx='105.1' cy='206.0' r='4' fill='#00b894' stroke='#ffffff' stroke-width='2'/>
+<circle cx='154.3' cy='181.8' r='4' fill='#00b894' stroke='#ffffff' stroke-width='2'/>
+<circle cx='203.4' cy='154.5' r='4' fill='#00b894' stroke='#ffffff' stroke-width='2'/>
+<circle cx='252.6' cy='127.2' r='4' fill='#00b894' stroke='#ffffff' stroke-width='2'/>
+<circle cx='301.7' cy='101.5' r='4' fill='#00b894' stroke='#ffffff' stroke-width='2'/>
+<circle cx='350.9' cy='78.3' r='4' fill='#00b894' stroke='#ffffff' stroke-width='2'/>
+<circle cx='400.0' cy='52.0' r='4' fill='#00b894' stroke='#ffffff' stroke-width='2'/>
+<rect x='408' y='44.0' width='8' height='8' rx='2' fill='#00b894'/><text x='420' y='52.0' font-family='Inter, Segoe UI, Arial, sans-serif' font-size='11' fill='#191919'>C (random)</text>
+<rect x='408' y='58.0' width='8' height='8' rx='2' fill='#f47230'/><text x='420' y='66.0' font-family='Inter, Segoe UI, Arial, sans-serif' font-size='11' fill='#191919'>C (severity)</text>
+<rect x='408' y='72.0' width='8' height='8' rx='2' fill='#257de0'/><text x='420' y='80.0' font-family='Inter, Segoe UI, Arial, sans-serif' font-size='11' fill='#191919'>D (C1)</text>
+</svg>
