@@ -337,7 +337,7 @@ export default function RunsPage() {
                     size="sm"
                     className="h-9"
                     onClick={() => p.set({ dir: dir === "asc" ? "desc" : "asc" })}
-                    aria-label={dir === "asc" ? "Ascending; switch to descending" : "Descending; switch to ascending"}
+                    aria-label={dir === "asc" ? "Asc: ascending, switch to descending" : "Desc: descending, switch to ascending"}
                     title={dir === "asc" ? "Ascending" : "Descending"}
                   >
                     {dir === "asc" ? <ArrowUpNarrowWide aria-hidden /> : <ArrowDownWideNarrow aria-hidden />}

@@ -2,10 +2,19 @@
 // Presentation mode at 1366x768 (`-1366-presentation`), and 125% browser zoom on 1366x768 (`-1366-zoom125`,
 // viewport shot only: a 1093x614 CSS viewport at device scale 1.25, as the browser lays it out).
 // Every shot is checked for horizontal overflow (document wider than the viewport, or an element cut at the
-// right edge, or a container scrolling sideways inside the page such as a table); the findings are printed and, with --report <file>, written as JSON.
+// right edge, or a container scrolling sideways inside the page such as a table or chip row; code viewers, <pre>
+// and the report box scroll on purpose) and for clipped text (overflow hidden / ellipsis cutting content, listed
+// separately). The findings are printed and, with --report <file>, written as JSON.
+//
+// Shots: every page, the replay result card, finding detail (check sequence / replays tabs), the report dialog,
+// Help, a tour step, the command palette, print preview of run detail, and the Audit page with the service down
+// (a second console on --down-port started with an unreachable OLLAMA_HOST, stopped at the end).
+// With --clean, PNG/JPG files in --out are deleted first, except the live-run shots 11-13 (shot from a real audit
+// by e2e/live.mjs).
 //
 //   node e2e/screens.mjs [--base http://127.0.0.1:8765] [--out ../../docs/member1/console-screens]
 //                        [--run <run_id>] [--replay <run_id>] [--jpeg-full] [--report <file>] [--only <id,...>]
+//                        [--clean] [--down-port 8766] [--no-down]
 //
 // --run     a finished run shown in "Audit real run" and "Run detail" (default: newest run with a report)
 // --replay  the recorded run replayed on the Audit page (default: demo-multiowned-faulty)
@@ -28,7 +37,13 @@ const REPLAY = opt("replay", "demo-multiowned-faulty");
 const JPEG_FULL = args.includes("--jpeg-full");
 const REPORT = opt("report", null);
 const ONLY = opt("only", null)?.split(",") ?? null;
+const DOWN_PORT = Number(opt("down-port", "8766"));
+const NO_DOWN = args.includes("--no-down");
 fs.mkdirSync(OUT, { recursive: true });
+const KEEP = /^1[123]-audit-live-/;
+if (args.includes("--clean")) {
+  for (const f of fs.readdirSync(OUT)) if (/\.(png|jpe?g)$/i.test(f) && !KEEP.test(f)) fs.rmSync(path.join(OUT, f));
+}
 
 async function newestRun() {
   const r = await fetch(`${BASE}/api/runs`);
@@ -47,11 +62,20 @@ const VIEWPORTS = [
 ];
 
 /** Horizontal overflow: the document is wider than the viewport, or a visible element is cut at the right edge
- * (elements inside a horizontally scrolling container are skipped: that container scrolls on purpose). */
+ * (elements inside a horizontally scrolling container are skipped: that container scrolls on purpose); `inner`
+ * lists containers that scroll sideways inside a panel (tables, cards, chips); `clipped` lists elements whose text
+ * is cut by overflow hidden / ellipsis. Code viewers, <pre>, and [data-allow-scroll] boxes may scroll. */
 async function overflow(page) {
   return page.evaluate(() => {
     const vw = document.documentElement.clientWidth;
     const doc = document.documentElement.scrollWidth - vw;
+    const label = (el) => `${el.tagName.toLowerCase()}.${String(el.className).slice(0, 50)}`;
+    const allowed = (el) =>
+      !!(el.closest("pre, code, .shiki, [data-allow-scroll]") || el.querySelector(":scope > pre, :scope .shiki"));
+    const visible = (el) => {
+      const r = el.getBoundingClientRect();
+      return r.width > 0 && r.height > 0;
+    };
     const scrollsX = (el) => {
       for (let p = el.parentElement; p; p = p.parentElement) {
         const cs = getComputedStyle(p);
@@ -59,26 +83,29 @@ async function overflow(page) {
       }
       return false;
     };
+    const scope = "main *, header *, [role=dialog] *, section[aria-labelledby=tour-title] *";
     const cut = [];
-    for (const el of document.querySelectorAll("main *, header *, [role=dialog] *")) {
+    for (const el of document.querySelectorAll(scope)) {
       const r = el.getBoundingClientRect();
       if (r.width === 0 || r.height === 0 || r.right <= vw + 1) continue;
       if (scrollsX(el)) continue;
-      cut.push(`${el.tagName.toLowerCase()}.${String(el.className).slice(0, 60)} right=${Math.round(r.right)}`);
+      cut.push(`${label(el)} right=${Math.round(r.right)}`);
       if (cut.length >= 5) break;
     }
-    // Containers that scroll sideways inside the page (e.g. a table wider than its panel). Code / JSON / pre
-    // blocks are allowed to scroll.
     const inner = [];
-    for (const el of document.querySelectorAll("main *, [role=dialog] *")) {
-      if (el.scrollWidth <= el.clientWidth + 1) continue;
+    const clipped = [];
+    for (const el of document.querySelectorAll(scope)) {
+      if (el.scrollWidth <= el.clientWidth + 1 || !visible(el) || allowed(el)) continue;
       const cs = getComputedStyle(el);
-      if (!["auto", "scroll"].includes(cs.overflowX)) continue;
-      if (el.closest("pre, code, .shiki, [data-allow-scroll]") || el.querySelector(":scope > pre, :scope .shiki")) continue;
-      inner.push(`${el.tagName.toLowerCase()}.${String(el.className).slice(0, 50)} +${el.scrollWidth - el.clientWidth}px`);
-      if (inner.length >= 5) break;
+      if (["auto", "scroll"].includes(cs.overflowX)) {
+        if (inner.length < 8) inner.push(`${label(el)} +${el.scrollWidth - el.clientWidth}px`);
+      } else if (["hidden", "clip"].includes(cs.overflowX) && (el.textContent ?? "").trim() && !el.closest(".sr-only")) {
+        // only leaf-ish text boxes: the clipped text is what a reader misses
+        if (el.children.length <= 2 && clipped.length < 8)
+          clipped.push(`${label(el)} "${(el.textContent ?? "").trim().slice(0, 40)}" +${el.scrollWidth - el.clientWidth}px`);
+      }
     }
-    return { doc_overflow_px: Math.max(0, doc), cut, inner };
+    return { doc_overflow_px: Math.max(0, doc), cut, inner, clipped };
   });
 }
 
@@ -105,18 +132,56 @@ async function skipReplayToEnd(page) {
   await page.getByText("Run outcome", { exact: false }).first().waitFor({ timeout: 30000 });
 }
 
+const DEFAULT_FINDING = opt("finding", null);
+async function findingOf(run) {
+  // the finding of the first attempt with a verdict (the run detail page shows its check sequence)
+  const r = await fetch(`${BASE}/api/runs/${encodeURIComponent(run)}/attempts`);
+  const body = await r.json();
+  const att = (body.attempts ?? []).find((a) => a.verdict) ?? (body.attempts ?? [])[0];
+  return { finding: att?.finding_id ?? null, attempt: att?.attempt_id ?? null };
+}
+const FA = DEFAULT_FINDING ? { finding: DEFAULT_FINDING, attempt: null } : await findingOf(RUN);
+async function firstFindingLink(page) {
+  // the attempts record may carry no finding id: open the first attempt's "Finding detail" instead
+  if (FA.finding) return;
+  await page.getByRole("button", { name: "Finding detail" }).first().click();
+  await page.locator("#finding-detail").waitFor({ timeout: 15000 });
+}
+const findingUrl = (tab) => {
+  if (!FA.finding) return `/runs/${encodeURIComponent(RUN)}`;
+  const q = new URLSearchParams({ finding: FA.finding, tab });
+  if (FA.attempt) q.set("attempt", FA.attempt);
+  return `/runs/${encodeURIComponent(RUN)}?${q}`;
+};
+const TAB_LABEL = { sequence: "Check sequence", replays: "Replays" };
+const openFindingTab = (tab) => async (page) => {
+  await firstFindingLink(page);
+  if (!FA.finding) await page.getByRole("tab", { name: new RegExp(TAB_LABEL[tab], "i") }).first().click();
+};
+
 const SHOTS = [
   { id: "01-overview", url: "/" },
   { id: "02-audit-idle", url: "/audit" },
   { id: "03-audit-replay-finished", url: `/audit?replay=${encodeURIComponent(REPLAY)}`, prep: skipReplayToEnd, settle: 1800 },
   { id: "04-audit-real-run-finished", url: `/audit?replay=${encodeURIComponent(RUN)}`, prep: skipReplayToEnd, settle: 1800 },
-  { id: "05-dataset", url: "/dataset" },
-  { id: "06-models", url: "/models" },
-  { id: "07-verification", url: "/verification" },
-  { id: "08-runs", url: "/runs" },
-  { id: "09-run-detail", url: `/runs/${encodeURIComponent(RUN)}` },
   {
-    id: "10-run-report-dialog",
+    id: "05-audit-result-meaning",
+    url: `/audit?replay=${encodeURIComponent(RUN)}`,
+    prep: skipReplayToEnd,
+    settle: 1800,
+    scrollTo: () => document.evaluate("//*[contains(text(),'What this result means')]", document, null, 9, null).singleNodeValue,
+    noFull: true,
+  },
+  { id: "06-dataset", url: "/dataset" },
+  { id: "07-models", url: "/models" },
+  { id: "08-verification", url: "/verification" },
+  { id: "09-runs", url: "/runs" },
+  { id: "10-run-detail", url: `/runs/${encodeURIComponent(RUN)}` },
+  // 11-13: live audit shots from e2e/live.mjs (kept)
+  { id: "14-finding-sequence", url: findingUrl("sequence"), prep: openFindingTab("sequence"), scrollTo: "#finding-detail" },
+  { id: "15-finding-replays", url: findingUrl("replays"), prep: openFindingTab("replays"), scrollTo: "#finding-detail" },
+  {
+    id: "16-run-report-dialog",
     url: `/runs/${encodeURIComponent(RUN)}`,
     prep: async (page) => {
       await settle(page, 300);
@@ -125,11 +190,75 @@ const SHOTS = [
     },
     dialog: true,
   },
+  { id: "17-help", url: "/help" },
+  {
+    id: "18-tour-step4",
+    url: "/",
+    prep: async (page) => {
+      await page.getByRole("button", { name: /^Tour/ }).first().click();
+      await page.locator("#tour-title").waitFor({ timeout: 10000 });
+      for (let i = 0; i < 3; i++) {
+        await page.keyboard.press("ArrowRight");
+        await settle(page, 500);
+      }
+    },
+    settle: 1200,
+    dialog: true,
+    keepScroll: true,
+  },
+  {
+    id: "19-command-palette",
+    url: "/",
+    prep: async (page) => {
+      await page.keyboard.press("Control+k");
+      await page.getByRole("dialog").waitFor({ timeout: 10000 });
+    },
+    dialog: true,
+  },
+  { id: "20-run-detail-print", url: `/runs/${encodeURIComponent(RUN)}`, media: "print" },
+  {
+    id: "21-audit-service-down",
+    url: "/audit",
+    down: true,
+    prep: async (page) => {
+      await page.locator('[data-testid="preflight-block"]').first().waitFor({ timeout: 20000 });
+    },
+    scrollTo: '[data-testid="preflight-block"]',
+    settle: 1500,
+  },
 ];
+
+/** A second console with an unreachable model service, for the service-down shot. */
+async function startDownServer() {
+  const { spawn } = await import("node:child_process");
+  const repo = path.resolve(here, "..", "..", "..");
+  const py = path.join(repo, ".venv", process.platform === "win32" ? "Scripts/python.exe" : "bin/python");
+  const child = spawn(py, ["-m", "app.serve", "--port", String(DOWN_PORT), "--no-browser"], {
+    cwd: repo,
+    env: { ...process.env, OLLAMA_HOST: "http://127.0.0.1:1" },
+    stdio: "ignore",
+  });
+  const url = `http://127.0.0.1:${DOWN_PORT}`;
+  for (let i = 0; i < 60; i++) {
+    try {
+      const r = await fetch(`${url}/api/health`);
+      if (r.status < 500) return { child, url };
+    } catch {
+      /* not up yet */
+    }
+    await new Promise((res) => setTimeout(res, 500));
+  }
+  child.kill();
+  console.warn(`  second console on ${url} did not start; service-down shot skipped`);
+  return null;
+}
+const wantDown = !NO_DOWN && SHOTS.some((s) => s.down && (!ONLY || ONLY.includes(s.id)));
+const down = wantDown ? await startDownServer() : null;
 
 const browser = await chromium.launch();
 const written = [];
 const problems = [];
+const report = [];
 for (const vp of VIEWPORTS) {
   const ctx = await browser.newContext({ viewport: { width: vp.w, height: vp.h }, deviceScaleFactor: vp.scale ?? 1 });
   const flag = vp.presentation ? "1" : "0";
@@ -146,22 +275,46 @@ for (const vp of VIEWPORTS) {
   });
   for (const s of SHOTS) {
     if (ONLY && !ONLY.includes(s.id)) continue;
-    await page.goto(`${BASE}${s.url}`, { waitUntil: "domcontentloaded" });
+    if (s.down && !down) continue;
+    await page.emulateMedia({ media: s.media ?? "screen" });
+    await page.goto(`${s.down ? down.url : BASE}${s.url}`, { waitUntil: "domcontentloaded" });
     await settle(page, 300);
     if (s.prep) await s.prep(page);
     await settle(page, s.settle ?? 700);
-    await page.evaluate(() => window.scrollTo(0, 0));
-    await page.waitForTimeout(200);
+    if (!s.keepScroll) {
+      await page.evaluate(() => window.scrollTo(0, 0));
+      if (s.scrollTo) {
+        const sel = s.scrollTo;
+        await page.evaluate((src) => {
+          const el = src.startsWith("(") ? (0, eval)(src)() : document.querySelector(src);
+          if (el) {
+            // land below the top bar and any sticky bar (e.g. the replay controls) that would cover the target
+            window.scrollTo(0, Math.max(0, el.getBoundingClientRect().top + window.scrollY - 80));
+            let cover = 64;
+            for (const n of document.querySelectorAll("main *, header")) {
+              const p = getComputedStyle(n).position;
+              if (p !== "sticky" && p !== "fixed") continue;
+              const r = n.getBoundingClientRect();
+              if (r.top < 200 && r.height < 300 && r.width > 300) cover = Math.max(cover, r.bottom);
+            }
+            window.scrollTo(0, Math.max(0, el.getBoundingClientRect().top + window.scrollY - cover - 16));
+          }
+        }, typeof sel === "function" ? `(${sel.toString()})` : sel);
+      }
+    }
+    await page.waitForTimeout(250);
     const base = path.join(OUT, `${s.id}-${vp.tag}`);
     await page.screenshot({ path: `${base}.png` });
     written.push(`${base}.png`);
     const of = await overflow(page);
+    report.push({ shot: `${s.id}-${vp.tag}`, ...of });
     if (of.doc_overflow_px > 0 || of.cut.length || of.inner.length) {
       problems.push({ shot: `${s.id}-${vp.tag}`, ...of });
       console.warn(`  OVERFLOW ${s.id}-${vp.tag}: document +${of.doc_overflow_px}px; ${of.cut.join(" | ")}; inner: ${of.inner.join(" | ")}`);
     }
-    if (!s.dialog && vp.full) {
-      const style = await page.addStyleTag({ content: FULL_PAGE_CSS });
+    if (of.clipped.length) console.warn(`  CLIPPED ${s.id}-${vp.tag}: ${of.clipped.join(" | ")}`);
+    if (!s.dialog && !s.noFull && vp.full) {
+      const style = s.media === "print" ? null : await page.addStyleTag({ content: FULL_PAGE_CSS });
       // the sidebar spans the whole document in the full-page shot
       await page.evaluate(() => {
         const h = document.documentElement.scrollHeight;
@@ -170,7 +323,7 @@ for (const vp of VIEWPORTS) {
       await page.waitForTimeout(150);
       const full = JPEG_FULL ? `${base}-full.jpg` : `${base}-full.png`;
       await page.screenshot({ path: full, fullPage: true, ...(JPEG_FULL ? { type: "jpeg", quality: 85 } : {}) });
-      await style.evaluate((n) => n.remove());
+      if (style) await style.evaluate((n) => n.remove());
       await page.evaluate(() => document.querySelectorAll("aside.fixed").forEach((el) => (el.style.height = "")));
       written.push(full);
     }
@@ -179,5 +332,13 @@ for (const vp of VIEWPORTS) {
   await ctx.close();
 }
 await browser.close();
-console.log(`run ${RUN}, replay ${REPLAY}; ${written.length} files in ${OUT}; ${problems.length} shots with overflow`);
-if (REPORT) fs.writeFileSync(REPORT, JSON.stringify({ run: RUN, replay: REPLAY, files: written.length, problems }, null, 2));
+if (down) down.child.kill();
+const clippedShots = report.filter((r) => r.clipped.length).length;
+console.log(
+  `run ${RUN}, replay ${REPLAY}; ${written.length} files in ${OUT}; ${problems.length} of ${report.length} shots with overflow; ${clippedShots} with clipped text`,
+);
+if (REPORT)
+  fs.writeFileSync(
+    REPORT,
+    JSON.stringify({ run: RUN, replay: REPLAY, finding: FA, files: written.length, shots: report.length, problems, report }, null, 2),
+  );

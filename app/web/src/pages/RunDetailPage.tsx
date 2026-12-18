@@ -120,14 +120,14 @@ export default function RunDetailPage() {
               </Link>
             </Button>
             <Button variant="outline" asChild>
-              <a href={`/api/runs/${encodeURIComponent(runId)}/evidence.zip`} download>
+              <a href={`/api/runs/${encodeURIComponent(runId)}/evidence.zip`} download data-tour="download-evidence">
                 <Download aria-hidden /> Download evidence
               </a>
             </Button>
             <Button variant="secondary" onClick={() => setReportOpen(true)} disabled={!run}>
               <FileText aria-hidden /> Open report
             </Button>
-            <Button onClick={() => verify.mutate()} disabled={verify.isPending || !run}>
+            <Button onClick={() => verify.mutate()} disabled={verify.isPending || !run} data-tour="verify-registry">
               {verify.isPending ? <Loader2 className="animate-spin" aria-hidden /> : <ShieldCheck aria-hidden />}
               {verify.isPending ? "Verifying registry" : "Verify registry"}
             </Button>
@@ -471,6 +471,7 @@ function FindingsPanel({
   ];
   return (
     <Panel
+      data-tour="run-findings"
       title="Ranked findings and outcomes"
       icon={ListOrdered}
       className="print:hidden"

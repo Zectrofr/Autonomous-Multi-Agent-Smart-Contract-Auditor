@@ -1,7 +1,10 @@
 # AMASCA Console: presenter path
 
-Ten clicks through the console for a live presentation. Every figure named below is shown on the screen at
-that step (values as of 2026-12-18, read from the recorded artifacts; if the files change, read the screen,
+Ten clicks through the console for a live presentation. The same path is built into the console: press **Tour**
+(top bar) for a callout per step with the figures read live from the API (Next / Back, arrow keys, Esc exits; it
+ends on the Help page). `node e2e/demo-path.mjs` (in `app/web`) clicks the path and fails on any console error,
+failed request or overflow. Every figure named below is shown on the screen at
+that step (values as of 2026-12-18, after run `console-20261218-061226-sb-multiowned-fa`, read from the recorded artifacts; if the files change, read the screen,
 not this page). Start the console with `python -m app.serve` (http://127.0.0.1:8765). For a projector, turn on
 **Presentation** (top right): larger text, help text hidden, all figures kept.
 
@@ -11,9 +14,9 @@ not this page). Start the console with `python -m app.serve` (http://127.0.0.1:8
    scanned and 4,054,554 scanner findings; 6 of 23 cases validated; 15 verifier positives (snapshot v5).
 2. **Overview, "How the pipeline works".** Step 2 reads "C1 XGBoost (promoted)" with its model id; step 3 shows
    the latest real run: 1 attempt, CONFIRMED 1, 1 try; step 5: verified: yes, 1 record (run
-   `sb-multiowned-fa · 12-18 01:15`, full id on hover).
+   `sb-multiowned-fa · 12-18 06:12`, full id on hover).
 3. **"Replay a recorded run"** (Overview hero). The Audit page opens in replay mode on the newest CONFIRMED
-   console run, under the banner "Replay of console-20261218-011557-sb-multiowned-fa". It is a replay, not a
+   console run, under the banner "Replay of console-20261218-061226-sb-multiowned-fa". It is a replay, not a
    live run.
 4. **2x** (replay banner). The stage timeline plays at double speed: scan, rank, warm-up, check sequences,
    evidence; the outcome card ends with rank 1 `case:access-control:sb-multiowned:faulty` CONFIRMED /
@@ -39,6 +42,12 @@ not this page). Start the console with `python -m app.serve` (http://127.0.0.1:8
     corpora obtained (expand a row for revision, licence and download date).
 
 ## Fallback: Ollama or Docker is down
+
+- The top bar shows a chip per service (Ollama with its model, Docker, foundry), refreshed every 30 s and on
+  click: teal dot = available, amber dashed = not available, neutral = not checked. Check them before you start.
+- Rehearsed 2026-12-18 with `OLLAMA_HOST=http://127.0.0.1:1 python -m app.serve --port 8766`: the Ollama chip
+  read "not available", the Run button was disabled with "Ollama is not reachable at http://127.0.0.1:1
+  (URLError); start Ollama", and "Replay a recorded run" played the recorded run to the end.
 
 - Pressing **Run audit** on the Audit page does not start anything when Ollama (or its model) or Docker is not
   available. A blocking message names what is missing (for example "Ollama: Ollama is not reachable at

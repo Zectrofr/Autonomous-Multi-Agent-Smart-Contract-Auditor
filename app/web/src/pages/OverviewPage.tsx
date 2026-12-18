@@ -291,6 +291,7 @@ export default function OverviewPage() {
       <Hero replayRunId={replayRun?.run_id} />
 
       <Panel
+        data-tour="overview-pipeline"
         title="How the pipeline works"
         icon={Layers}
         description="Each step writes its outputs under artifacts/<run_id>/; the figure under each step is read from those files."
@@ -307,7 +308,7 @@ export default function OverviewPage() {
       <section aria-label="Key figures" className="flex flex-col gap-4">
         {overview.isError ? null : (
           <>
-            <KpiGrid cols={4} className="xl:grid-cols-2 2xl:grid-cols-4">
+            <KpiGrid cols={4} className="xl:grid-cols-2 2xl:grid-cols-4" data-tour="overview-kpis">
               <KpiCard
                 label="Inventory"
                 icon={Database}

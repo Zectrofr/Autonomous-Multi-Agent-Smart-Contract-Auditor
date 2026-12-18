@@ -124,8 +124,17 @@ export function KpiCard({
 }
 
 /** Responsive KPI row: 2 columns at 1366 px, up to `cols` at 1920 px. */
-export function KpiGrid({ children, cols = 4, className }: { children: React.ReactNode; cols?: 3 | 4 | 5 | 6; className?: string }) {
+export function KpiGrid({
+  children,
+  cols = 4,
+  className,
+  ...rest
+}: { children: React.ReactNode; cols?: 3 | 4 | 5 | 6; className?: string } & Omit<React.HTMLAttributes<HTMLDivElement>, "children">) {
   const xl = { 3: "2xl:grid-cols-3", 4: "2xl:grid-cols-4", 5: "2xl:grid-cols-5", 6: "2xl:grid-cols-6" }[cols];
   const lg = { 3: "xl:grid-cols-3", 4: "xl:grid-cols-4", 5: "xl:grid-cols-3", 6: "xl:grid-cols-3" }[cols];
-  return <div className={cn("grid grid-cols-2 gap-4", lg, xl, className)}>{children}</div>;
+  return (
+    <div className={cn("grid grid-cols-2 gap-4", lg, xl, className)} {...rest}>
+      {children}
+    </div>
+  );
 }

@@ -89,7 +89,7 @@ function VerificationContent({ data }: { data: Verification }) {
 
   return (
     <div className="flex flex-col gap-6">
-      <KpiGrid cols={4}>
+      <KpiGrid cols={4} data-tour="verification-kpis">
         <KpiCard label="Reference cases" value={total} unit="cases" sub={<StatusCounts counts={counts} />} />
         <KpiCard
           label="Validated cases"
@@ -518,7 +518,7 @@ function SnapshotCard({ s }: { s: LabelSnapshot }) {
           const v = n(by[l]);
           const unl = l === "UNLABELED";
           return (
-            <li key={l} className="grid grid-cols-[130px_1fr_auto] items-center gap-3 text-sm">
+            <li key={l} className="grid grid-cols-[148px_1fr_auto] items-center gap-3 text-sm">
               <span className={cn("truncate", unl ? "text-unknown-fg" : "text-fg-muted")}>{LABEL_TEXT[l] ?? l}</span>
               <div className="h-3 min-w-0 rounded-sm bg-surface-2">
                 {v !== null && total > 0 && v > 0 ? (
