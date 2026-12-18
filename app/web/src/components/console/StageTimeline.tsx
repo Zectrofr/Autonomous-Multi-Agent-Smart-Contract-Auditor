@@ -1,6 +1,8 @@
 /**
  * Vertical stepper of the pipeline stages, driven by folded console events (live stream or replay).
  * Failed / timed-out stages are amber "unknown"; skipped stages are neutral with their note.
+ * After a cancel (or once the run has ended) a stage that never reported has no outcome: unknown, never failed.
+ * Expected stage times are an estimate from past console runs with the same model, shown only when n >= 2.
  */
 import type * as React from "react";
 import { AnimatePresence, motion } from "framer-motion";
@@ -9,6 +11,7 @@ import { VerdictBadge } from "@/components/verdict";
 import { StatusPill } from "@/components/StatusPill";
 import { WrapId } from "@/components/WrapId";
 import { formatInt, formatMs } from "@/lib/format";
+import type { StageEstimates } from "@/lib/api";
 import { STAGE_LABEL, STAGE_ORDER, type AttemptEvent, type FoldedEvents, type StageState } from "@/lib/run";
 import { cn } from "@/lib/utils";
 
@@ -88,14 +91,37 @@ function stagePill(s: StageState) {
   return <StatusPill status={s.status} tone="unknown" />;
 }
 
-function StageRow({ name, s, elapsedMs, last }: { name: string; s: StageState | undefined; elapsedMs: number; last: boolean }) {
+/** Why a stage without a status has no outcome once the run is over (null while the run is still going). */
+type Unreported = null | "cancelled" | "ended";
+
+function StageRow({
+  name,
+  s,
+  elapsedMs,
+  last,
+  estimate,
+  unreported,
+}: {
+  name: string;
+  s: StageState | undefined;
+  elapsedMs: number;
+  last: boolean;
+  estimate: { median_ms: number; n: number } | null;
+  unreported: Unreported;
+}) {
   const label = STAGE_LABEL[name] ?? { title: name, caption: "" };
-  const status = s?.status ?? null;
+  const status = s?.status ?? (unreported ? "unreported" : null);
   const running = status === "running";
+  const showEstimate = !!estimate && estimate.n >= 2 && (status === null || running);
   const liveMs = running && s?.startedAt != null ? Math.max(0, elapsedMs - s.startedAt) : null;
   const chips = detailChips(s?.detail ?? null);
   return (
-    <li className="relative flex gap-4 pb-3">
+    <li
+      className={cn("relative flex gap-4 pb-3", running && "before:absolute before:-inset-x-2 before:-top-1 before:bottom-1 before:rounded-md before:bg-accent/5")}
+      aria-current={running ? "step" : undefined}
+      data-stage={name}
+      data-status={status ?? "waiting"}
+    >
       {last ? null : (
         <span
           aria-hidden
@@ -116,10 +142,10 @@ function StageRow({ name, s, elapsedMs, last }: { name: string; s: StageState | 
           <StageIcon status={status} />
         </motion.span>
       </AnimatePresence>
-      <div className={cn("flex min-w-0 flex-1 flex-col gap-1 pt-1", status === null && "opacity-55")}>
+      <div className={cn("relative flex min-w-0 flex-1 flex-col gap-1 pt-1", status === null && "opacity-55")}>
         <div className="flex min-w-0 items-center justify-between gap-3">
           <div className="flex min-w-0 items-baseline gap-2">
-            <span className="truncate text-base font-semibold text-fg">{label.title}</span>
+            <span className={cn("truncate text-base font-semibold", running ? "text-accent" : "text-fg")}>{label.title}</span>
             <span className="hidden truncate text-sm text-fg-subtle 2xl:inline">{label.caption}</span>
           </div>
           <div className="flex shrink-0 items-center gap-2">
@@ -128,12 +154,29 @@ function StageRow({ name, s, elapsedMs, last }: { name: string; s: StageState | 
             ) : s && typeof s.ms === "number" ? (
               <span className="tabular font-mono text-sm text-fg-muted">{formatMs(s.ms)}</span>
             ) : null}
-            {s ? stagePill(s) : <span className="text-xs text-fg-subtle">waiting</span>}
+            {s ? (
+              stagePill(s)
+            ) : unreported ? (
+              <StatusPill
+                status="unknown"
+                tone="unknown"
+                label={unreported === "cancelled" ? "Not run: outcome unknown" : "Not reported: unknown"}
+              />
+            ) : (
+              <span className="text-xs text-fg-subtle">waiting</span>
+            )}
           </div>
         </div>
         {s?.note || s?.error ? (
           <p className={cn("text-sm", s.error || status === "failed" || status === "timeout" ? "text-unknown-fg" : "text-fg-muted")}>
             {s.error ?? s.note}
+          </p>
+        ) : null}
+        {showEstimate ? (
+          <p className="text-xs text-fg-subtle" data-testid="stage-estimate">
+            expected about <span className="tabular font-mono text-fg-muted">{formatMs(estimate!.median_ms)}</span>
+            {" "}· estimate from {formatInt(estimate!.n)} past runs
+            {running && elapsedMs - (s?.startedAt ?? elapsedMs) > estimate!.median_ms ? " · taking longer than usual" : ""}
           </p>
         ) : null}
         {chips.length ? (
@@ -155,13 +198,31 @@ function StageRow({ name, s, elapsedMs, last }: { name: string; s: StageState | 
   );
 }
 
-export function StageTimeline({ folded, elapsedMs }: { folded: FoldedEvents; elapsedMs: number }) {
+export function StageTimeline({
+  folded,
+  elapsedMs,
+  estimates,
+}: {
+  folded: FoldedEvents;
+  elapsedMs: number;
+  /** GET /api/stage-estimates for the run's model; per-stage values with n < 2 are not shown. */
+  estimates?: StageEstimates | null;
+}) {
   const map = new Map(folded.stages.map((s) => [s.stage, s]));
+  const unreported: Unreported = folded.cancelled ? "cancelled" : folded.done ? "ended" : null;
   const names: string[] = [...STAGE_ORDER, ...folded.stages.map((s) => s.stage).filter((n) => !(STAGE_ORDER as readonly string[]).includes(n))];
   return (
     <ol className="flex flex-col" aria-label="Pipeline stages">
       {names.map((n, i) => (
-        <StageRow key={n} name={n} s={map.get(n)} elapsedMs={elapsedMs} last={i === names.length - 1} />
+        <StageRow
+          key={n}
+          name={n}
+          s={map.get(n)}
+          elapsedMs={elapsedMs}
+          last={i === names.length - 1}
+          estimate={estimates?.stages?.[n] ?? null}
+          unreported={unreported}
+        />
       ))}
     </ol>
   );

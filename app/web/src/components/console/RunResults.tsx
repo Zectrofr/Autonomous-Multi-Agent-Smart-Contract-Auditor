@@ -51,6 +51,7 @@ import {
 import { formatDate, formatInt, formatMs, formatScore } from "@/lib/format";
 import { attemptsOf, findingLines, registryRecordsOf, runDetailOf, runHeadline, testStatusGroup, type Headline } from "@/lib/run";
 import { cn } from "@/lib/utils";
+import { ResultMeaning } from "@/components/audit/ResultMeaning";
 
 /* ------------------------------------------------------------------ */
 /* Verdict headline                                                    */
@@ -453,9 +454,8 @@ function ManifestPanel({ runId, row, attempts }: { runId: string; row: RunRow | 
   );
 }
 
-function RegistryPanel({ runId, row }: { runId: string; row: RunRow | null }) {
+function RegistryPanel({ runId, row, verify }: { runId: string; row: RunRow | null; verify: ReturnType<typeof useVerifyRegistry> }) {
   const registry = useRegistry(runId);
-  const verify = useVerifyRegistry(runId);
   const ms = useTicker(verify.isPending);
   const records = registryRecordsOf(registry.data);
   const rec: RegistryRecord | undefined = records.find((r) => r.finding_id === row?.finding_id) ?? records[0];
@@ -472,6 +472,7 @@ function RegistryPanel({ runId, row }: { runId: string; row: RunRow | null }) {
 
   return (
     <Panel
+      id="run-registry"
       title="Registry record"
       icon={Stamp}
       description="On-chain commitment of the evidence manifest."
@@ -555,6 +556,9 @@ export function RunResults({ runId, exitCode }: { runId: string; exitCode?: numb
   const run = useRun(runId);
   const source = useRunSource(runId);
   const attemptsQ = useRunAttempts(runId);
+  // Registry verification is shared by the next-actions row and the registry panel (one result shown).
+  const registryQ = useRegistry(runId);
+  const verify = useVerifyRegistry(runId);
   const detail = runDetailOf(run.data);
   const report = detail?.report ?? null;
   const rows = React.useMemo(() => (Array.isArray(report?.rows) ? report!.rows : []), [report]);
@@ -609,6 +613,19 @@ export function RunResults({ runId, exitCode }: { runId: string; exitCode?: numb
   return (
     <div className="flex flex-col gap-6">
       <VerdictCard rows={rows} meta={meta} exitCode={exitCode} />
+      <ResultMeaning
+        runId={runId}
+        headline={runHeadline(rows)}
+        rows={rows}
+        attempts={attempts}
+        contract={report.contract}
+        registryRecords={registryQ.data ? registryRecordsOf(registryQ.data).length : null}
+        verifyPending={verify.isPending}
+        onVerifyRegistry={() => {
+          verify.mutate();
+          document.getElementById("run-registry")?.scrollIntoView({ behavior: "smooth", block: "start" });
+        }}
+      />
 
       <Panel
         title="Ranked findings"
@@ -679,7 +696,7 @@ export function RunResults({ runId, exitCode }: { runId: string; exitCode?: numb
         </Panel>
         <div className="flex min-w-0 flex-col gap-6">
           <ManifestPanel runId={runId} row={selected} attempts={attempts} />
-          <RegistryPanel runId={runId} row={selected} />
+          <RegistryPanel runId={runId} row={selected} verify={verify} />
         </div>
       </div>
     </div>

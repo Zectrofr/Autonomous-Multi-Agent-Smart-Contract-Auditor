@@ -1,0 +1,141 @@
+/*
+  Print stylesheet for the run detail page (browser print only, A4).
+  Scoped with :has(.run-print-root) so printing any other page is unaffected.
+  Light background, dark text; navigation, sidebar and buttons hidden; collapsed evidence expanded.
+*/
+@media print {
+  @page {
+    size: A4;
+    margin: 14mm 12mm 16mm 12mm;
+  }
+
+  :root:has(.run-print-root) {
+    --bg: 255 255 255;
+    --surface: 255 255 255;
+    --surface-2: 244 246 249;
+    --surface-3: 233 237 242;
+    --border: 203 210 221;
+    --border-strong: 148 160 178;
+    --fg: 17 24 39;
+    --fg-muted: 51 65 85;
+    --fg-subtle: 71 85 105;
+    --accent: 15 118 110;
+    --accent-strong: 17 94 89;
+    --accent-fg: 255 255 255;
+    --accent-soft: 204 251 241;
+    --unknown: 180 83 9;
+    --unknown-fg: 146 64 14;
+    --unknown-soft: 254 243 199;
+    --fs-bump: 0px;
+    color-scheme: light;
+  }
+
+  :root:has(.run-print-root) body {
+    min-width: 0 !important;
+    background: #fff !important;
+    color: rgb(var(--fg)) !important;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+
+  /* app chrome: sidebar, top bar, skip link, offline banner */
+  body:has(.run-print-root) aside,
+  body:has(.run-print-root) header.sticky,
+  body:has(.run-print-root) a[href="#main"],
+  body:has(.run-print-root) [role="alert"].border-b {
+    display: none !important;
+  }
+  body:has(.run-print-root) div:has(> #main) {
+    padding-left: 0 !important;
+  }
+  body:has(.run-print-root) #main {
+    max-width: none !important;
+    padding: 0 !important;
+  }
+
+  /* controls: buttons in headers / action rows, copy buttons, tab lists, dialogs */
+  .run-print-root .print-hide,
+  .run-print-root button[aria-label^="Copy"],
+  .run-print-root [role="tablist"],
+  [role="dialog"],
+  [data-radix-popper-content-wrapper] {
+    display: none !important;
+  }
+
+  /* every tab section of the finding detail on paper */
+  .run-print-root [role="tabpanel"][hidden],
+  .run-print-root .finding-tab[data-state="inactive"] {
+    display: block !important;
+  }
+
+  /* collapsed <details> content (Chrome 131+ pseudo-element; usePrintMode also opens them) */
+  .run-print-root details > summary {
+    list-style: none;
+  }
+  .run-print-root details::details-content {
+    content-visibility: visible !important;
+    display: block !important;
+  }
+
+  /* no scroll boxes: let everything flow across pages */
+  .run-print-root,
+  .run-print-root * {
+    max-height: none !important;
+    box-shadow: none !important;
+    backdrop-filter: none !important;
+  }
+  .run-print-root .overflow-auto,
+  .run-print-root .overflow-x-auto,
+  .run-print-root .overflow-y-auto,
+  .run-print-root .overflow-hidden,
+  .run-print-root [data-allow-scroll] {
+    overflow: visible !important;
+  }
+  .run-print-root .sticky {
+    position: static !important;
+  }
+
+  /* code viewer: light paper, dark tokens */
+  .run-print-root .code-viewer,
+  .run-print-root .code-viewer button {
+    background: #fff !important;
+  }
+  .run-print-root .code-viewer .line,
+  .run-print-root .code-viewer .line span {
+    color: #111827 !important;
+  }
+  .run-print-root .code-viewer .min-w-max {
+    min-width: 0 !important;
+  }
+  .run-print-root .code-viewer .line {
+    white-space: pre-wrap !important;
+    word-break: break-all;
+  }
+
+  /* manifest tree scalar colours */
+  .run-print-root .manifest-tree .mt-str {
+    color: #134e4a !important;
+  }
+  .run-print-root .manifest-tree .mt-num,
+  .run-print-root .manifest-tree .mt-bool {
+    color: #1e3a8a !important;
+  }
+
+  /* panels: avoid cutting small blocks; tables keep their header on each page */
+  .run-print-root section,
+  .run-print-root article {
+    break-inside: auto;
+  }
+  .run-print-root tr,
+  .run-print-root .break-inside-avoid {
+    break-inside: avoid;
+  }
+  .run-print-root thead {
+    display: table-header-group;
+  }
+  .run-print-root h1,
+  .run-print-root h2,
+  .run-print-root h3 {
+    break-after: avoid;
+  }
+}

@@ -17,6 +17,7 @@ const ModelsPage = lazy(() => import("@/pages/ModelsPage"));
 const VerificationPage = lazy(() => import("@/pages/VerificationPage"));
 const RunsPage = lazy(() => import("@/pages/RunsPage"));
 const RunDetailPage = lazy(() => import("@/pages/RunDetailPage"));
+const HelpPage = lazy(() => import("@/pages/HelpPage"));
 const NotFoundPage = lazy(() => import("@/pages/NotFoundPage"));
 
 function PageFallback() {
@@ -62,6 +63,7 @@ export function App() {
                   <Route path="verification" element={page(<VerificationPage />)} />
                   <Route path="runs" element={page(<RunsPage />)} />
                   <Route path="runs/:runId" element={page(<RunDetailPage />)} />
+                  <Route path="help" element={page(<HelpPage />)} />
                   <Route path="*" element={page(<NotFoundPage />)} />
                 </Route>
               </Routes>

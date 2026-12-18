@@ -10,7 +10,7 @@ import { cn } from "@/lib/utils";
 export interface PipelineNode {
   id: string;
   title: string;
-  caption: string;
+  caption: React.ReactNode;
   icon: React.ComponentType<{ className?: string }>;
   /** Live figure under the node (already formatted), or null for none. */
   value?: React.ReactNode;

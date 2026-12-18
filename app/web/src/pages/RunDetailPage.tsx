@@ -1,6 +1,5 @@
 import * as React from "react";
-import { Link, useParams } from "react-router-dom";
-import { useMutation } from "@tanstack/react-query";
+import { Link, useParams, useSearchParams } from "react-router-dom";
 import {
   ArrowLeft,
   BadgeCheck,
@@ -11,6 +10,7 @@ import {
   ListOrdered,
   Loader2,
   PlayCircle,
+  Printer,
   Rows3,
   ScrollText,
   ShieldCheck,
@@ -41,9 +41,7 @@ import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { SimpleTooltip } from "@/components/ui/tooltip";
 import {
-  api,
   ApiError,
-  useManifest,
   useReportMd,
   useRegistry,
   useRun,
@@ -51,8 +49,18 @@ import {
   useVerifyRegistry,
   type RegistryRecord,
   type RunRow,
-  type ValidateManifestResult,
 } from "@/lib/api";
+import {
+  FindingDetail,
+  ManifestViewer,
+  PrintHash,
+  PrintSummary,
+  attemptsForRow,
+  isFindingTab,
+  usePrintMode,
+  type FindingTab,
+} from "@/components/run";
+import "@/styles/print.css";
 import { formatDate, formatInt, formatMs, formatScore, formatShare } from "@/lib/format";
 import { isObj, normaliseAttempts, normaliseRun, num, str, type AttemptView, type RunStageView, type RunView } from "@/lib/runData";
 import { cn } from "@/lib/utils";
@@ -65,10 +73,33 @@ export default function RunDetailPage() {
   const run = React.useMemo(() => normaliseRun(runQ.data, runId), [runQ.data, runId]);
   const verify = useVerifyRegistry(runId);
   const [reportOpen, setReportOpen] = React.useState(false);
-  const [selectedAttempt, setSelectedAttempt] = React.useState<string | null>(null);
+  usePrintMode();
+  // deep-link state: ?finding=<finding_id>&tab=<sequence|source|replays|manifest>&attempt=<attempt_id>
+  const [params, setParams] = useSearchParams();
+  const nav = React.useMemo<DetailNav>(() => {
+    const tab = params.get("tab");
+    const update = (patch: Record<string, string | null>) =>
+      setParams(
+        (prev) => {
+          const next = new URLSearchParams(prev);
+          for (const [k, v] of Object.entries(patch)) {
+            if (v === null || v === "") next.delete(k);
+            else next.set(k, v);
+          }
+          return next;
+        },
+        { replace: true },
+      );
+    return {
+      finding: params.get("finding"),
+      tab: isFindingTab(tab) ? tab : null,
+      attempt: params.get("attempt"),
+      update,
+    };
+  }, [params, setParams]);
 
   return (
-    <>
+    <div className="run-print-root">
       <PageHeader
         eyebrow={
           <Link to="/runs" className="inline-flex items-center gap-1 hover:underline">
@@ -79,7 +110,10 @@ export default function RunDetailPage() {
         subtitle={runId}
         description="Stages, ranked findings and outcomes, attempts, evidence manifests and registry records for this run."
         actions={
-          <>
+          <div className="print-hide flex flex-wrap items-center gap-2">
+            <Button variant="outline" onClick={() => window.print()} disabled={!run}>
+              <Printer aria-hidden /> Print
+            </Button>
             <Button variant="outline" asChild>
               <Link to={`/audit?replay=${encodeURIComponent(runId)}`}>
                 <PlayCircle aria-hidden /> Replay in Audit
@@ -97,7 +131,7 @@ export default function RunDetailPage() {
               {verify.isPending ? <Loader2 className="animate-spin" aria-hidden /> : <ShieldCheck aria-hidden />}
               {verify.isPending ? "Verifying registry" : "Verify registry"}
             </Button>
-          </>
+          </div>
         }
       />
       {runQ.isPending ? (
@@ -115,31 +149,28 @@ export default function RunDetailPage() {
       ) : !run ? (
         <ErrorState title={`Run ${runId} returned no report`} />
       ) : (
-        <RunContent
-          run={run}
-          verify={verify}
-          selectedAttempt={selectedAttempt}
-          onSelectAttempt={setSelectedAttempt}
-        />
+        <RunContent run={run} verify={verify} nav={nav} />
       )}
       {run ? <ReportDialog run={run} open={reportOpen} onOpenChange={setReportOpen} /> : null}
-    </>
+    </div>
   );
+}
+
+interface DetailNav {
+  finding: string | null;
+  tab: FindingTab | null;
+  attempt: string | null;
+  update: (patch: Record<string, string | null>) => void;
+}
+
+function scrollToId(id: string) {
+  // after the next paint, so a newly opened panel exists
+  requestAnimationFrame(() => document.getElementById(id)?.scrollIntoView({ behavior: "smooth", block: "start" }));
 }
 
 type VerifyMutation = ReturnType<typeof useVerifyRegistry>;
 
-function RunContent({
-  run,
-  verify,
-  selectedAttempt,
-  onSelectAttempt,
-}: {
-  run: RunView;
-  verify: VerifyMutation;
-  selectedAttempt: string | null;
-  onSelectAttempt: (id: string | null) => void;
-}) {
+function RunContent({ run, verify, nav }: { run: RunView; verify: VerifyMutation; nav: DetailNav }) {
   const r = run.report;
   const rows = run.rows;
   const stageTotal = run.stages.reduce((a, s) => a + (num(s.ms) ?? 0), 0);
@@ -187,9 +218,29 @@ function RunContent({
 
       <ContextPanel run={run} />
       <StagesPanel run={run} total={stageTotal} />
-      <FindingsPanel run={run} onSelectAttempt={onSelectAttempt} />
-      <AttemptsPanel runId={run.runId} selected={selectedAttempt} onSelect={onSelectAttempt} />
+      <FindingsPanel
+        run={run}
+        selected={nav.finding}
+        onSelect={(id) => {
+          nav.update({ finding: id, tab: null, attempt: null });
+          scrollToId("finding-detail");
+        }}
+      />
+      {nav.finding ? (
+        <FindingDetail
+          runId={run.runId}
+          findingId={nav.finding}
+          row={rows.find((r) => r.finding_id === nav.finding)}
+          tab={nav.tab}
+          onTab={(t) => nav.update({ tab: t })}
+          attemptId={nav.attempt}
+          onAttempt={(id) => nav.update({ attempt: id })}
+          onClose={() => nav.update({ finding: null, tab: null, attempt: null })}
+        />
+      ) : null}
+      <AttemptsPanel run={run} nav={nav} />
       <RegistryPanel runId={run.runId} verify={verify} />
+      <PrintSummary runId={run.runId} rows={rows} />
     </div>
   );
 }
@@ -217,7 +268,7 @@ function ContextPanel({ run }: { run: RunView }) {
         <Field label="Contract">
           <span className="block text-[length:calc(13px+var(--fs-bump))]">{str(contract.path) ? <WrapId value={str(contract.path)!} coarse /> : "not available"}</span>
           <span className="mt-1 block">
-            <HashChip value={str(contract.source_id) ?? str(contract.sha256)} label="source" />
+            <PrintHash value={str(contract.source_id) ?? str(contract.sha256)} label="source" head={8} tail={6} />
           </span>
         </Field>
         <Field label="Compiler">
@@ -231,7 +282,7 @@ function ContextPanel({ run }: { run: RunView }) {
               <span className="font-mono">
                 {str(provider.provider) ?? "?"} / {str(provider.model_id) ?? "?"}
               </span>
-              <HashChip value={str(provider.model_version)} label="version" />
+              <PrintHash value={str(provider.model_version)} label="version" head={8} tail={6} />
             </div>
           ) : typeof r.provider === "string" ? (
             <span className="font-mono">{r.provider}</span>
@@ -245,7 +296,7 @@ function ContextPanel({ run }: { run: RunView }) {
               <span className="text-[length:calc(13px+var(--fs-bump))]">
                 <WrapId value={`${str(ranker.kind)}: ${str(ranker.model_id) ?? "not available"}`} coarse />
               </span>
-              <HashChip value={str(ranker.model_sha256)} label="model" />
+              <PrintHash value={str(ranker.model_sha256)} label="model" head={8} tail={6} />
               {str(ranker.note) ? <span className="text-xs text-fg-subtle">{str(ranker.note)}</span> : null}
             </div>
           ) : typeof r.ranker === "string" ? (
@@ -353,7 +404,15 @@ function StagesPanel({ run, total }: { run: RunView; total: number }) {
 
 /* ------------------------------------------------------------------ */
 
-function FindingsPanel({ run, onSelectAttempt }: { run: RunView; onSelectAttempt: (id: string | null) => void }) {
+function FindingsPanel({
+  run,
+  selected,
+  onSelect,
+}: {
+  run: RunView;
+  selected: string | null;
+  onSelect: (findingId: string) => void;
+}) {
   const columns: Column<RunRow>[] = [
     { id: "rank", header: "Rank", align: "right", accessor: (r) => r.rank, mono: true },
     {
@@ -414,7 +473,8 @@ function FindingsPanel({ run, onSelectAttempt }: { run: RunView; onSelectAttempt
     <Panel
       title="Ranked findings and outcomes"
       icon={ListOrdered}
-      description="The ranking score orders findings for testing; it is a prediction, never a verdict. Click a tested finding to open its attempt evidence."
+      className="print:hidden"
+      description="The ranking score orders findings for testing; it is a prediction, never a verdict. Click a finding to open its detail: source lines, check sequence, replays and evidence manifest."
     >
       <div className="flex flex-col gap-4">
         <DataTable
@@ -450,13 +510,8 @@ function FindingsPanel({ run, onSelectAttempt }: { run: RunView; onSelectAttempt
             </dl>
           )}
           initialSort={{ id: "rank", dir: "asc" }}
-          onRowClick={(r) => {
-            const id = r.outcome?.attempt_id;
-            if (id && r.job_id) {
-              onSelectAttempt(id);
-              document.getElementById("attempts")?.scrollIntoView({ behavior: "smooth", block: "start" });
-            }
-          }}
+          onRowClick={(r) => onSelect(r.finding_id)}
+          selectedId={selected}
           caption="Ranked findings"
           empty={<NotAvailable label="no findings in this report" />}
         />
@@ -505,68 +560,24 @@ function StepsTable({ steps }: { steps: unknown[] }) {
   );
 }
 
-function ValidationResult({ result, error }: { result?: ValidateManifestResult & Obj; error?: Error | null }) {
-  if (error)
-    return (
-      <div className="rounded-md border border-dashed border-unknown/60 bg-unknown/5 px-3 py-2 text-sm text-unknown-fg">
-        Validation request failed; the manifest state is unknown. {error.message}
-      </div>
-    );
-  if (!result) return null;
-  const ok = result.ok as boolean | null | undefined;
-  const problems = Array.isArray(result.problems) ? result.problems : [];
-  return (
-    <div
-      className={cn(
-        "flex flex-col gap-2 rounded-md border px-3 py-2 text-sm",
-        ok === true ? "border-accent/40 bg-accent/5" : "border-dashed border-unknown/60 bg-unknown/5",
-      )}
-    >
-      <div className="flex flex-wrap items-center gap-2">
-        {ok === true ? (
-          <BadgeCheck className="h-4 w-4 text-accent" aria-hidden />
-        ) : (
-          <TriangleAlert className="h-4 w-4 text-unknown-fg" aria-hidden />
-        )}
-        <span className={ok === true ? "font-semibold text-accent" : "font-semibold text-unknown-fg"}>
-          {ok === true ? "Manifest valid" : ok === false ? "Manifest validation reported problems" : "No validation result (unknown)"}
-        </span>
-        {typeof result.exit_code === "number" ? <span className="text-xs text-fg-subtle">exit code {result.exit_code}</span> : null}
-        {typeof result.command === "string" ? <code className="break-all text-xs text-fg-subtle">{result.command}</code> : null}
-      </div>
-      {problems.length ? (
-        <ul className="list-disc pl-5 text-fg-muted">
-          {problems.map((p, i) => (
-            <li key={i}>{typeof p === "string" ? p : JSON.stringify(p)}</li>
-          ))}
-        </ul>
-      ) : null}
-      {result.output ? (
-        <pre className="max-h-40 overflow-auto whitespace-pre-wrap break-all rounded-sm bg-surface-2 px-2 py-1.5 font-mono text-xs text-fg-muted">
-          {result.output}
-        </pre>
-      ) : null}
-    </div>
-  );
-}
-
 function AttemptCard({
-  runId,
   a,
   selected,
-  onSelect,
+  findingId,
+  onShowManifest,
+  onOpenFinding,
 }: {
-  runId: string;
   a: AttemptView;
   selected: boolean;
-  onSelect: () => void;
+  findingId: string | null;
+  onShowManifest: () => void;
+  onOpenFinding: () => void;
 }) {
-  const m = useMutation<ValidateManifestResult, Error, string>({ mutationFn: (id) => api.validateManifest(runId, id) });
   const steps = Array.isArray(a.proposal_steps) ? a.proposal_steps : [];
   return (
     <article
       className={cn(
-        "flex flex-col gap-3 rounded-md border bg-surface-2/30 p-4",
+        "flex flex-col gap-3 rounded-md border bg-surface-2/30 p-4 break-inside-avoid",
         selected ? "border-accent/60 shadow-[inset_3px_0_0_0_rgb(var(--accent))]" : "border-border",
       )}
     >
@@ -577,27 +588,16 @@ function AttemptCard({
             <span className="break-all font-mono text-sm text-fg">{a.attempt_id ?? "no attempt id"}</span>
           </div>
           <span className="text-xs text-fg-subtle">
-            job <span className="font-mono">{a.job_id}</span> · try {a.try ?? "?"}
-            {a.reason_code ? (
-              <>
-                {" "}
-                · <span className="font-mono">{a.reason_code}</span>
-              </>
-            ) : null}
+            job <span className="font-mono">{a.job_id}</span> · try {a.try ?? "?"} · {a.execution_status ?? "status not recorded"} /{" "}
+            <span className="font-mono">{a.reason_code ?? "reason code not recorded"}</span>
           </span>
         </div>
-        <div className="flex flex-wrap items-center gap-2">
-          <Button variant="outline" size="sm" onClick={onSelect} disabled={!a.attempt_id || a.has_manifest === false}>
-            <FileJson aria-hidden /> {selected ? "Manifest shown below" : "Show manifest"}
+        <div className="print-hide flex flex-wrap items-center gap-2">
+          <Button variant="outline" size="sm" onClick={onOpenFinding} disabled={!findingId}>
+            <ListOrdered aria-hidden /> Finding detail
           </Button>
-          <Button
-            variant="secondary"
-            size="sm"
-            onClick={() => a.attempt_id && m.mutate(a.attempt_id)}
-            disabled={!a.attempt_id || m.isPending || a.has_manifest === false}
-          >
-            {m.isPending ? <Loader2 className="animate-spin" aria-hidden /> : <ShieldCheck aria-hidden />}
-            {m.isPending ? "Validating" : "Validate manifest"}
+          <Button variant="outline" size="sm" onClick={onShowManifest} disabled={!a.attempt_id || a.has_manifest === false}>
+            <FileJson aria-hidden /> {selected ? "Manifest shown below" : "Show manifest"}
           </Button>
         </div>
       </header>
@@ -611,16 +611,17 @@ function AttemptCard({
         <Field label="Oracle">
           {a.oracle_id ? (
             <SimpleTooltip content={<code className="break-all font-mono text-xs">{a.oracle_id}</code>}>
-              <span tabIndex={0} className="block truncate font-mono text-[length:calc(13px+var(--fs-bump))]">
-                {a.property_id ?? a.oracle_id.split("@")[0]}
+              <span tabIndex={0} className="block break-all font-mono text-[length:calc(13px+var(--fs-bump))]">
+                <span className="print:hidden">{a.property_id ?? a.oracle_id.split("@")[0]}</span>
+                <span className="hidden print:inline">{a.oracle_id}</span>
               </span>
             </SimpleTooltip>
           ) : (
-            <NotAvailable />
+            <NotAvailable label="not recorded" />
           )}
         </Field>
         <Field label="Manifest">
-          <HashChip value={a.manifest_sha256 ?? null} />
+          <PrintHash value={a.manifest_sha256 ?? null} missingLabel="not recorded" />
         </Field>
       </dl>
       {a.proposal_description ? (
@@ -641,31 +642,34 @@ function AttemptCard({
           </pre>
         </details>
       ) : null}
-      <ValidationResult result={m.data as (ValidateManifestResult & Obj) | undefined} error={m.error} />
     </article>
   );
 }
 
-function AttemptsPanel({
-  runId,
-  selected,
-  onSelect,
-}: {
-  runId: string;
-  selected: string | null;
-  onSelect: (id: string | null) => void;
-}) {
+function AttemptsPanel({ run, nav }: { run: RunView; nav: DetailNav }) {
+  const runId = run.runId;
   const q = useRunAttempts(runId);
   const attempts = React.useMemo(() => normaliseAttempts(q.data), [q.data]);
-  const effective = selected ?? attempts.find((a) => a.attempt_id && a.has_manifest !== false)?.attempt_id ?? null;
-  const manifest = useManifest(runId, effective);
+  // finding of each attempt, joined by job_id from the report rows
+  const findingOf = React.useCallback(
+    (a: AttemptView) => run.rows.find((r) => attemptsForRow(r, [a]).length > 0)?.finding_id ?? null,
+    [run.rows],
+  );
+  const findingRow = nav.finding ? run.rows.find((r) => r.finding_id === nav.finding) : undefined;
+  const findingAttempts = attemptsForRow(findingRow, attempts);
+  const usable = (a: AttemptView | undefined) => (a && a.attempt_id && a.has_manifest !== false ? a : undefined);
+  const shown =
+    usable(attempts.find((a) => a.attempt_id === nav.attempt)) ??
+    usable(findingAttempts.find((a) => a.attempt_id === findingRow?.outcome?.attempt_id)) ??
+    usable(findingAttempts[findingAttempts.length - 1]) ??
+    attempts.find((a) => usable(a));
   return (
     <>
       <Panel
         id="attempts"
         title="Attempts"
         icon={Rows3}
-        description="Each try of the agent: the proposed check sequence, the verifier outcome and its evidence manifest. Validation re-runs the independent manifest check (read-only)."
+        description="Each try of the agent: the proposed check sequence, the verifier outcome and its evidence manifest."
         footer={<SourcesFootnote response={q.data as Obj | undefined} />}
       >
         {q.isPending ? (
@@ -676,44 +680,53 @@ function AttemptsPanel({
           <p className="measure text-base text-fg-muted">No attempts were recorded for this run. Findings without attempts carry no verdict.</p>
         ) : (
           <div className="flex flex-col gap-4">
-            {attempts.map((a, i) => (
-              <AttemptCard
-                key={a.attempt_id ?? `${a.job_id}-${i}`}
-                runId={runId}
-                a={a}
-                selected={!!a.attempt_id && a.attempt_id === effective}
-                onSelect={() => onSelect(a.attempt_id)}
-              />
-            ))}
+            {attempts.map((a, i) => {
+              const fid = findingOf(a);
+              return (
+                <AttemptCard
+                  key={a.attempt_id ?? `${a.job_id}-${i}`}
+                  a={a}
+                  selected={!!a.attempt_id && a.attempt_id === shown?.attempt_id}
+                  findingId={fid}
+                  onShowManifest={() => {
+                    nav.update({ attempt: a.attempt_id });
+                    scrollToId("evidence-manifest");
+                  }}
+                  onOpenFinding={() => {
+                    if (!fid) return;
+                    nav.update({ finding: fid, attempt: a.attempt_id, tab: "sequence" });
+                    scrollToId("finding-detail");
+                  }}
+                />
+              );
+            })}
           </div>
         )}
       </Panel>
       <Panel
+        id="evidence-manifest"
         title="Evidence manifest"
         icon={ScrollText}
-        description={effective ? <span className="break-all font-mono text-xs">{effective}</span> : "Select an attempt to show its manifest."}
-        footer={manifest.data ? <SourcesFootnote response={manifest.data} /> : undefined}
+        description="The manifest the verifier wrote for one attempt. Digests have a copy button; Validate manifest re-runs the independent check (read-only) and shows its result here."
       >
-        {!effective ? (
-          <p className="text-base text-fg-muted">No attempt with a manifest in this run.</p>
-        ) : manifest.isPending ? (
+        {q.isPending ? (
           <SkeletonBlock height={240} />
-        ) : manifest.isError ? (
-          <ErrorState compact title="Could not load the manifest" error={manifest.error} onRetry={() => void manifest.refetch()} />
+        ) : q.isError ? (
+          <ErrorState compact title="Could not load attempts" error={q.error} onRetry={() => void q.refetch()} />
+        ) : !shown ? (
+          <p className="text-base text-fg-muted">No attempt with a manifest in this run.</p>
         ) : (
-          <JsonViewer data={stripSourced(manifest.data)} expandDepth={1} maxHeight={480} rootLabel="manifest" />
+          <ManifestViewer
+            key={shown.attempt_id}
+            runId={runId}
+            attemptId={shown.attempt_id}
+            manifestSha256={shown.manifest_sha256}
+            hasManifest={shown.has_manifest}
+          />
         )}
       </Panel>
     </>
   );
-}
-
-function stripSourced(d: unknown): unknown {
-  if (!isObj(d)) return d;
-  const { sources: _s, missing: _m, ...rest } = d;
-  void _s;
-  void _m;
-  return rest;
 }
 
 /* ------------------------------------------------------------------ */
@@ -786,7 +799,7 @@ function RegistryPanel({ runId, verify }: { runId: string; verify: VerifyMutatio
       icon={ShieldCheck}
       description="Commitments written to the evidence registry for confirmed findings, and the last recorded verification."
       actions={
-        <Button size="sm" onClick={() => verify.mutate()} disabled={verify.isPending}>
+        <Button size="sm" onClick={() => verify.mutate()} disabled={verify.isPending} className="print-hide">
           {verify.isPending ? <Loader2 className="animate-spin" aria-hidden /> : <ShieldCheck aria-hidden />}
           {verify.isPending ? "Verifying" : "Verify registry"}
         </Button>
@@ -861,7 +874,7 @@ function RegistryPanel({ runId, verify }: { runId: string; verify: VerifyMutatio
         ) : q.isError ? (
           <ErrorState compact title="Could not load registry records" error={q.error} onRetry={() => void q.refetch()} />
         ) : (
-          <>
+          <div className="flex flex-col gap-4 print:hidden">
             <DataTable
               rows={records}
               columns={columns}
@@ -893,7 +906,7 @@ function RegistryPanel({ runId, verify }: { runId: string; verify: VerifyMutatio
                 </div>
               </details>
             ) : null}
-          </>
+          </div>
         )}
       </div>
     </Panel>

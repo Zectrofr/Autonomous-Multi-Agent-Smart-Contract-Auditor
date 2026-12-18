@@ -1,4 +1,4 @@
-import { Activity, Boxes, BrainCircuit, Database, LayoutDashboard, ScanSearch, ShieldCheck } from "lucide-react";
+import { Activity, Boxes, BrainCircuit, CircleHelp, Database, LayoutDashboard, ScanSearch, ShieldCheck } from "lucide-react";
 import type { ComponentType } from "react";
 
 export interface NavItem {
@@ -19,6 +19,7 @@ export const NAV: NavItem[] = [
   { to: "/models", label: "Models", icon: BrainCircuit, hint: "Ranking models and comparison" },
   { to: "/verification", label: "Verification", icon: ShieldCheck, hint: "Cases, labels and validation" },
   { to: "/runs", label: "Runs", icon: Activity, hint: "Recorded pipeline runs and evidence" },
+  { to: "/help", label: "Help", icon: CircleHelp, hint: "What the console shows and does not claim" },
 ];
 
 export const BRAND_ICON = Boxes;

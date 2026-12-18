@@ -1,4 +1,3 @@
-import * as React from "react";
 import { Database, ExternalLink, Filter, GitBranch, Layers, ListChecks, Table2 } from "lucide-react";
 import {
   BarChart,
@@ -13,7 +12,7 @@ import {
   SkeletonBlock,
   SourcesFootnote,
   StatusPill,
-  FunnelChart,
+  Term,
   WrapId,
   type Column,
 } from "@/components";
@@ -22,6 +21,8 @@ import { SimpleTooltip } from "@/components/ui/tooltip";
 import { useDataset, type Dataset } from "@/lib/api";
 import { formatDate, formatInt, formatPct, formatShare, isAvailable } from "@/lib/format";
 import { cn } from "@/lib/utils";
+import { useSearchParams } from "react-router-dom";
+import { ScanFunnel, type ScanFunnelStep } from "@/components/understanding/ScanFunnel";
 
 type Obj = Record<string, unknown>;
 const isObj = (v: unknown): v is Obj => typeof v === "object" && v !== null && !Array.isArray(v);
@@ -107,12 +108,37 @@ function DatasetContent({ data }: { data: Dataset }) {
   const missingFor = (needle: string) => missing.filter((m) => m.includes(needle));
   const funnelMissing = missingFor("funnel");
 
-  const steps = FUNNEL_STEPS.map((s) => ({
-    label: s.label,
-    value: n(funnel[s.key]),
-    description: s.description,
-    missing: n(funnel[s.key]) === null ? (funnelMissing.length ? funnelMissing : missing) : undefined,
-  }));
+  const st = (isObj(data.statuses) ? data.statuses : {}) as Obj;
+  const fm = funnelMissing.length ? funnelMissing : missing;
+  const step = (key: string, unknown?: ScanFunnelStep["unknown"]): ScanFunnelStep => {
+    const d = FUNNEL_STEPS.find((f) => f.key === key)!;
+    return { key, label: d.label, description: d.description, value: n(funnel[key]), unknown };
+  };
+  const status = (key: string, label: string, description: string) => ({ label, value: n(st[key]), description });
+  const corpusSteps = [step("raw_unique"), step("inventory")];
+  const scanSteps = [
+    step(
+      "scan_set",
+      n(funnel.scan_set_without_result) !== null && n(funnel.scan_set_without_result)! > 0
+        ? [
+            {
+              label: "Without a result",
+              value: n(funnel.scan_set_without_result),
+              description: "scan_set_without_result: scan-set sources with no status record at all.",
+            },
+          ]
+        : undefined,
+    ),
+    step("compiled", [
+      status("compile_blocked", "Compile blocked", "compile_blocked: no pinned solc could be used for the source; never compiled."),
+      status("compile_failed", "Compile failed", "compile_failed: the pinned solc rejected the source; never scanned."),
+    ]),
+    step("scanned", [
+      status("scan_failed", "Scan failed", "scan_failed: the scanner did not finish on a compiled source."),
+      status("scan_timeout", "Scan timed out", "scan_timeout: the scanner hit its time limit."),
+    ]),
+    step("sources_with_findings"),
+  ];
 
   return (
     <div className="flex flex-col gap-6">
@@ -156,10 +182,24 @@ function DatasetContent({ data }: { data: Dataset }) {
       <Panel
         title="Scan funnel"
         icon={Filter}
-        description="Source counts at each step. The second column is the share of raw unique sources, the third the share kept from the previous step. Findings are counted separately above because they are findings, not sources."
+        description={
+          <>
+            Source counts from the corpus to the sources with <Term k="finding">findings</Term>, with the share kept from
+            the previous step. Amber dashed segments are scan-set sources without a result: unknown, not negative.
+          </>
+        }
         footer={<SourcesFootnote response={data} />}
       >
-        <FunnelChart steps={steps} stepConversion />
+        <ScanFunnel
+          corpus={corpusSteps}
+          scan={scanSteps}
+          findings={{
+            value: n(funnel.findings),
+            sourcesWithFindings: n(funnel.sources_with_findings),
+            description: "findings: scanner findings over all scanned sources (a count of findings, not of sources).",
+          }}
+          missing={fm}
+        />
         <div className="mt-6 grid grid-cols-1 gap-3 border-t border-border pt-4 text-sm text-fg-muted xl:grid-cols-2">
           <FunnelNote
             label="Scan-set sources with a recorded result"
@@ -356,7 +396,19 @@ function StatusesPanel({ data }: { data: Dataset }) {
 
 function SolcPanel({ data }: { data: Dataset }) {
   const bySolc = (isObj(data.by_solc) ? data.by_solc : {}) as Record<string, unknown>;
-  const [stage, setStage] = React.useState("scan_set");
+  const [params, setParams] = useSearchParams();
+  const stageParam = params.get("stage");
+  const stage = STAGES.some((s) => s.key === stageParam) ? stageParam! : "scan_set";
+  const setStage = (v: string) =>
+    setParams(
+      (p) => {
+        const next = new URLSearchParams(p);
+        if (v === "scan_set") next.delete("stage");
+        else next.set("stage", v);
+        return next;
+      },
+      { replace: true },
+    );
   const versions = Object.keys(bySolc).sort((a, b) => {
     if (a === "unknown") return 1;
     if (b === "unknown") return -1;

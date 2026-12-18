@@ -284,7 +284,20 @@ def _attempt_row(jid, n, aid, t, res, prop, d: Path) -> Dict[str, Any]:
             "has_manifest": bool(aid) and (d / "verification" / str(aid) / "manifest.json").is_file(),
             "property_id": (prop or {}).get("property_id"), "proposal_author": (prop or {}).get("author"),
             "proposal_description": (prop or {}).get("description"),
-            "proposal_steps": (prop or {}).get("steps") or []}
+            "proposal_steps": (prop or {}).get("steps") or [],
+            "replays": _replays(d, aid)}
+
+
+def _replays(d: Path, aid: Optional[str]) -> Optional[Dict[str, Any]]:
+    """The two fresh replays as recorded in verification/<attempt>/replay_comparison.json (copied, not
+    recomputed): observation digests, digests_match, violated, evidence_complete. None when not recorded."""
+    if not aid or not C.safe_id(str(aid)):
+        return None
+    rc = _safe_json(d / "verification" / str(aid) / "replay_comparison.json")
+    if not isinstance(rc, dict):
+        return None
+    return {k: rc.get(k) for k in ("observation_digests", "digests_match", "violated", "evidence_complete",
+                                   "attribution_ok")}
 
 
 def manifest(run_id: str, attempt_id: str) -> Optional[Dict[str, Any]]:
@@ -570,3 +583,28 @@ def evidence_zip(run_id: str) -> Optional[bytes]:
         if skipped:
             zf.writestr(f"{run_id}/ZIP_SKIPPED.txt", "files over the size limit, not included:\n" + "\n".join(skipped) + "\n")
     return buf.getvalue()
+
+
+def stage_estimates(model: Optional[str]) -> Dict[str, Any]:
+    """Expected stage time: per stage, the median recorded ms over finished console runs (not stub runs) with the
+    same model. An estimate from n past runs, never a measurement of the current run; n is reported per stage."""
+    import statistics
+    root = C.artifacts_root()
+    used: List[str] = []
+    per: Dict[str, List[float]] = {}
+    for s in list_runs():
+        if not s.get("console") or s.get("stub") is not False or not s.get("has_report"):
+            continue
+        if model and s.get("model") != model:
+            continue
+        rep = _report(root / s["run_id"])
+        if rep is None:
+            continue
+        used.append(s["run_id"])
+        for st in rep.get("stages") or []:
+            if st.get("status") == "ok" and isinstance(st.get("ms"), (int, float)):
+                per.setdefault(st.get("stage"), []).append(float(st["ms"]))
+    return {"model": model, "n": len(used), "runs": used,
+            "stages": {k: {"median_ms": int(statistics.median(v)), "n": len(v)} for k, v in per.items()},
+            "note": "median of recorded console runs with the same model (stub runs excluded); an estimate, "
+                    "not a measurement", "sources": [C.show(root / r / "report.json") for r in used], "missing": []}
