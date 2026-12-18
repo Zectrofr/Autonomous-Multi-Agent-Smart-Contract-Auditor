@@ -88,6 +88,10 @@ def create_app() -> FastAPI:
     def list_runs():
         return runs.list_runs()
 
+    @app.get("/api/stage-estimates")
+    def stage_estimates(model: str | None = None):
+        return runs.stage_estimates(model)
+
     @app.get("/api/runs/{run_id}")
     def run_detail(run_id: str):
         return runs.detail(run_id) or _404("run")

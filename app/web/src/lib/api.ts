@@ -407,6 +407,14 @@ export interface Attempt {
   manifest_sha256: string | null;
   manifest_valid_at_write?: boolean | null;
   has_manifest: boolean;
+  /** Copied from verification/<attempt>/replay_comparison.json; null when not recorded. */
+  replays?: {
+    observation_digests: string[] | null;
+    digests_match: boolean | null;
+    violated: boolean[] | null;
+    evidence_complete: boolean[] | null;
+    attribution_ok: boolean[] | null;
+  } | null;
   property_id: string | null;
   proposal_author: string | null;
   proposal_description: string | null;
@@ -550,6 +558,16 @@ export interface Preflight extends Sourced {
   note?: string;
 }
 
+/** GET /api/stage-estimates?model=: median recorded ms per stage over past console runs with that model. */
+export interface StageEstimates extends Sourced {
+  model: string | null;
+  /** number of past runs used */
+  n: number;
+  runs: string[];
+  stages: Record<string, { median_ms: number; n: number }>;
+  note?: string;
+}
+
 export interface CancelResult {
   run_id: string;
   cancelled: boolean;
@@ -662,6 +680,8 @@ export const api = {
   startAudit: (req: AuditRequest) =>
     apiFetch<AuditStarted>("/audit", { method: "POST", body: JSON.stringify(req) }),
   preflight: (model?: string) => apiFetch<Preflight>(`/preflight${model ? `?model=${enc(model)}` : ""}`),
+  stageEstimates: (model?: string | null) =>
+    apiFetch<StageEstimates>(`/stage-estimates${model ? `?model=${enc(model)}` : ""}`),
   cancelAudit: (runId: string) => apiFetch<CancelResult>(`/audit/${enc(runId)}/cancel`, { method: "POST" }),
   eventsUrl: (runId: string) => `${API_BASE}/audit/${enc(runId)}/events`,
 };
@@ -687,6 +707,7 @@ export const qk = {
   replay: (id: string) => ["runs", id, "replay"] as const,
   demoContracts: ["demo-contracts"] as const,
   preflight: (model?: string) => ["preflight", model ?? ""] as const,
+  stageEstimates: (model?: string | null) => ["stage-estimates", model ?? ""] as const,
 };
 
 type Opts<T> = Omit<UseQueryOptions<T, Error>, "queryKey" | "queryFn">;
@@ -738,6 +759,10 @@ export const usePreflight = (model?: string, o?: Opts<Preflight>) =>
     retry: false,
     ...o,
   });
+
+/** Expected stage times (estimate from N past console runs with the same model). Show only when n >= 2. */
+export const useStageEstimates = (model: string | null | undefined, o?: Opts<StageEstimates>) =>
+  useQuery({ queryKey: qk.stageEstimates(model), queryFn: () => api.stageEstimates(model), ...o });
 
 /** Stop a live run (child process tree); unfinished stages stay unknown. */
 export function useCancelAudit() {

@@ -642,6 +642,36 @@ class UxChecks(EnvCase):
         self.assertEqual((vk["validated_cases"], vk["cases_total"]), (ov["validated_cases"], ov["cases_total"]))
         self.assertIsNotNone(vk["validated_cases"])
 
+    def test_stage_estimates(self):
+        e = self.get("/api/stage-estimates?model=qwen2.5-coder:14b")
+        self.assertEqual(e["n"], 0)                          # fixture runs are not console runs: no estimate
+        self.assertEqual(e["stages"], {})
+        for i, ms in enumerate((1000, 3000, 2000)):
+            rid = f"console-est-{i}"
+            d = F.build_run(self.art / rid, run_id=rid)
+            F.w(d / "console-request.json", {"run_id": rid, "stub": False})
+            (d / "console-events.jsonl").write_text("", encoding="utf-8")
+            rep = json.loads((d / "report.json").read_text(encoding="utf-8"))
+            for st in rep["stages"]:
+                st["ms"] = ms
+            F.w(d / "report.json", rep)
+        model = json.loads((self.art / "console-est-0" / "report.json").read_text(encoding="utf-8"))["provider"]["model_id"]
+        e = self.get(f"/api/stage-estimates?model={model}")
+        self.assertEqual(e["n"], 3)
+        self.assertEqual(e["stages"]["scan"], {"median_ms": 2000, "n": 3})
+        self.assertNotIn("warmup", e["stages"])              # skipped stages give no estimate
+        self.assertEqual(self.get("/api/stage-estimates?model=other")["n"], 0)
+
+    def test_attempt_replays_copied(self):
+        a = self.get("/api/runs/demo-run/attempts")["attempts"][0]
+        self.assertIsNone(a["replays"])                       # not recorded: null, not a mismatch
+        F.w(self.art / "demo-run" / "verification" / a["attempt_id"] / "replay_comparison.json",
+            {"observation_digests": ["aa", "aa"], "digests_match": True, "violated": [True, True],
+             "evidence_complete": [True, True], "attribution_ok": [True, True], "runs": []})
+        r = self.get("/api/runs/demo-run/attempts")["attempts"][0]["replays"]
+        self.assertEqual(r["observation_digests"], ["aa", "aa"])
+        self.assertTrue(r["digests_match"])
+
     def test_demo_contracts_without_rerun(self):
         for d in self.get("/api/demo-contracts"):
             if d.get("case_id"):
