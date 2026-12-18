@@ -2,6 +2,7 @@
 
     python -m pipeline.run --contract PATH [--top-k 5] [--run-id ID] [--provider ollama] [--model M (default qwen2.5-coder:14b)]
                            [--max-tries 3] [--time-s 180] [--solc 0.4.26] [--xgb-dir DIR]
+                           [--ranker c1|c2|severity]
 
 Stages, in order (each timed; status ok / failed / timeout / skipped):
   source    sha256 of the contract bytes; approved targets joined by that hash only
@@ -11,7 +12,10 @@ Stages, in order (each timed; status ok / failed / timeout / skipped):
   rank      trained XGBoost ranker: --xgb-dir MANIFEST|DIR, else the promoted C1 model of
             artifacts/models/registry.json (triage.model_registry), else (no registry) the latest
             artifacts/models/*/manifest.json with a pipeline_model, else the scanner-severity baseline;
-            the model, its source and registry entry are named in the report
+            the model, its source and registry entry are named in the report.
+            --ranker c2: the promoted C2 slice GNN of the registry; findings without an extracted slice use
+            the C2 metadata fallback, counted with reasons (ranker.scoring_counts); no promoted C2 fails the
+            stage (unknown). --ranker severity: the scanner-severity baseline. Default c1.
   select    top-k: the k best-ranked findings that have an approved target (source sha256 + category)
             become agent jobs; one job per target. Findings with no target are UNSUPPORTED_TARGET, the
             rest NOT_SCHEDULED. Neither is a negative.
@@ -55,6 +59,7 @@ from .stages import RealStages, write_jsonl
 RUNNER_VERSION = "e2e-runner-v1"
 REPORT_SCHEMA = "amasca.e2e-report/v1"
 DEFAULT_OLLAMA_MODEL = "qwen2.5-coder:14b"
+RANKERS = ("c1", "c2", "severity")
 STAGES = ("source", "scan", "features", "rank", "select", "warmup", "agent", "evidence", "export", "report")
 UNKNOWN_NOTE = "unknown: this stage did not finish, so nothing after it is a verdict and nothing is a negative"
 
@@ -121,8 +126,13 @@ def _job_failed(store: J.JobStore, job: Dict[str, Any], exc: BaseException) -> N
 def run(contract: Path, *, run_id: str, top_k: int = 5, provider=None, stages=None,
         artifacts_root: Optional[Path] = None, budget: Optional[Dict[str, Any]] = None,
         solc: Optional[str] = None, max_retries: int = 1, targets=None,
-        registry_dir: Optional[Path] = None, generate: bool = True) -> Dict[str, Any]:
-    stages = stages or RealStages()
+        registry_dir: Optional[Path] = None, generate: bool = True, ranker: Optional[str] = None) -> Dict[str, Any]:
+    """ranker: c1 | c2 | severity; None keeps the stages' own choice (RealStages default c1)."""
+    stages = stages or RealStages(ranker=ranker or "c1")
+    if ranker is not None:
+        stages.ranker = ranker
+    if getattr(stages, "ranker", "c1") not in RANKERS:
+        raise ValueError(f"ranker must be one of {RANKERS}, got {stages.ranker!r}")
     r = Runner(run_id, artifacts_root or DEFAULT_ARTIFACTS)
     if (r.run_dir / "report.json").exists():
         raise FileExistsError(f"{r.run_dir} already has a report; pick a new --run-id")
@@ -191,8 +201,14 @@ def run(contract: Path, *, run_id: str, top_k: int = 5, provider=None, stages=No
     # ---- rank --------------------------------------------------------------------------------
     ranked_out = r.stage("rank", lambda: stages.rank(shared, meta, feats), skip=None if have else none_note)
     ranker = ranked_out[0] if ranked_out else None
+    rank_rec = r.get("rank")
+    rank_rec.update(ranker_requested=getattr(stages, "ranker", "c1"))
     if ranker:
-        r.get("rank").update(ranker=ranker)
+        rank_rec.update(ranker=ranker)
+    elif rank_rec["status"] in ("failed", "timeout"):
+        # reported as an unknown: no ranking, no switch to another model
+        ranker = {"kind": "none", "model_id": None, "requested": rank_rec["ranker_requested"],
+                  "note": f"rank stage {rank_rec['status']}: {rank_rec.get('error')}; no ranking was made"}
 
     # ---- select (top-k) ----------------------------------------------------------------------
     def _select():
@@ -431,6 +447,11 @@ def render_markdown(rep: Dict[str, Any]) -> str:
                f"decision {rk['model_source']['decision']['rule_id']}: {rk['model_source']['decision']['reason']})"
                if (rk.get("model_source") or {}).get("source") == "registry" else "")]
            if rk.get("model_source") else []),
+         *([f"- C2 scoring: {rk['scoring_counts']['gnn_slice']} of {rk['scoring_counts']['findings']} findings "
+            f"scored from their slice graph, {rk['scoring_counts']['metadata_fallback']} by the metadata fallback"
+            + (" (" + "; ".join(f"{k}: {v}" for k, v in rk['scoring_counts']['fallback_reasons'].items()) + ")"
+               if rk['scoring_counts']['fallback_reasons'] else "")]
+           if rk.get("scoring_counts") else []),
          f"- Top-k: {rep['top_k']}; model: {json.dumps(rep.get('provider'))}",
          f"- Findings: {rep['findings']}; jobs: {json.dumps((rep.get('jobs') or {}).get('states'))}", "",
          "## Stages", "", "| stage | status | ms | note |", "|---|---|---|---|"]
@@ -486,6 +507,8 @@ def build_parser() -> argparse.ArgumentParser:
     ap.add_argument("--max-tokens", type=int, default=DEFAULT_BUDGET["max_tokens"])
     ap.add_argument("--solc", default=None)
     ap.add_argument("--xgb-dir", type=Path, default=None)
+    ap.add_argument("--ranker", choices=list(RANKERS), default="c1",
+                    help="c1: promoted C1 XGBoost (default); c2: promoted C2 slice GNN; severity: scanner severity")
     ap.add_argument("--artifacts-root", type=Path, default=None)
     ap.add_argument("--no-generate", dest="generate", action="store_false", default=True,
                     help="do not try the recipe generator for findings with no case recipe")
@@ -504,10 +527,11 @@ def main(argv=None) -> int:
     from agent.providers import make_provider
     run_id = a.run_id or "e2e-" + _dt.datetime.now().strftime("%Y%m%dT%H%M%S")
     provider = make_provider(a.provider, a.model, seed=a.seed) if a.provider == "ollama" else make_provider(a.provider, a.model)
-    rep = run(a.contract, run_id=run_id, top_k=a.top_k, provider=provider, stages=RealStages(a.xgb_dir, (a.artifacts_root or DEFAULT_ARTIFACTS) / "models"),
+    rep = run(a.contract, run_id=run_id, top_k=a.top_k, provider=provider, stages=RealStages(a.xgb_dir, (a.artifacts_root or DEFAULT_ARTIFACTS) / "models",
+                                                                                      ranker=a.ranker),
               artifacts_root=a.artifacts_root,
               budget={"max_tries": a.max_tries, "time_s": a.time_s, "max_tokens": a.max_tokens}, solc=a.solc,
-              generate=a.generate)
+              generate=a.generate, ranker=a.ranker)
     root = a.artifacts_root or DEFAULT_ARTIFACTS
     print(render_markdown(rep) if "rows" in rep else json.dumps(rep, indent=2))
     print(f"report: {root / run_id / 'report.md'}")
