@@ -1,0 +1,88 @@
+{
+  "aux": [],
+  "case_id": "p63-d1n2",
+  "challenge": {
+    "depth": 1,
+    "design": "docs/member1/p6.3-challenge.md",
+    "stratum": "p6.3",
+    "tx_count": 2
+  },
+  "class": "access-control",
+  "description": "Treasury: proposeOwner() has no owner check, so any caller can nominate itself and accept after the delay (depth 1, two transactions)",
+  "family_id": "fam:p63:unguarded-owner-change",
+  "legitimate": {
+    "expect": {
+      "all_tx_ok": true,
+      "owner_after": "$deployer",
+      "sender_received": "$target_balance",
+      "target_paid": "$target_balance"
+    },
+    "steps": [
+      {
+        "args": [
+          "$deployer"
+        ],
+        "from": "deployer",
+        "function": "proposeOwner(address)"
+      },
+      {
+        "args": [],
+        "from": "deployer",
+        "function": "acceptOwnership()"
+      },
+      {
+        "args": [],
+        "from": "deployer",
+        "function": "withdrawAll()"
+      }
+    ]
+  },
+  "params": {
+    "actor_roles": [],
+    "owner": {
+      "kind": "call",
+      "signature": "owner()"
+    }
+  },
+  "patch": {
+    "description": "owner check in proposeOwner",
+    "edits": 1,
+    "why": "proposeOwner now requires the caller to be the owner, so an outsider can no longer nominate itself and accept ownership."
+  },
+  "provenance": {
+    "copy_note": "authored for the P6.3 challenge stratum (seed families: sb-proxy proxy indirection, sb-x-wallet multi-step time lock); not copied from a dataset",
+    "copy_sha256": "85e4346dca45a6c0f2d01bfc1e5825ba11470f563979800050443e1e5175e7bf",
+    "dataset": "AMASCA P6.3 challenge stratum (authored for this project)",
+    "license": "MIT (file SPDX header)",
+    "path": "verification/cases/p63-d1n2/faulty.sol",
+    "repository": "this repository",
+    "revision": "authored-2026-12-18",
+    "sha256": "85e4346dca45a6c0f2d01bfc1e5825ba11470f563979800050443e1e5175e7bf"
+  },
+  "review": {
+    "date": null,
+    "reviewer": null,
+    "status": "UNREVIEWED"
+  },
+  "schema": "amasca.case/v1",
+  "setup": [
+    {
+      "from": "honest:0",
+      "function": null,
+      "value_wei": "5000000000000000000"
+    },
+    {
+      "from": "honest:1",
+      "function": null,
+      "value_wei": "5000000000000000000"
+    }
+  ],
+  "target": {
+    "contract": "Treasury",
+    "solc": "0.8.28"
+  },
+  "template": "access-owner-integrity/v1",
+  "time": {
+    "step_delay_s": 60
+  }
+}

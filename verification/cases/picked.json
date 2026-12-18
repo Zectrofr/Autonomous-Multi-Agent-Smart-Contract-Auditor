@@ -854,6 +854,116 @@
         "picked",
         "compiled"
       ]
+    },
+    {
+      "case_id": "p63-d1n1",
+      "challenge": {
+        "depth": 1,
+        "stratum": "p6.3",
+        "tx_count": 1
+      },
+      "class": "access-control",
+      "family_id": "fam:p63:unguarded-owner-change",
+      "has_recipe": true,
+      "provenance": {
+        "copy_note": "authored for the P6.3 challenge stratum (seed families: sb-proxy proxy indirection, sb-x-wallet multi-step time lock); not copied from a dataset",
+        "copy_sha256": "94f92074ebd01112e2b63df52c3d0e343256e25541c9056d2dbde113a69a4e38",
+        "dataset": "AMASCA P6.3 challenge stratum (authored for this project)",
+        "license": "MIT (file SPDX header)",
+        "path": "verification/cases/p63-d1n1/faulty.sol",
+        "repository": "this repository",
+        "revision": "authored-2026-12-18",
+        "sha256": "94f92074ebd01112e2b63df52c3d0e343256e25541c9056d2dbde113a69a4e38"
+      },
+      "solc": "0.8.28"
+    },
+    {
+      "case_id": "p63-d2n1",
+      "challenge": {
+        "depth": 2,
+        "stratum": "p6.3",
+        "tx_count": 1
+      },
+      "class": "access-control",
+      "family_id": "fam:p63:unguarded-owner-change",
+      "has_recipe": true,
+      "provenance": {
+        "copy_note": "authored for the P6.3 challenge stratum (seed families: sb-proxy proxy indirection, sb-x-wallet multi-step time lock); not copied from a dataset",
+        "copy_sha256": "dec12cff2efc9d2715ef105a73e2fb77f15b72c67953969d78245e441d402a41",
+        "dataset": "AMASCA P6.3 challenge stratum (authored for this project)",
+        "license": "MIT (file SPDX header)",
+        "path": "verification/cases/p63-d2n1/faulty.sol",
+        "repository": "this repository",
+        "revision": "authored-2026-12-18",
+        "sha256": "dec12cff2efc9d2715ef105a73e2fb77f15b72c67953969d78245e441d402a41"
+      },
+      "solc": "0.8.28"
+    },
+    {
+      "case_id": "p63-d3n1",
+      "challenge": {
+        "depth": 3,
+        "stratum": "p6.3",
+        "tx_count": 1
+      },
+      "class": "access-control",
+      "family_id": "fam:p63:unguarded-owner-change",
+      "has_recipe": true,
+      "provenance": {
+        "copy_note": "authored for the P6.3 challenge stratum (seed families: sb-proxy proxy indirection, sb-x-wallet multi-step time lock); not copied from a dataset",
+        "copy_sha256": "c47c86f700d7c8ea5830f7391f7809ef0134a3156f1e4d9ddb56edff7321d052",
+        "dataset": "AMASCA P6.3 challenge stratum (authored for this project)",
+        "license": "MIT (file SPDX header)",
+        "path": "verification/cases/p63-d3n1/faulty.sol",
+        "repository": "this repository",
+        "revision": "authored-2026-12-18",
+        "sha256": "c47c86f700d7c8ea5830f7391f7809ef0134a3156f1e4d9ddb56edff7321d052"
+      },
+      "solc": "0.8.28"
+    },
+    {
+      "case_id": "p63-d1n2",
+      "challenge": {
+        "depth": 1,
+        "stratum": "p6.3",
+        "tx_count": 2
+      },
+      "class": "access-control",
+      "family_id": "fam:p63:unguarded-owner-change",
+      "has_recipe": true,
+      "provenance": {
+        "copy_note": "authored for the P6.3 challenge stratum (seed families: sb-proxy proxy indirection, sb-x-wallet multi-step time lock); not copied from a dataset",
+        "copy_sha256": "85e4346dca45a6c0f2d01bfc1e5825ba11470f563979800050443e1e5175e7bf",
+        "dataset": "AMASCA P6.3 challenge stratum (authored for this project)",
+        "license": "MIT (file SPDX header)",
+        "path": "verification/cases/p63-d1n2/faulty.sol",
+        "repository": "this repository",
+        "revision": "authored-2026-12-18",
+        "sha256": "85e4346dca45a6c0f2d01bfc1e5825ba11470f563979800050443e1e5175e7bf"
+      },
+      "solc": "0.8.28"
+    },
+    {
+      "case_id": "p63-d1n3",
+      "challenge": {
+        "depth": 1,
+        "stratum": "p6.3",
+        "tx_count": 3
+      },
+      "class": "access-control",
+      "family_id": "fam:p63:unguarded-owner-change",
+      "has_recipe": true,
+      "provenance": {
+        "copy_note": "authored for the P6.3 challenge stratum (seed families: sb-proxy proxy indirection, sb-x-wallet multi-step time lock); not copied from a dataset",
+        "copy_sha256": "8dbbb45280956209f1b3075b831864b10d8d22d539490249f1b69f1a6382d3f7",
+        "dataset": "AMASCA P6.3 challenge stratum (authored for this project)",
+        "license": "MIT (file SPDX header)",
+        "path": "verification/cases/p63-d1n3/faulty.sol",
+        "repository": "this repository",
+        "revision": "authored-2026-12-18",
+        "sha256": "8dbbb45280956209f1b3075b831864b10d8d22d539490249f1b69f1a6382d3f7"
+      },
+      "solc": "0.8.28"
     }
   ],
   "compile_checks_for_excluded": "run once while authoring (solc version per entry); sources of excluded picks are not copied into the repository",
@@ -871,6 +981,7 @@
   "schema": "amasca.case-picks/v1",
   "selection": "SmartBugs Curated reentrancy/ and access_control/ were read in full; one base case per independent family was picked, plus three SolidiFI re-entrancy and two SolidiFI tx.origin contracts. Member 2's auditor/corpus inventory was read as input only.",
   "selection_p6": "P6 case growth (2026-12-08): read SmartBugs Curated (remaining files), SWC Registry test_cases, crytic/not-so-smart-contracts, Solidity by Example hacks and Ethernaut levels; one base case per new independent family. Picked: sb-x-wallet (time-lock family, retried with the per-step time policy), sbe-etherstore, swc-simple-ether-drain, sbe-delegatecall-1, sbe-delegatecall-2, eth-fallback, eth-telephone; excluded at authoring: swc-visibility-not-set, swc-suicide-multitx-feasible.",
+  "selection_p63": "P6.3 challenge stratum (2026-12-18): five authored cells of one defect family (fam:p63:unguarded-owner-change), call depth 1-3 at one transaction and transaction count 1-3 at depth 1; design pre-registered in docs/member1/p6.3-challenge.md",
   "sources": {
     "ethernaut": {
       "dataset": "Ethernaut levels",

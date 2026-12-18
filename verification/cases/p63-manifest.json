@@ -1,0 +1,429 @@
+{
+  "cases": [
+    {
+      "case_id": "p63-d1n1",
+      "class": "access-control",
+      "family_id": "fam:p63:unguarded-owner-change",
+      "legitimate": {
+        "faulty": {
+          "failed": [],
+          "passed": true
+        },
+        "patched": {
+          "failed": [],
+          "passed": true
+        }
+      },
+      "note": "faulty + reference gave UNCONFIRMED / EVIDENCE_INCOMPLETE; recipe UNREVIEWED, so it cannot confirm. Every replay showed the violation and patched + reference gave UNCONFIRMED / NO_VIOLATION_ESTABLISHED",
+      "patch": {
+        "description": "owner check in setOwner",
+        "edits": 1,
+        "why": "setOwner now requires the caller to be the owner, so an outsider can no longer replace the owner."
+      },
+      "provenance": {
+        "copy_note": "authored for the P6.3 challenge stratum (seed families: sb-proxy proxy indirection, sb-x-wallet multi-step time lock); not copied from a dataset",
+        "copy_sha256": "94f92074ebd01112e2b63df52c3d0e343256e25541c9056d2dbde113a69a4e38",
+        "dataset": "AMASCA P6.3 challenge stratum (authored for this project)",
+        "license": "MIT (file SPDX header)",
+        "path": "verification/cases/p63-d1n1/faulty.sol",
+        "repository": "this repository",
+        "revision": "authored-2026-12-18",
+        "sha256": "94f92074ebd01112e2b63df52c3d0e343256e25541c9056d2dbde113a69a4e38"
+      },
+      "recipe_status": "UNREVIEWED",
+      "reference": "verification/reference/cases/p63-d1n1.json",
+      "reference_outcome": {
+        "faulty": {
+          "attempt_id": "p63-d1n1.faulty.p63-d1n1.20261218T134205Z.e90f44",
+          "environment_id": "env:sha256:27329308a54c23bfaaec8e880f99bfd4869fc134a1820138f1d4afdf0ce02c0e",
+          "execution_status": "COMPLETED",
+          "manifest": "artifacts/p63-cases-20261218c/verification/p63-d1n1.faulty.p63-d1n1.20261218T134205Z.e90f44/manifest.json",
+          "manifest_valid": true,
+          "reason_code": "EVIDENCE_INCOMPLETE",
+          "replays_violated": [
+            true,
+            true
+          ],
+          "verdict": "UNCONFIRMED"
+        },
+        "patched": {
+          "attempt_id": "p63-d1n1.patched.p63-d1n1.20261218T134219Z.749b1b",
+          "environment_id": "env:sha256:27329308a54c23bfaaec8e880f99bfd4869fc134a1820138f1d4afdf0ce02c0e",
+          "execution_status": "COMPLETED",
+          "manifest": "artifacts/p63-cases-20261218c/verification/p63-d1n1.patched.p63-d1n1.20261218T134219Z.749b1b/manifest.json",
+          "manifest_valid": true,
+          "reason_code": "NO_VIOLATION_ESTABLISHED",
+          "replays_violated": [
+            false,
+            false
+          ],
+          "verdict": "UNCONFIRMED"
+        }
+      },
+      "reviewer": null,
+      "solc": "0.8.28",
+      "stages": [
+        "picked",
+        "compiled",
+        "recipe_built"
+      ],
+      "status": "pending_review",
+      "stopped_at": "faulty_confirmed",
+      "template": "access-owner-integrity/v1"
+    },
+    {
+      "case_id": "p63-d2n1",
+      "class": "access-control",
+      "family_id": "fam:p63:unguarded-owner-change",
+      "legitimate": {
+        "faulty": {
+          "failed": [],
+          "passed": true
+        },
+        "patched": {
+          "failed": [],
+          "passed": true
+        }
+      },
+      "note": "faulty + reference gave UNCONFIRMED / EVIDENCE_INCOMPLETE; recipe UNREVIEWED, so it cannot confirm. Every replay showed the violation and patched + reference gave UNCONFIRMED / NO_VIOLATION_ESTABLISHED",
+      "patch": {
+        "description": "owner check in OwnerModule.setOwner",
+        "edits": 1,
+        "why": "The module's setOwner now requires the caller to be the owner stored in the Treasury, so an outsider can no longer replace the owner through the module."
+      },
+      "provenance": {
+        "copy_note": "authored for the P6.3 challenge stratum (seed families: sb-proxy proxy indirection, sb-x-wallet multi-step time lock); not copied from a dataset",
+        "copy_sha256": "dec12cff2efc9d2715ef105a73e2fb77f15b72c67953969d78245e441d402a41",
+        "dataset": "AMASCA P6.3 challenge stratum (authored for this project)",
+        "license": "MIT (file SPDX header)",
+        "path": "verification/cases/p63-d2n1/faulty.sol",
+        "repository": "this repository",
+        "revision": "authored-2026-12-18",
+        "sha256": "dec12cff2efc9d2715ef105a73e2fb77f15b72c67953969d78245e441d402a41"
+      },
+      "recipe_status": "UNREVIEWED",
+      "reference": "verification/reference/cases/p63-d2n1.json",
+      "reference_outcome": {
+        "faulty": {
+          "attempt_id": "p63-d2n1.faulty.p63-d2n1.20261218T134241Z.9e1a6c",
+          "environment_id": "env:sha256:27329308a54c23bfaaec8e880f99bfd4869fc134a1820138f1d4afdf0ce02c0e",
+          "execution_status": "COMPLETED",
+          "manifest": "artifacts/p63-cases-20261218c/verification/p63-d2n1.faulty.p63-d2n1.20261218T134241Z.9e1a6c/manifest.json",
+          "manifest_valid": true,
+          "reason_code": "EVIDENCE_INCOMPLETE",
+          "replays_violated": [
+            true,
+            true
+          ],
+          "verdict": "UNCONFIRMED"
+        },
+        "patched": {
+          "attempt_id": "p63-d2n1.patched.p63-d2n1.20261218T134254Z.f6f1a1",
+          "environment_id": "env:sha256:27329308a54c23bfaaec8e880f99bfd4869fc134a1820138f1d4afdf0ce02c0e",
+          "execution_status": "COMPLETED",
+          "manifest": "artifacts/p63-cases-20261218c/verification/p63-d2n1.patched.p63-d2n1.20261218T134254Z.f6f1a1/manifest.json",
+          "manifest_valid": true,
+          "reason_code": "NO_VIOLATION_ESTABLISHED",
+          "replays_violated": [
+            false,
+            false
+          ],
+          "verdict": "UNCONFIRMED"
+        }
+      },
+      "reviewer": null,
+      "solc": "0.8.28",
+      "stages": [
+        "picked",
+        "compiled",
+        "recipe_built"
+      ],
+      "status": "pending_review",
+      "stopped_at": "faulty_confirmed",
+      "template": "access-owner-integrity/v1"
+    },
+    {
+      "case_id": "p63-d3n1",
+      "class": "access-control",
+      "family_id": "fam:p63:unguarded-owner-change",
+      "legitimate": {
+        "faulty": {
+          "failed": [],
+          "passed": true
+        },
+        "patched": {
+          "failed": [],
+          "passed": true
+        }
+      },
+      "note": "faulty + reference gave UNCONFIRMED / EVIDENCE_INCOMPLETE; recipe UNREVIEWED, so it cannot confirm. Every replay showed the violation and patched + reference gave UNCONFIRMED / NO_VIOLATION_ESTABLISHED",
+      "patch": {
+        "description": "owner check in OwnerModule.setOwner",
+        "edits": 1,
+        "why": "The module's setOwner now requires the caller to be the owner stored in the Treasury, so an outsider can no longer replace the owner through the router and module."
+      },
+      "provenance": {
+        "copy_note": "authored for the P6.3 challenge stratum (seed families: sb-proxy proxy indirection, sb-x-wallet multi-step time lock); not copied from a dataset",
+        "copy_sha256": "c47c86f700d7c8ea5830f7391f7809ef0134a3156f1e4d9ddb56edff7321d052",
+        "dataset": "AMASCA P6.3 challenge stratum (authored for this project)",
+        "license": "MIT (file SPDX header)",
+        "path": "verification/cases/p63-d3n1/faulty.sol",
+        "repository": "this repository",
+        "revision": "authored-2026-12-18",
+        "sha256": "c47c86f700d7c8ea5830f7391f7809ef0134a3156f1e4d9ddb56edff7321d052"
+      },
+      "recipe_status": "UNREVIEWED",
+      "reference": "verification/reference/cases/p63-d3n1.json",
+      "reference_outcome": {
+        "faulty": {
+          "attempt_id": "p63-d3n1.faulty.p63-d3n1.20261218T134322Z.bc897b",
+          "environment_id": "env:sha256:27329308a54c23bfaaec8e880f99bfd4869fc134a1820138f1d4afdf0ce02c0e",
+          "execution_status": "COMPLETED",
+          "manifest": "artifacts/p63-cases-20261218c/verification/p63-d3n1.faulty.p63-d3n1.20261218T134322Z.bc897b/manifest.json",
+          "manifest_valid": true,
+          "reason_code": "EVIDENCE_INCOMPLETE",
+          "replays_violated": [
+            true,
+            true
+          ],
+          "verdict": "UNCONFIRMED"
+        },
+        "patched": {
+          "attempt_id": "p63-d3n1.patched.p63-d3n1.20261218T134336Z.c149a8",
+          "environment_id": "env:sha256:27329308a54c23bfaaec8e880f99bfd4869fc134a1820138f1d4afdf0ce02c0e",
+          "execution_status": "COMPLETED",
+          "manifest": "artifacts/p63-cases-20261218c/verification/p63-d3n1.patched.p63-d3n1.20261218T134336Z.c149a8/manifest.json",
+          "manifest_valid": true,
+          "reason_code": "NO_VIOLATION_ESTABLISHED",
+          "replays_violated": [
+            false,
+            false
+          ],
+          "verdict": "UNCONFIRMED"
+        }
+      },
+      "reviewer": null,
+      "solc": "0.8.28",
+      "stages": [
+        "picked",
+        "compiled",
+        "recipe_built"
+      ],
+      "status": "pending_review",
+      "stopped_at": "faulty_confirmed",
+      "template": "access-owner-integrity/v1"
+    },
+    {
+      "case_id": "p63-d1n2",
+      "class": "access-control",
+      "family_id": "fam:p63:unguarded-owner-change",
+      "legitimate": {
+        "faulty": {
+          "failed": [],
+          "passed": true
+        },
+        "patched": {
+          "failed": [],
+          "passed": true
+        }
+      },
+      "note": "faulty + reference gave UNCONFIRMED / EVIDENCE_INCOMPLETE; recipe UNREVIEWED, so it cannot confirm. Every replay showed the violation and patched + reference gave UNCONFIRMED / NO_VIOLATION_ESTABLISHED",
+      "patch": {
+        "description": "owner check in proposeOwner",
+        "edits": 1,
+        "why": "proposeOwner now requires the caller to be the owner, so an outsider can no longer nominate itself and accept ownership."
+      },
+      "provenance": {
+        "copy_note": "authored for the P6.3 challenge stratum (seed families: sb-proxy proxy indirection, sb-x-wallet multi-step time lock); not copied from a dataset",
+        "copy_sha256": "85e4346dca45a6c0f2d01bfc1e5825ba11470f563979800050443e1e5175e7bf",
+        "dataset": "AMASCA P6.3 challenge stratum (authored for this project)",
+        "license": "MIT (file SPDX header)",
+        "path": "verification/cases/p63-d1n2/faulty.sol",
+        "repository": "this repository",
+        "revision": "authored-2026-12-18",
+        "sha256": "85e4346dca45a6c0f2d01bfc1e5825ba11470f563979800050443e1e5175e7bf"
+      },
+      "recipe_status": "UNREVIEWED",
+      "reference": "verification/reference/cases/p63-d1n2.json",
+      "reference_outcome": {
+        "faulty": {
+          "attempt_id": "p63-d1n2.faulty.p63-d1n2.20261218T134357Z.a66b97",
+          "environment_id": "env:sha256:27329308a54c23bfaaec8e880f99bfd4869fc134a1820138f1d4afdf0ce02c0e",
+          "execution_status": "COMPLETED",
+          "manifest": "artifacts/p63-cases-20261218c/verification/p63-d1n2.faulty.p63-d1n2.20261218T134357Z.a66b97/manifest.json",
+          "manifest_valid": true,
+          "reason_code": "EVIDENCE_INCOMPLETE",
+          "replays_violated": [
+            true,
+            true
+          ],
+          "verdict": "UNCONFIRMED"
+        },
+        "patched": {
+          "attempt_id": "p63-d1n2.patched.p63-d1n2.20261218T134411Z.d482cb",
+          "environment_id": "env:sha256:27329308a54c23bfaaec8e880f99bfd4869fc134a1820138f1d4afdf0ce02c0e",
+          "execution_status": "COMPLETED",
+          "manifest": "artifacts/p63-cases-20261218c/verification/p63-d1n2.patched.p63-d1n2.20261218T134411Z.d482cb/manifest.json",
+          "manifest_valid": true,
+          "reason_code": "NO_VIOLATION_ESTABLISHED",
+          "replays_violated": [
+            false,
+            false
+          ],
+          "verdict": "UNCONFIRMED"
+        }
+      },
+      "reviewer": null,
+      "solc": "0.8.28",
+      "stages": [
+        "picked",
+        "compiled",
+        "recipe_built"
+      ],
+      "status": "pending_review",
+      "stopped_at": "faulty_confirmed",
+      "template": "access-owner-integrity/v1"
+    },
+    {
+      "case_id": "p63-d1n3",
+      "class": "access-control",
+      "family_id": "fam:p63:unguarded-owner-change",
+      "legitimate": {
+        "faulty": {
+          "failed": [],
+          "passed": true
+        },
+        "patched": {
+          "failed": [],
+          "passed": true
+        }
+      },
+      "note": "faulty + reference gave UNCONFIRMED / EVIDENCE_INCOMPLETE; recipe UNREVIEWED, so it cannot confirm. Every replay showed the violation and patched + reference gave UNCONFIRMED / NO_VIOLATION_ESTABLISHED",
+      "patch": {
+        "description": "owner check in proposeOwner",
+        "edits": 1,
+        "why": "proposeOwner now requires the caller to be the owner, so an outsider can no longer nominate itself, confirm and accept ownership."
+      },
+      "provenance": {
+        "copy_note": "authored for the P6.3 challenge stratum (seed families: sb-proxy proxy indirection, sb-x-wallet multi-step time lock); not copied from a dataset",
+        "copy_sha256": "8dbbb45280956209f1b3075b831864b10d8d22d539490249f1b69f1a6382d3f7",
+        "dataset": "AMASCA P6.3 challenge stratum (authored for this project)",
+        "license": "MIT (file SPDX header)",
+        "path": "verification/cases/p63-d1n3/faulty.sol",
+        "repository": "this repository",
+        "revision": "authored-2026-12-18",
+        "sha256": "8dbbb45280956209f1b3075b831864b10d8d22d539490249f1b69f1a6382d3f7"
+      },
+      "recipe_status": "UNREVIEWED",
+      "reference": "verification/reference/cases/p63-d1n3.json",
+      "reference_outcome": {
+        "faulty": {
+          "attempt_id": "p63-d1n3.faulty.p63-d1n3.20261218T134436Z.a40700",
+          "environment_id": "env:sha256:27329308a54c23bfaaec8e880f99bfd4869fc134a1820138f1d4afdf0ce02c0e",
+          "execution_status": "COMPLETED",
+          "manifest": "artifacts/p63-cases-20261218c/verification/p63-d1n3.faulty.p63-d1n3.20261218T134436Z.a40700/manifest.json",
+          "manifest_valid": true,
+          "reason_code": "EVIDENCE_INCOMPLETE",
+          "replays_violated": [
+            true,
+            true
+          ],
+          "verdict": "UNCONFIRMED"
+        },
+        "patched": {
+          "attempt_id": "p63-d1n3.patched.p63-d1n3.20261218T134451Z.c04652",
+          "environment_id": "env:sha256:27329308a54c23bfaaec8e880f99bfd4869fc134a1820138f1d4afdf0ce02c0e",
+          "execution_status": "COMPLETED",
+          "manifest": "artifacts/p63-cases-20261218c/verification/p63-d1n3.patched.p63-d1n3.20261218T134451Z.c04652/manifest.json",
+          "manifest_valid": true,
+          "reason_code": "NO_VIOLATION_ESTABLISHED",
+          "replays_violated": [
+            false,
+            false
+          ],
+          "verdict": "UNCONFIRMED"
+        }
+      },
+      "reviewer": null,
+      "solc": "0.8.28",
+      "stages": [
+        "picked",
+        "compiled",
+        "recipe_built"
+      ],
+      "status": "pending_review",
+      "stopped_at": "faulty_confirmed",
+      "template": "access-owner-integrity/v1"
+    }
+  ],
+  "funnel": {
+    "accepted_families": [],
+    "counts": {
+      "accepted": 0,
+      "compiled": 5,
+      "faulty_confirmed": 0,
+      "patched_clean": 0,
+      "picked": 5,
+      "recipe_built": 5
+    },
+    "exclusions_by_stage": {},
+    "pending_review": [
+      "p63-d1n1",
+      "p63-d2n1",
+      "p63-d3n1",
+      "p63-d1n2",
+      "p63-d1n3"
+    ],
+    "per_class": {
+      "access-control": {
+        "accepted": 0,
+        "compiled": 5,
+        "faulty_confirmed": 0,
+        "patched_clean": 0,
+        "picked": 5,
+        "recipe_built": 5
+      }
+    },
+    "stages": [
+      "picked",
+      "compiled",
+      "recipe_built",
+      "faulty_confirmed",
+      "patched_clean",
+      "accepted"
+    ],
+    "status_counts": {
+      "accepted": 0,
+      "excluded": 0,
+      "pending_review": 5
+    }
+  },
+  "isolation": {
+    "foundry_image": "ghcr.io/foundry-rs/foundry@sha256:0c00cb0bda1ab1b91c9a6bf60f4c76c09c1a8870824b6d4718afbabacf6f9a17",
+    "foundry_version": "1.8.1",
+    "isolated": true,
+    "label": "container: pinned image, no network for solc/forge, internal network + RPC allowlist proxy for anvil",
+    "limits": {
+      "anvil_wall_s": 900,
+      "cpus": "2",
+      "memory": "2g",
+      "pids": 512,
+      "tmp_mb": 512
+    },
+    "mode": "container",
+    "policy": [
+      "read-only rootfs",
+      "tmpfs /tmp",
+      "cap-drop ALL",
+      "no-new-privileges",
+      "user 1000:1000",
+      "no host home mount",
+      "no docker socket",
+      "no host environment"
+    ],
+    "proxy_image": "python@sha256:c5ba3deef00c7758561a0f03c26f44f10589263d40e732b8748e0d1f38f6dd89"
+  },
+  "run_id": "p63-cases-20261218c",
+  "schema": "amasca.case-manifest/v1",
+  "written_at": "2026-12-18T13:45:04+00:00"
+}

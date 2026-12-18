@@ -18,7 +18,8 @@ Commands
   python -m verification.cases review <case_id> --reviewer NAME [--note TEXT]
                                                   mark a case's recipes REVIEWED (then render
                                                   and `python -m verification.lock --write`)
-  python -m verification.cases run --run-id ID    compile -> legitimate checks -> faulty+reference
+  python -m verification.cases run --run-id ID [--only ID ... [--manifest PATH]]
+                                                  compile -> legitimate checks -> faulty+reference
                                                   -> patched+reference, then write the manifest
   python -m verification.cases sheet              write docs/member1/case-review-sheet.md from the
                                                   case files and the manifest (blank reviewer lines)
@@ -50,7 +51,8 @@ TEMPLATES = REPO_ROOT / "verification" / "templates"
 REFERENCES = REPO_ROOT / "verification" / "reference" / "cases"
 VARIANTS = ("faulty", "patched")
 CASE_KEYS = {"schema", "case_id", "family_id", "class", "template", "description", "provenance", "target",
-             "aux", "setup", "params", "legitimate", "actor_model", "patch", "variants", "review", "time"}
+             "aux", "setup", "params", "legitimate", "actor_model", "patch", "variants", "review", "time",
+             "challenge"}   # challenge: P6.3 cell metadata (stratum, depth, tx_count); not rendered into the recipe
 STAGES = ("picked", "compiled", "recipe_built", "faulty_confirmed", "patched_clean", "accepted")
 
 
@@ -234,7 +236,10 @@ def _replays_violated(result: Dict[str, Any]) -> Optional[List[bool]]:
     return [r.get("violated") for r in (m.get("routes") or {}).get("B", [])] or None
 
 
-def run(run_id: str, artifacts_root: Optional[Path] = None, only: Optional[List[str]] = None) -> Dict[str, Any]:
+def run(run_id: str, artifacts_root: Optional[Path] = None, only: Optional[List[str]] = None,
+        manifest_out: Optional[Path] = None) -> Dict[str, Any]:
+    """Run the funnel. The full run writes verification/cases/manifest.json; a run restricted with `only`
+    writes nothing unless manifest_out names a file (e.g. the P6.3 challenge-stratum record)."""
     from . import sandbox
     picked = json.loads((CASES / "picked.json").read_text(encoding="utf-8"))
     entries = []
@@ -275,6 +280,8 @@ def run(run_id: str, artifacts_root: Optional[Path] = None, only: Optional[List[
     }
     if not only:
         write_canonical(CASES / "manifest.json", manifest)
+    elif manifest_out is not None:
+        write_canonical(Path(manifest_out), manifest)
     return manifest
 
 
@@ -382,6 +389,8 @@ def main(argv: List[str]) -> int:
     rn = sub.add_parser("run")
     rn.add_argument("--run-id", required=True)
     rn.add_argument("--only", nargs="*")
+    rn.add_argument("--manifest", type=Path, default=None,
+                    help="with --only: write the manifest of the selected cases to this file")
     sub.add_parser("sheet")
     a = ap.parse_args(argv)
     if a.cmd == "sheet":
@@ -395,7 +404,7 @@ def main(argv: List[str]) -> int:
         render_all()
         print(json.dumps(pins, indent=1))
     else:
-        m = run(a.run_id, only=a.only)
+        m = run(a.run_id, only=a.only, manifest_out=a.manifest)
         print(json.dumps(m["funnel"]["counts"]))
     return 0
 

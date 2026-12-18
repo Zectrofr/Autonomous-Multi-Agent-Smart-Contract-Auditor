@@ -1,0 +1,91 @@
+{
+  "aux": [
+    {
+      "contract": "OwnerModule",
+      "name": "module"
+    }
+  ],
+  "case_id": "p63-d2n1",
+  "challenge": {
+    "depth": 2,
+    "design": "docs/member1/p6.3-challenge.md",
+    "stratum": "p6.3",
+    "tx_count": 1
+  },
+  "class": "access-control",
+  "description": "Treasury: setOwner() runs OwnerModule.setOwner by delegatecall, which has no owner check (depth 2, one transaction)",
+  "family_id": "fam:p63:unguarded-owner-change",
+  "legitimate": {
+    "expect": {
+      "all_tx_ok": true,
+      "owner_after": "$deployer",
+      "sender_received": "$target_balance",
+      "target_paid": "$target_balance"
+    },
+    "steps": [
+      {
+        "args": [
+          "$deployer"
+        ],
+        "from": "deployer",
+        "function": "setOwner(address)"
+      },
+      {
+        "args": [],
+        "from": "deployer",
+        "function": "withdrawAll()"
+      }
+    ]
+  },
+  "params": {
+    "actor_roles": [],
+    "owner": {
+      "kind": "call",
+      "signature": "owner()"
+    }
+  },
+  "patch": {
+    "description": "owner check in OwnerModule.setOwner",
+    "edits": 1,
+    "why": "The module's setOwner now requires the caller to be the owner stored in the Treasury, so an outsider can no longer replace the owner through the module."
+  },
+  "provenance": {
+    "copy_note": "authored for the P6.3 challenge stratum (seed families: sb-proxy proxy indirection, sb-x-wallet multi-step time lock); not copied from a dataset",
+    "copy_sha256": "dec12cff2efc9d2715ef105a73e2fb77f15b72c67953969d78245e441d402a41",
+    "dataset": "AMASCA P6.3 challenge stratum (authored for this project)",
+    "license": "MIT (file SPDX header)",
+    "path": "verification/cases/p63-d2n1/faulty.sol",
+    "repository": "this repository",
+    "revision": "authored-2026-12-18",
+    "sha256": "dec12cff2efc9d2715ef105a73e2fb77f15b72c67953969d78245e441d402a41"
+  },
+  "review": {
+    "date": null,
+    "reviewer": null,
+    "status": "UNREVIEWED"
+  },
+  "schema": "amasca.case/v1",
+  "setup": [
+    {
+      "from": "honest:0",
+      "function": null,
+      "value_wei": "5000000000000000000"
+    },
+    {
+      "from": "honest:1",
+      "function": null,
+      "value_wei": "5000000000000000000"
+    }
+  ],
+  "target": {
+    "constructor_args": [
+      "$aux:module"
+    ],
+    "contract": "Treasury",
+    "solc": "0.8.28"
+  },
+  "template": "access-owner-integrity/v1",
+  "time": {
+    "step_delay_s": 60
+  }
+}
