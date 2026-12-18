@@ -164,7 +164,7 @@ Reference triggers and test families stay out of its context. The `mock` provide
 
 **Known behaviour** (from the handoffs): over the 40 accepted targets of the v5 batch (P1 fixtures, the 6 AUTO_VALIDATED
 cases and their pinned variants, both sides) it had 15 CONFIRMED attempts, all on
-faulty targets, none on patched targets; in `gen-batch-20261217` (28 generated recipes) it found no
+faulty targets, none on patched targets; in `gen-batch-20261217` (28 template-filled recipes) it found no
 violating sequence on any of the 22 runnable targets (0 CONFIRMED; 6 prompts too large; [status.md](status.md)). "Not confirmed"
 is not evidence that a contract is safe.
 
