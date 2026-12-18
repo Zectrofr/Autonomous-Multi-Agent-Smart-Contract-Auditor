@@ -8,8 +8,8 @@ API reference: [app/API.md](../../app/API.md). Design system: [app/web/DESIGN.md
 The AMASCA Console is a local web application over the real pipeline outputs. It lets a user pick or paste a
 contract, start a pipeline run (scan -> rank -> check sequence -> verify -> registry), follow the stages live,
 read the ranked findings with their verdict / reason, inspect attempts and evidence manifests, replay a recorded
-run, and re-run registry verification and the independent manifest validation from the browser. Six pages:
-Overview, Audit, Dataset, Models, Verification, Runs and evidence (with a run detail view). Every figure on
+run, and re-run registry verification and the independent manifest validation from the browser. Seven pages:
+Overview, Audit, Dataset, Models, Verification, Runs and evidence (with a run detail and finding detail view), Help. Every figure on
 every page is read through the API from files under `artifacts/`, the corpus and `verification/cases`; nothing
 is hard-coded.
 
@@ -100,7 +100,7 @@ shown separately, not excluded), scan statuses (sources that did not compile or 
 and source provenance. Data: `/api/dataset` (`artifacts/p42a-funnel/funnel.json`, corpus `index_stats.json` and
 `provenance.json`).
 
-![Dataset](console-screens/05-dataset-1920.png)
+![Dataset](console-screens/06-dataset-1920.png)
 
 ### Models
 
@@ -109,7 +109,7 @@ baselines in the same setting, validation against test per arm, the label snapsh
 built, promotion rules and promotion history. Data: `/api/models` (`artifacts/models/registry.json` and the
 models manifest of the promoted C1 run).
 
-![Models](console-screens/06-models-1920.png)
+![Models](console-screens/07-models-1920.png)
 
 ### Verification
 
@@ -119,7 +119,7 @@ generated-recipe selection and batch. Data: `/api/verification` (`verification/c
 `verification/cases/manifest.json`, `auto_validation.json`, `artifacts/labels/v*/manifest.json`, newest
 `gen-sel-*` / `gen-batch-*`).
 
-![Verification](console-screens/07-verification-1920.png)
+![Verification](console-screens/08-verification-1920.png)
 
 ### Runs and evidence
 
@@ -130,15 +130,28 @@ attempts with the proposed check sequence and evidence manifest (with "Validate 
 (with "Verify registry"), the run's `report.md` in a dialog, and "Download evidence" (a zip of the run directory). Data: `/api/runs`, `/api/runs/{run_id}`,
 `/source`, `/attempts`, `/manifest/{attempt_id}`, `/registry`, `/report.md`, `/evidence.zip`, and the two POST endpoints.
 
-![Runs](console-screens/08-runs-1920.png)
+![Runs](console-screens/09-runs-1920.png)
 
-![Run detail](console-screens/09-run-detail-1920.png)
+![Run detail](console-screens/10-run-detail-1920.png)
 
-![Run report dialog](console-screens/10-run-report-dialog-1920.png)
+![Run report dialog](console-screens/16-run-report-dialog-1920.png)
 
 Registry verified from the UI (real run below):
 
-![Run detail, registry verified](console-screens/14-run-detail-registry-verified-1920.png)
+Finding detail (check sequence, then both replay digests):
+
+![Finding detail, check sequence](console-screens/14-finding-sequence-1920.png)
+![Finding detail, replays](console-screens/15-finding-replays-1920.png)
+
+### Help
+
+Pipeline diagram, what the console shows and does not claim, data sources with live counts, keyboard shortcuts and
+the glossary (definitions in `app/web/src/lib/glossary.ts`, also shown as dotted-underline terms on every page).
+
+![Help](console-screens/17-help-1920.png)
+
+Other states: result meaning card `05-audit-result-meaning`, tour step `18-tour-step4`, command palette
+`19-command-palette`, print preview `20-run-detail-print`, service down `21-audit-service-down`.
 
 ## Integrity
 
@@ -317,6 +330,78 @@ box may scroll).
   manifest run `p6-cases-20261208` (UNCONFIRMED / EVIDENCE_INCOMPLETE for sb-multiowned faulty), not the re-run.
 - Pages 02, 07 and 08 were not re-shot in this pass (no change on them); they still show the 2026-12-18 polish
   version.
+
+## UX pass (2026-12-18, PRs #62, #63 and the console-ux-3 PR)
+
+Part 1, correctness and trust (PR #62):
+
+- **Demo cards** read the newest reference re-run (`reference_rerun` in `/api/demo-contracts`, the same rerun.json
+  as Verification). sb-multiowned faulty: "Reference re-run auto-val-20261211b: faulty CONFIRMED (3 of 3
+  targets)"; patched: "Reference re-run auto-val-20261211b: patched UNCONFIRMED (3 of 3 targets)" (the card shows
+  the outcome first, then the re-run id, so the outcome is never cut off; the full sentence is the accessible name
+  and is in the selected-contract card). Cases not in the re-run read "Not in latest rerun"; p6-cases-20261208 is
+  a small "earlier run" chip with its outcome in the tooltip.
+- **Report dialog:** report.md table cells wrap; no sideways scroll at Presentation 1366.
+- **One source of truth (1.3).** Differences found: (a) the Verification page counted validated cases in the
+  browser from `status_counts` (with a `?? 0` that would have shown 0 for missing data) while Overview read
+  `kpis.validated_cases`; (b) "meet auto criteria now" and "variants pinned" were also counted in the browser. Now
+  `/api/verification.kpis` and `/api/overview.kpis` both come from `readers.case_kpis`. Checked and already
+  single-sourced: verifier positives (latest snapshot), curated PR-AUC (registry promoted entry, same values on
+  Overview and Models), re-run totals (one rerun.json for Verification and the demo cards).
+- **Service chips** in the top bar from `GET /api/preflight` (Ollama + model, Docker, foundry; null = not checked,
+  neutral), every 30 s and on click.
+- **One run at a time:** `POST /api/audit` returns 409 `{error, active_run_id}`; the Audit page shows "A run is in
+  progress" with a link.
+- **Cancel:** `POST /api/audit/{run_id}/cancel` stops the child process tree and records `cancelled` + `done`
+  (exit_code null); unfinished stages stay unknown ("Stopped: outcome unknown" / "Not run: outcome unknown").
+
+Part 2, experience (PR #63): submission checks (.sol, 200 KB, pragma, size) and a selected-contract card; Run
+disabled with the reason when Ollama or Docker is not available; SSE reconnect with de-duplication; per-stage
+"estimate from N past runs" (`GET /api/stage-estimates`, hidden when N < 2); "What this result means" card and next
+actions; generated-recipe note for fresh contracts; finding detail (source lines, numbered check sequence,
+property, oracle, both replay digests from `replays` in `/attempts`, manifest hash); collapsible manifest tree with
+copyable hashes and inline validation; Runs search / filters / sort in the URL; print stylesheet (A4, light);
+glossary terms; scan funnel chart; inflated-pool note on Models (the `test` pool includes SolidiFI); Help page;
+command palette (Ctrl+K); API-offline banner.
+
+Part 3, presentation and QA (this branch): **Tour** button (10 steps of the presenter path, figures read live from
+the API, arrow keys / Esc, ends on Help; works in Presentation mode); accessibility; `e2e/demo-path.mjs`,
+`e2e/axe.mjs`, `e2e/screens.mjs` (now with the new states and a service-down shot).
+
+Measured:
+
+- API tests: `tests/app` 40 OK (24 at the first console PR, 31 after polish).
+- axe (WCAG 2.1 A/AA, serious + critical, 10 views at 1366): 57 nodes before (21 label-content-name-mismatch,
+  24 color-contrast on pending stages, 3 aria-valid-attr-value on tab triggers without panels, 9 definition-list /
+  dlitem), 0 after. Tab through Overview, Audit, run detail and Help: every focused element shows a ring.
+- Bundles (gzip): index 119.9 kB, shared components 131.8 kB, highlighter core 39.3 kB + engine 23.7 kB, CSS
+  30.9 kB; pages are separate chunks (Overview 4.4 kB, Audit 19.8 kB, run detail 15.1 kB, Help 5.0 kB).
+  Overview cold load to KPIs rendered: 321 to 373 ms over 5 loads (DOMContentLoaded 53 to 66 ms).
+- Demo path (`node e2e/demo-path.mjs`): 10 steps clean (evidence zip 161,183 bytes; registry verification passed
+  in 16.5 s); again in Presentation mode, clean.
+- Fallback (`OLLAMA_HOST=http://127.0.0.1:1`, port 8766): Ollama chip "not available", Run disabled with
+  "Ollama is not reachable at http://127.0.0.1:1 (URLError); start Ollama", replay plays to the end, no console errors.
+- Real audit from the Audit page (`node e2e/live.mjs`, once): `console-20261218-061226-sb-multiowned-fa`,
+  sb-multiowned faulty, `qwen2.5-coder:14b`, top-k 5: rank 1 CONFIRMED / PROPERTY_VIOLATION_REPLAYED (model score
+  0.741), ranks 2-5 not testable (UNSUPPORTED_TARGET, no verdict). Stage ms: source 11, scan 3,129, features 1,
+  rank 2,363, select 4, warmup 19,562, agent 52,027, evidence 7,374, export 33, report 5 (total 84,509). 1 LLM call,
+  1,308 + 256 tokens, 1 try, verifier 14,699 ms. Registry verify: ok, exit 0, 1 record, bundle_valid true.
+- Screenshots: 149 files in [console-screens/](console-screens/) (146 from `node e2e/screens.mjs --clean --run
+  console-20261218-061226-sb-multiowned-fa`, plus live shots 11-13 from the real run): 18 states at 1920, 1366,
+  1280, Presentation 1366 and 125% zoom 1366, with `-full` versions. Overflow: 0 of 90 checked shots, before and
+  after; 4 clipped-text defects fixed (oracle id over the manifest column, demo card titles, recorded-run contract
+  path in Presentation, snapshot label column).
+
+### Unresolved (UX pass)
+
+- Shot 05 at 1366: the sticky replay bar covers the top border of the result-meaning card (heading visible).
+- Actor funding in the check sequence is shown in raw wei (correct, hard to read).
+- Clipped on purpose, with the full text on hover: top-bar subtitle, run ids in the palette and picker, the
+  re-run id on demo cards, the RewardPool description.
+- The single-run guard (409) and cancel only know runs started by the current server process; a run left over
+  from a restarted server is not detected.
+- Shared-component requests from the run-detail work kept for later (backlog): controlled sort in DataTable,
+  full hashes in print for HashChip / JsonViewer / SourcesFootnote outside the run pages.
 
 ## Limitations
 

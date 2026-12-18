@@ -166,6 +166,7 @@ function CuratedPanel({ data, comparison }: { data: Models; comparison: Comparis
 
   return (
     <Panel
+      data-tour="models-comparison"
       title="Curated test pool: models against baselines"
       icon={BrainCircuit}
       description={

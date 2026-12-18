@@ -142,7 +142,7 @@ function StageRow({
           <StageIcon status={status} />
         </motion.span>
       </AnimatePresence>
-      <div className={cn("relative flex min-w-0 flex-1 flex-col gap-1 pt-1", status === null && "opacity-55")}>
+      <div className={cn("relative flex min-w-0 flex-1 flex-col gap-1 pt-1", status === null && "[&_*]:!text-fg-subtle")}>
         <div className="flex min-w-0 items-center justify-between gap-3">
           <div className="flex min-w-0 items-baseline gap-2">
             <span className={cn("truncate text-base font-semibold", running ? "text-accent" : "text-fg")}>{label.title}</span>

@@ -273,25 +273,33 @@ python -m app.serve        # builds app/web if needed, serves http://127.0.0.1:8
 Prerequisites as in Setup above (lock OK, foundry on PATH, Docker Desktop for container mode), plus Ollama with
 `qwen2.5-coder:14b`, the packages in `app/requirements-app.txt` and Node LTS for the frontend build.
 
-Three flows:
+Four flows:
 
 1. **Audit a contract.** Audit -> Demo contract -> sb-multiowned faulty -> Run with `qwen2.5-coder:14b`. The stage
-   timeline and attempts update live; expect CONFIRMED / PROPERTY_VIOLATION_REPLAYED on rank 1.
-2. **Replay a recorded run.** Audit -> Recorded run -> pick a run. The recorded events play with their original
-   timings under a "Replay of <run_id>" banner; nothing is re-executed.
-3. **Check the evidence.** Runs -> open a run -> Verify registry (runs `python -m agent.report verify` for that
-   run) / Validate manifest on an attempt (independent manifest validation, read-only).
+   timeline (with "estimate from N past runs" per stage) and attempts update live; a run can be cancelled (its
+   unfinished stages stay unknown). Expect CONFIRMED / PROPERTY_VIOLATION_REPLAYED on rank 1. The Run button is
+   disabled with the reason while Ollama or Docker is not available (header chips), and one real run runs at a time.
+2. **Replay a recorded run.** Audit -> Replay a recorded run -> pick a run. The recorded events play with their
+   original timings under a "Replay of <run_id>" banner; nothing is re-executed.
+3. **Check the evidence.** Runs -> open a run -> a finding (check sequence, both replay digests, oracle, manifest
+   hash) -> Verify registry (runs `python -m agent.report verify` for that run) / Validate manifest (independent
+   manifest validation, read-only). Print gives an A4 copy of the run detail.
+4. **Guided tour.** Tour (top bar) walks the presenter path ([member1/console-demo-path.md](member1/console-demo-path.md))
+   with live figures; Ctrl+K opens the command palette; Help explains what the console shows and does not claim.
 
-Real run from the console (2026-12-17, run `console-20261217-222336-sb-multiowned-fa`):
+Real run from the console (2026-12-18, run `console-20261218-061226-sb-multiowned-fa`, started from the Audit page):
 
 ```
 contract: sb-multiowned faulty fixture; ollama qwen2.5-coder:14b; top-k 5
 rank 1  case:access-control:sb-multiowned:faulty  model score 0.741  CONFIRMED / PROPERTY_VIOLATION_REPLAYED
-        attempt job-001-sb-multiowned.faulty.t1; 1 LLM call (1,308 prompt + 256 completion tokens), 1 try, verifier 15,555 ms
+        1 LLM call (1,308 prompt + 256 completion tokens), 1 try, verifier 14,699 ms
 ranks 2-5  not testable (UNSUPPORTED_TARGET, no verdict)
-stages total 94,382 ms (scan 12,108, warmup 18,272, agent 52,532, evidence 8,128)
+stages total 84,509 ms (scan 3,129, rank 2,363, warmup 19,562, agent 52,027, evidence 7,374)
 registry verify from the UI: ok true, exit 0, 1 record, bundle_valid true, revoked false
 ```
+
+Earlier console runs: `console-20261217-222336-sb-multiowned-fa` (94,382 ms) and
+`console-20261218-011557-sb-multiowned-fa` (96,476 ms), both CONFIRMED on rank 1.
 
 Details, page guide and screenshots: [member1/console-handoff.md](member1/console-handoff.md).
 

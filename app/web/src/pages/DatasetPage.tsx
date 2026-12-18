@@ -190,6 +190,7 @@ function DatasetContent({ data }: { data: Dataset }) {
         }
         footer={<SourcesFootnote response={data} />}
       >
+        <div data-tour="dataset-funnel">
         <ScanFunnel
           corpus={corpusSteps}
           scan={scanSteps}
@@ -200,6 +201,7 @@ function DatasetContent({ data }: { data: Dataset }) {
           }}
           missing={fm}
         />
+        </div>
         <div className="mt-6 grid grid-cols-1 gap-3 border-t border-border pt-4 text-sm text-fg-muted xl:grid-cols-2">
           <FunnelNote
             label="Scan-set sources with a recorded result"
@@ -433,7 +435,7 @@ function SolcPanel({ data }: { data: Dataset }) {
         <Tabs value={stage} onValueChange={setStage}>
           <TabsList aria-label="Stage">
             {STAGES.map((s) => (
-              <TabsTrigger key={s.key} value={s.key}>
+              <TabsTrigger aria-controls={undefined} key={s.key} value={s.key}>
                 {s.label}
               </TabsTrigger>
             ))}

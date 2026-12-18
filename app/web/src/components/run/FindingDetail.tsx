@@ -265,7 +265,7 @@ function AttemptSummary({ attempts, selected, onAttempt }: { attempts: Attempt[]
         <Field label="Oracle id">
           {selected.oracle_id ? (
             <span className="text-[length:calc(13px+var(--fs-bump))]">
-              <WrapId value={selected.oracle_id} />
+              <WrapId value={selected.oracle_id} coarse />
             </span>
           ) : (
             <NotAvailable label="not recorded" />

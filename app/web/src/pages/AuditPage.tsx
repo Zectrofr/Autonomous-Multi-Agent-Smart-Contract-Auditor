@@ -18,7 +18,7 @@ import {
   TriangleAlert,
   Upload,
 } from "lucide-react";
-import { EmptyState, ErrorState, PageHeader, Panel, SkeletonBlock, SourcesFootnote } from "@/components";
+import { EmptyState, ErrorState, PageHeader, Panel, SkeletonBlock, SourcesFootnote, WrapId } from "@/components";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
@@ -146,20 +146,38 @@ function DemoList({ demos, value, onChange }: { demos: DemoContract[]; value: st
               sel ? "border-accent/60 bg-accent/10" : "border-border bg-surface-2/50 hover:bg-surface-3",
             )}
           >
-            <span className="flex min-w-0 items-center justify-between gap-2">
-              <span className={cn("truncate text-sm font-semibold", sel ? "text-accent" : "text-fg")}>{d.label}</span>
-              {d.class ? <span className="shrink-0 rounded-sm bg-surface-3 px-1.5 text-xs text-fg-muted">{d.class}</span> : null}
-            </span>
-            <span className="flex min-w-0 items-baseline gap-2 text-xs">
-              <span className={cn("min-w-0 truncate", line && line !== "Not in latest rerun" ? "text-fg-muted" : "text-fg-subtle")} data-testid="demo-rerun-line">
-                {second}
+            <span className="flex min-w-0 flex-wrap items-center justify-between gap-x-2 gap-y-1">
+              {/* the label wraps (never truncates): "(faulty fixture)" / "(patched fixture)" must stay visible */}
+              <span className={cn("min-w-0 break-words text-sm font-semibold", sel ? "text-accent" : "text-fg")}>{d.label}</span>
+              <span className="flex shrink-0 items-center gap-1.5">
+                {earlier ? (
+                  <span className="rounded-sm border border-border px-1 text-xs leading-4 text-fg-subtle" aria-label={earlier}>
+                    earlier run
+                  </span>
+                ) : null}
+                {d.class ? <span className="rounded-sm bg-surface-3 px-1.5 text-xs text-fg-muted">{d.class}</span> : null}
               </span>
-              {earlier ? (
-                <span className="shrink-0 rounded-sm border border-border px-1 text-xs leading-4 text-fg-subtle" aria-label={earlier}>
-                  earlier run
-                </span>
-              ) : null}
             </span>
+            {(() => {
+              // Keep the outcome visible at any width; the re-run id truncates first. Full line in the title.
+              const m = line ? /^Reference re-run (.+?): (.+)$/.exec(line) : null;
+              return (
+                <span
+                  className={cn("flex min-w-0 items-baseline gap-1 text-xs", line && line !== "Not in latest rerun" ? "text-fg-muted" : "text-fg-subtle")}
+                  data-testid="demo-rerun-line"
+                  aria-label={second ?? undefined}
+                >
+                  {m ? (
+                    <>
+                      <span className="shrink-0 font-medium text-fg">{m[2]}</span>
+                      <span className="min-w-0 truncate text-fg-subtle">· Reference re-run {m[1]}</span>
+                    </>
+                  ) : (
+                    <span className="min-w-0 truncate">{second}</span>
+                  )}
+                </span>
+              );
+            })()}
           </button>
         );
       })}
@@ -519,7 +537,7 @@ function ReplayBanner({
 }) {
   const pct = player.totalMs > 0 ? Math.min(100, (player.elapsedMs / player.totalMs) * 100) : player.finished ? 100 : 0;
   return (
-    <div className="sticky top-16 z-10 -mx-1 rounded-card border border-accent/50 bg-surface/95 px-5 py-3 shadow-glow backdrop-blur">
+    <div data-tour="replay-banner" className="sticky top-16 z-10 -mx-1 rounded-card border border-accent/50 bg-surface/95 px-5 py-3 shadow-glow backdrop-blur">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex min-w-0 items-center gap-3">
           <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-md bg-accent/15 text-accent">
@@ -544,7 +562,7 @@ function ReplayBanner({
             {player.playing ? <Pause aria-hidden /> : <Play aria-hidden />}
             {player.playing ? "Pause" : player.finished ? "Play again" : "Play"}
           </Button>
-          <div className="flex rounded-md border border-border-strong p-0.5" role="group" aria-label="Playback speed">
+          <div className="flex rounded-md border border-border-strong p-0.5" role="group" aria-label="Playback speed" data-tour="replay-speed">
             {([1, 2, 4] as ReplaySpeed[]).map((sp) => (
               <button
                 key={sp}
@@ -792,11 +810,11 @@ export default function AuditPage() {
         actions={
           <Tabs value={mode} onValueChange={(v) => setMode(v as Mode)}>
             <TabsList>
-              <TabsTrigger value="audit">
+              <TabsTrigger aria-controls={undefined} value="audit">
                 <ScanSearch className="h-4 w-4" aria-hidden />
                 New audit
               </TabsTrigger>
-              <TabsTrigger value="replay">
+              <TabsTrigger aria-controls={undefined} value="replay">
                 <PlayCircle className="h-4 w-4" aria-hidden />
                 Replay a recorded run
               </TabsTrigger>
@@ -848,8 +866,8 @@ export default function AuditPage() {
                       <dl className="grid grid-cols-2 gap-x-4 gap-y-3 text-sm">
                         <div className="col-span-2 flex min-w-0 flex-col">
                           <dt className="text-xs text-fg-subtle">Contract</dt>
-                          <dd className="truncate font-mono text-fg" title={replaySummary.contract_path ?? undefined}>
-                            {replaySummary.contract_path ?? "not recorded"}
+                          <dd className="min-w-0 text-fg">
+                            {replaySummary.contract_path ? <WrapId value={replaySummary.contract_path} coarse /> : "not recorded"}
                           </dd>
                         </div>
                         <div className="flex flex-col">

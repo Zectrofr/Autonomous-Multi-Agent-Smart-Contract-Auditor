@@ -1,6 +1,6 @@
 import * as React from "react";
 import { NavLink, Outlet, useLocation } from "react-router-dom";
-import { Command as CommandIcon, GitCommitHorizontal, Presentation, RotateCw, ShieldCheck, TriangleAlert } from "lucide-react";
+import { Compass, Command as CommandIcon, GitCommitHorizontal, Presentation, RotateCw, ShieldCheck, TriangleAlert } from "lucide-react";
 import { usePreflight, useHealth, type ServiceCheck } from "@/lib/api";
 import { NAV, navForPath } from "@/nav";
 import { cn } from "@/lib/utils";
@@ -8,6 +8,7 @@ import { SimpleTooltip } from "@/components/ui/tooltip";
 import { useTopBarContent } from "./topbar";
 import { HashChip } from "./HashChip";
 import { CommandPalette } from "./CommandPalette";
+import { Tour } from "./Tour";
 
 function Wordmark() {
   return (
@@ -16,7 +17,7 @@ function Wordmark() {
         <ShieldCheck className="h-5 w-5 text-accent" aria-hidden />
       </div>
       <div className="hidden flex-col leading-none min-[1200px]:flex">
-        <span className="text-[length:calc(17px+var(--fs-bump))] font-bold tracking-[0.12em] text-fg">AMASCA</span>
+        <span className="text-[length:calc(17px+var(--fs-bump))] font-bold tracking-[0.12em] text-fg">AMASCA</span>{" "}
         <span className="mt-1 text-xs font-medium tracking-[0.04em] text-fg-subtle">Console</span>
       </div>
     </div>
@@ -44,7 +45,7 @@ function Sidebar() {
       aria-label="Primary"
     >
       <div className="flex h-16 items-center border-b border-border px-3 min-[1200px]:px-4">
-        <NavLink to="/" aria-label="AMASCA Console, overview" className="rounded-md">
+        <NavLink to="/" aria-label="AMASCA Console overview" className="rounded-md">
           <Wordmark />
         </NavLink>
       </div>
@@ -171,10 +172,10 @@ function ServiceStatus() {
     <button
       type="button"
       onClick={() => void pf.refetch()}
-      aria-label="Service status: click to check again"
       title={pf.data ? `Checked ${new Date(pf.data.checked_at).toLocaleTimeString()}; click to check again` : "Click to check again"}
       className="group flex items-center gap-1.5 rounded-md p-0.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
     >
+      <span className="sr-only">Service status (click to check again):</span>
       <ServiceChip name="Ollama" suffix={o?.model} check={o} pending={pf.isFetching} />
       <ServiceChip name="Docker" check={pf.data?.docker} pending={pf.isFetching} />
       <ServiceChip name="foundry" check={pf.data?.foundry} pending={pf.isFetching} />
@@ -266,7 +267,21 @@ function ApiOfflineBanner() {
   );
 }
 
-function TopBar({ onPalette }: { onPalette: () => void }) {
+function TourButton({ onStart }: { onStart: () => void }) {
+  return (
+    <button
+      type="button"
+      onClick={onStart}
+      title="Guided tour of the presenter path (arrow keys move, Esc exits)"
+      className="inline-flex h-9 items-center gap-1.5 rounded-md border border-border-strong px-2.5 text-sm font-medium text-fg-muted transition-colors hover:bg-surface-2 hover:text-fg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+    >
+      <Compass className="h-4 w-4" aria-hidden />
+      Tour
+    </button>
+  );
+}
+
+function TopBar({ onPalette, onTour }: { onPalette: () => void; onTour: () => void }) {
   const { pathname } = useLocation();
   const item = navForPath(pathname);
   const { subtitle, actions } = useTopBarContent();
@@ -286,6 +301,7 @@ function TopBar({ onPalette }: { onPalette: () => void }) {
       </div>
       <div className="flex shrink-0 items-center gap-4">
         {actions}
+        <TourButton onStart={onTour} />
         <PaletteButton onOpen={onPalette} />
         <ServiceStatus />
         <PresentationToggle />
@@ -299,6 +315,7 @@ function TopBar({ onPalette }: { onPalette: () => void }) {
 export function AppShell() {
   const presentation = usePresentation();
   const [paletteOpen, setPaletteOpen] = React.useState(false);
+  const [tourOpen, setTourOpen] = React.useState(false);
   React.useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if ((e.ctrlKey || e.metaKey) && !e.altKey && e.key.toLowerCase() === "k") {
@@ -320,12 +337,13 @@ export function AppShell() {
       </a>
       <Sidebar />
       <div className="pl-[72px] min-[1200px]:pl-sidebar">
-        <TopBar onPalette={() => setPaletteOpen(true)} />
+        <TopBar onPalette={() => setPaletteOpen(true)} onTour={() => setTourOpen(true)} />
         <ApiOfflineBanner />
         <main id="main" tabIndex={-1} className="mx-auto w-full max-w-[1600px] px-6 py-8 focus:outline-none min-[1200px]:px-8">
           <Outlet />
         </main>
       </div>
+      <Tour open={tourOpen} onClose={() => setTourOpen(false)} />
       <CommandPalette
         open={paletteOpen}
         onOpenChange={setPaletteOpen}

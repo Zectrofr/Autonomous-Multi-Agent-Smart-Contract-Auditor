@@ -2,8 +2,8 @@
 //   node e2e/smoke.mjs [run_id]   (console running at http://127.0.0.1:8765)
 import { chromium } from "playwright";
 const B = "http://127.0.0.1:8765";
-const R = process.argv[2] ?? "console-20261218-011557-sb-multiowned-fa";
-const pages = ["/", "/audit", `/audit?mode=replay`, "/dataset", "/models", "/verification", "/runs", `/runs/${R}`];
+const R = process.argv[2] ?? "console-20261218-061226-sb-multiowned-fa";
+const pages = ["/", "/audit", `/audit?mode=replay`, "/dataset", "/models", "/verification", "/runs", `/runs/${R}`, "/help"];
 const b = await chromium.launch();
 const p = await (await b.newContext({ viewport: { width: 1366, height: 768 } })).newPage();
 const errs = [];
