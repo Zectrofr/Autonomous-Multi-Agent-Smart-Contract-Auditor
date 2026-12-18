@@ -1,4 +1,4 @@
-import { BrainCircuit, GitCommitVertical, History, Layers, ScrollText, Tags } from "lucide-react";
+import { AlertTriangle, BrainCircuit, GitCommitVertical, History, Layers, ScrollText, Tags } from "lucide-react";
 import {
   About,
   DataTable,
@@ -11,6 +11,7 @@ import {
   SkeletonBlock,
   SourcesFootnote,
   StatusPill,
+  Term,
   type Column,
   WrapId,
   type IntervalDatum,
@@ -29,6 +30,8 @@ const POOL_LABEL: Record<string, string> = {
   validation: "Validation",
   solidifi_test: "SolidiFI test",
 };
+/** Pools containing SolidiFI injected-bug sources (PR-AUC there is inflated relative to curated test). */
+const INFLATED_POOLS = ["test", "solidifi_test"];
 const isBaseline = (arm: string) => arm.toLowerCase().includes("baseline");
 const poolLabel = (p: string) => POOL_LABEL[p] ?? p.replace(/_/g, " ");
 
@@ -68,8 +71,8 @@ function ModelsContent({ data }: { data: Models }) {
       <div className="flex items-start gap-3 rounded-card border border-border bg-surface-2/50 px-5 py-3 text-sm text-fg-muted">
         <BrainCircuit className="mt-0.5 h-4 w-4 shrink-0 text-fg-subtle" aria-hidden />
         <p>
-          PR-AUC is a model-score metric: it measures how well a model ranks findings against benchmark labels. It is
-          not a verdict on any contract.
+          <Term k="pr_auc">PR-AUC</Term> is a <Term k="model_score">model-score</Term> metric: it measures how well a
+          model ranks findings against benchmark labels. It is not a verdict on any contract.
         </p>
       </div>
       <CuratedPanel data={data} comparison={comparison} />
@@ -165,7 +168,13 @@ function CuratedPanel({ data, comparison }: { data: Models; comparison: Comparis
     <Panel
       title="Curated test pool: models against baselines"
       icon={BrainCircuit}
-      description="PR-AUC seed mean with 95% interval for C1 XGBoost and C2 GNN (registry, promoted models) and the severity and random baselines in the same setting."
+      description={
+        <>
+          PR-AUC seed mean with its 95% <Term k="family_ci">family bootstrap interval</Term> for C1 XGBoost and C2 GNN
+          (registry, promoted models) and the severity and random baselines in the same setting. Curated test (the
+          SmartBugs Curated sources of the test split) is the reference pool.
+        </>
+      }
       footer={<SourcesFootnote response={data} />}
     >
       {all.length === 0 ? (
@@ -200,6 +209,9 @@ function PoolsPanel({ data, comparison }: { data: Models; comparison: Comparison
     ...Array.from(new Set(comparison.map((c) => c.arm))).filter((a) => !ARM_ORDER.includes(a)),
   ];
   const pools = ["validation", "test", "curated_test"];
+  // Pools that hold SolidiFI (injected-bug) sources: "test" is the whole test split (SmartBugs Curated and
+  // SolidiFI sources, triage/p43_train.py pools()); "solidifi_test" is its SolidiFI part only.
+  const inflated = Array.from(new Set(comparison.map((c) => c.pool))).filter((p) => INFLATED_POOLS.includes(p));
   return (
     <Panel
       title="Validation against test, per arm"
@@ -207,6 +219,18 @@ function PoolsPanel({ data, comparison }: { data: Models; comparison: Comparison
       description="The same metric on each evaluation pool. Validation is used for promotion; test and curated test are reported only. A gap between validation and the test pools is visible here."
       footer={<SourcesFootnote response={data} />}
     >
+      {inflated.length ? (
+        <div className="mb-4 flex items-start gap-3 rounded-md border border-border-strong bg-surface-2/60 px-4 py-3 text-sm text-fg-muted">
+          <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-fg-subtle" aria-hidden />
+          <p className="measure">
+            <span className="font-semibold text-fg">Inflated pool{inflated.length > 1 ? "s" : ""}: </span>
+            {inflated.map((p) => (p === "test" ? "Test (the whole test split)" : poolLabel(p))).join(", ")} include{inflated.length > 1 ? "" : "s"} SolidiFI sources, whose bugs
+            are injected into otherwise unchanged contracts at annotated locations. Those findings are typically easier to
+            rank, so PR-AUC on {inflated.length > 1 ? "these pools" : "this pool"} is higher than on curated test and
+            overstates ranking quality on real contracts. Read curated test as the reference figure.
+          </p>
+        </div>
+      ) : null}
       {arms.length === 0 ? (
         <NotAvailable label="pool metrics not available" missing={data.missing} />
       ) : (
@@ -237,6 +261,7 @@ function PoolsPanel({ data, comparison }: { data: Models; comparison: Comparison
                           <>
                             {formatScore(rows[i]!.mean)}
                             <span className="ml-1 text-xs text-fg-subtle">n={rows[i]!.n_seeds ?? "?"}</span>
+                            {INFLATED_POOLS.includes(p) ? <span className="ml-1 text-xs text-fg-subtle">(inflated)</span> : null}
                           </>
                         ) : (
                           <NotAvailable />
@@ -370,7 +395,12 @@ function SnapshotPanel({ data }: { data: Models }) {
     <Panel
       title="Label snapshot in use"
       icon={Tags}
-      description="The label snapshot each promoted model was trained with, against the newest snapshot built."
+      description={
+        <>
+          The <Term k="label_snapshot">label snapshot</Term> each promoted model was trained with, against the newest
+          snapshot built.
+        </>
+      }
       footer={<SourcesFootnote sources={[...sourcePathsOf(data), ...(v.data ? sourcePathsOf(v.data).filter((p) => p.includes("labels")) : [])]} />}
     >
       <div className="flex flex-col gap-3">

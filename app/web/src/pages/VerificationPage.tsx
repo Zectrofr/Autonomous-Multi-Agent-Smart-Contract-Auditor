@@ -12,6 +12,7 @@ import {
   SkeletonBlock,
   SourcesFootnote,
   StatusPill,
+  Term,
   VerdictBadge,
   VerdictLegend,
   type Column,
@@ -30,6 +31,7 @@ import {
 } from "@/lib/api";
 import { formatDate, formatInt, formatPct, formatShare, isAvailable } from "@/lib/format";
 import { cn } from "@/lib/utils";
+import { useSearchParams } from "react-router-dom";
 
 type Obj = Record<string, unknown>;
 const isObj = (v: unknown): v is Obj => typeof v === "object" && v !== null && !Array.isArray(v);
@@ -52,7 +54,12 @@ export default function VerificationPage() {
     <>
       <PageHeader
         title="Verification"
-        description="Reference cases with their faulty / patched fixtures, label snapshots, and outcomes of generated recipes."
+        description={
+          <>
+            Reference cases with their <Term k="faulty_patched">faulty / patched fixtures</Term>,{" "}
+            <Term k="label_snapshot">label snapshots</Term>, and outcomes of generated recipes.
+          </>
+        }
       />
       {q.isPending ? (
         <div className="flex flex-col gap-6">
@@ -101,7 +108,11 @@ function VerificationContent({ data }: { data: Verification }) {
           label="Variants pinned"
           value={kp?.variants_pinned ?? null}
           unit={`of ${formatInt(kp?.variants_total ?? null)}`}
-          sub="Paired faulty / patched variants accepted and pinned"
+          sub={
+            <>
+              Paired faulty / patched <Term k="variant">variants</Term> accepted and pinned
+            </>
+          }
         />
       </KpiGrid>
 
@@ -245,8 +256,21 @@ function AutoCriteriaCell({ c }: { c: VerificationCase }) {
 }
 
 function CasesPanel({ data, cases, note }: { data: Verification; cases: VerificationCase[]; note: string | null }) {
-  const [query, setQuery] = React.useState("");
-  const [status, setStatus] = React.useState<string | null>(null);
+  const [params, setParams] = useSearchParams();
+  const query = params.get("q") ?? "";
+  const status = params.get("status");
+  const setParam = (key: string, value: string | null) =>
+    setParams(
+      (p) => {
+        const next = new URLSearchParams(p);
+        if (value) next.set(key, value);
+        else next.delete(key);
+        return next;
+      },
+      { replace: true },
+    );
+  const setQuery = (v: string) => setParam("q", v || null);
+  const setStatus = (v: string | null) => setParam("status", v);
   const statuses = Array.from(new Set(cases.map((c) => c.review_status ?? "unknown")));
   const filtered = cases.filter((c) => {
     if (status && (c.review_status ?? "unknown") !== status) return false;
@@ -336,7 +360,8 @@ function CasesPanel({ data, cases, note }: { data: Verification; cases: Verifica
       icon={ShieldCheck}
       description={
         <>
-          Outcomes of the reference trigger on each case's faulty and patched fixture, from the re-run{" "}
+          Outcomes of the <Term k="reference_trigger">reference trigger</Term> on each case's faulty and patched fixture,
+          from the re-run{" "}
           {rr?.run_id ? <span className="whitespace-nowrap font-mono text-fg">{rr.run_id}</span> : <NotAvailable label="re-run not available" />}.
         </>
       }
@@ -352,7 +377,8 @@ function CasesPanel({ data, cases, note }: { data: Verification; cases: Verifica
             The earlier outcomes, recorded by the case manifest run{" "}
             {cm?.run_id ? <span className="font-mono">{cm.run_id}</span> : "(not available)"}
             {cm?.written_at ? ` on ${formatDate(cm.written_at)}` : ""} before any review, are kept under "Earlier run (before review)"
-            in each row. An unreviewed recipe cannot confirm, so a faulty fixture can show UNCONFIRMED / EVIDENCE_INCOMPLETE there.
+            in each row. An unreviewed recipe cannot confirm, so a faulty fixture can show{" "}
+            <Term k="UNCONFIRMED">UNCONFIRMED</Term> / EVIDENCE_INCOMPLETE there.
           </p>
           <p>The review status comes from case.json and is never set from this console.</p>
         </>
@@ -434,7 +460,14 @@ function SnapshotsPanel({ data }: { data: Verification }) {
     <Panel
       title="Label snapshots"
       icon={Tags}
-      description="Verifier labels frozen per version. UNLABELED means no reviewed label exists (not tested, not testable, failed or no violation established): it is unknown, not negative."
+      description={
+        <>
+          Verifier labels frozen per version. POSITIVE comes from a <Term k="CONFIRMED">CONFIRMED</Term> attempt;
+          NEGATIVE_SCOPE from a reviewed <Term k="VERIFIED_NEGATIVE_SCOPE">VERIFIED_NEGATIVE_SCOPE</Term> outcome for one
+          property and scope. UNLABELED means no reviewed label exists (not tested, not testable, failed or no violation
+          established): it is unknown, not negative.
+        </>
+      }
       footer={<SourcesFootnote sources={(data.sources ?? []).filter((s): s is string => typeof s === "string" && s.includes("labels"))} />}
     >
       {snaps.length === 0 ? (

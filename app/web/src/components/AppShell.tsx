@@ -1,12 +1,13 @@
 import * as React from "react";
 import { NavLink, Outlet, useLocation } from "react-router-dom";
-import { GitCommitHorizontal, Presentation, ShieldCheck } from "lucide-react";
+import { Command as CommandIcon, GitCommitHorizontal, Presentation, RotateCw, ShieldCheck, TriangleAlert } from "lucide-react";
 import { usePreflight, useHealth, type ServiceCheck } from "@/lib/api";
 import { NAV, navForPath } from "@/nav";
 import { cn } from "@/lib/utils";
 import { SimpleTooltip } from "@/components/ui/tooltip";
 import { useTopBarContent } from "./topbar";
 import { HashChip } from "./HashChip";
+import { CommandPalette } from "./CommandPalette";
 
 function Wordmark() {
   return (
@@ -209,8 +210,10 @@ function usePresentation(): [boolean, (on: boolean) => void] {
   return [on, set];
 }
 
+const PresentationContext = React.createContext<[boolean, (on: boolean) => void]>([false, () => {}]);
+
 function PresentationToggle() {
-  const [on, set] = usePresentation();
+  const [on, set] = React.useContext(PresentationContext);
   return (
     <button
       type="button"
@@ -228,7 +231,42 @@ function PresentationToggle() {
   );
 }
 
-function TopBar() {
+function PaletteButton({ onOpen }: { onOpen: () => void }) {
+  return (
+    <button
+      type="button"
+      onClick={onOpen}
+      aria-label="Open the command palette (Ctrl+K)"
+      title="Command palette (Ctrl+K)"
+      className="inline-flex h-9 items-center gap-1.5 rounded-md border border-border-strong px-2.5 text-xs font-medium text-fg-muted transition-colors hover:bg-surface-2 hover:text-fg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+    >
+      <CommandIcon className="h-4 w-4" aria-hidden />
+      <span className="hidden font-mono 2xl:inline">Ctrl K</span>
+    </button>
+  );
+}
+
+/** Global notice when /api/health does not answer: every figure on the page depends on the API. */
+function ApiOfflineBanner() {
+  const health = useHealth({ retry: 1, refetchInterval: (q) => (q.state.status === "error" ? 10_000 : 60_000) });
+  if (!health.isError) return null;
+  return (
+    <div role="alert" className="flex flex-wrap items-center gap-3 border-b border-dashed border-unknown/60 bg-unknown/5 px-6 py-2 text-sm text-unknown-fg min-[1200px]:px-8">
+      <TriangleAlert className="h-4 w-4 shrink-0" aria-hidden />
+      <span>The console API is not answering. Figures cannot be loaded; nothing shown is a result. Checking again every 10 s.</span>
+      <button
+        type="button"
+        onClick={() => void health.refetch()}
+        className="inline-flex items-center gap-1 rounded-md border border-unknown/60 px-2 py-0.5 text-xs font-semibold hover:bg-unknown/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+      >
+        <RotateCw className={cn("h-3.5 w-3.5", health.isFetching && "animate-spin motion-reduce:animate-none")} aria-hidden />
+        Retry now
+      </button>
+    </div>
+  );
+}
+
+function TopBar({ onPalette }: { onPalette: () => void }) {
   const { pathname } = useLocation();
   const item = navForPath(pathname);
   const { subtitle, actions } = useTopBarContent();
@@ -248,6 +286,7 @@ function TopBar() {
       </div>
       <div className="flex shrink-0 items-center gap-4">
         {actions}
+        <PaletteButton onOpen={onPalette} />
         <ServiceStatus />
         <PresentationToggle />
         <RepoHead />
@@ -258,7 +297,20 @@ function TopBar() {
 
 /** Layout route: sidebar + top bar + scrollable content. */
 export function AppShell() {
+  const presentation = usePresentation();
+  const [paletteOpen, setPaletteOpen] = React.useState(false);
+  React.useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if ((e.ctrlKey || e.metaKey) && !e.altKey && e.key.toLowerCase() === "k") {
+        e.preventDefault();
+        setPaletteOpen((o) => !o);
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, []);
   return (
+    <PresentationContext.Provider value={presentation}>
     <div className="min-h-screen bg-bg">
       <a
         href="#main"
@@ -268,11 +320,19 @@ export function AppShell() {
       </a>
       <Sidebar />
       <div className="pl-[72px] min-[1200px]:pl-sidebar">
-        <TopBar />
+        <TopBar onPalette={() => setPaletteOpen(true)} />
+        <ApiOfflineBanner />
         <main id="main" tabIndex={-1} className="mx-auto w-full max-w-[1600px] px-6 py-8 focus:outline-none min-[1200px]:px-8">
           <Outlet />
         </main>
       </div>
+      <CommandPalette
+        open={paletteOpen}
+        onOpenChange={setPaletteOpen}
+        presentation={presentation[0]}
+        onTogglePresentation={() => presentation[1](!presentation[0])}
+      />
     </div>
+    </PresentationContext.Provider>
   );
 }

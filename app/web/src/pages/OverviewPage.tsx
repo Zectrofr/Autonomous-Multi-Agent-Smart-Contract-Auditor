@@ -32,6 +32,7 @@ import {
   VerdictBadge,
   useTopBar,
   RunIdChip,
+  Term,
   WrapId,
 } from "@/components";
 import { Button } from "@/components/ui/button";
@@ -67,7 +68,11 @@ function Hero({ replayRunId }: { replayRunId: string | undefined }) {
           </motion.h1>
           <p className="text-xl leading-8 text-fg-muted">
             Autonomous multi-agent smart contract auditor: <span className="text-fg">scan</span>,{" "}
-            <span className="text-fg">rank</span>, generate a <span className="text-fg">check sequence</span>,{" "}
+            <span className="text-fg">rank</span>, generate a{" "}
+            <Term k="check_sequence" className="text-fg">
+              check sequence
+            </Term>
+            ,{" "}
             <span className="text-fg">verify by fresh replay</span>, <span className="text-fg">record</span>,{" "}
             <span className="text-fg">learn</span>.
           </p>
@@ -212,7 +217,11 @@ export default function OverviewPage() {
     {
       id: "rank",
       title: "Rank",
-      caption: "A trained model orders findings by score (a prediction, not a verdict).",
+      caption: (
+        <>
+          A trained model orders findings by <Term k="model_score">score</Term> (a prediction, not a verdict).
+        </>
+      ),
       icon: ListOrdered,
       value: c1?.model_id ? "C1 XGBoost (promoted)" : null,
       valueLabel: c1?.model_id ? "ranking model" : "promoted model: not available",
@@ -232,7 +241,12 @@ export default function OverviewPage() {
     {
       id: "verify",
       title: "Verify",
-      caption: "Independent oracle plus two fresh replays decide CONFIRMED.",
+      caption: (
+        <>
+          Independent oracle plus two fresh replays with matching <Term k="replay_digest">digests</Term> decide{" "}
+          <Term k="CONFIRMED">CONFIRMED</Term>.
+        </>
+      ),
       icon: ShieldCheck,
       value: isAvailable(k?.validated_cases) ? `${formatInt(k!.validated_cases)} of ${formatInt(k?.cases_total)}` : null,
       valueLabel: isAvailable(k?.validated_cases) ? "verification cases validated" : "validated cases: not available",
@@ -241,7 +255,12 @@ export default function OverviewPage() {
     {
       id: "registry",
       title: "Registry",
-      caption: "Evidence manifests are hashed and committed on chain, then re-verified.",
+      caption: (
+        <>
+          Evidence manifests are hashed and committed as <Term k="registry_record">registry records</Term>, then
+          re-verified.
+        </>
+      ),
       icon: Stamp,
       value: lr ? (lr.registry.ok === true ? "verified: yes" : lr.registry.ok === false ? "verified: no" : "verified: unknown") : null,
       valueLabel: lr
@@ -253,7 +272,11 @@ export default function OverviewPage() {
     {
       id: "learn",
       title: "Learn",
-      caption: "Verifier outcomes become labels in a versioned snapshot for retraining.",
+      caption: (
+        <>
+          Verifier outcomes become labels in a versioned <Term k="label_snapshot">label snapshot</Term> for retraining.
+        </>
+      ),
       icon: GraduationCap,
       value: k?.latest_snapshot ? `snapshot ${k.latest_snapshot}` : null,
       valueLabel: isAvailable(k?.verifier_positives)
@@ -426,7 +449,15 @@ function PromotedCard({
       emphasis={emphasis}
       sub={
         <div className="flex min-w-0 flex-col">
-          <span className="tabular">95% CI {formatInterval(p?.curated_pr_auc?.ci95 ?? null)}</span>
+          <span className="tabular">
+            {emphasis ? (
+              <>
+                <Term k="pr_auc">PR-AUC</Term> <Term k="family_ci">95% CI</Term>
+              </>
+            ) : (
+              "PR-AUC 95% CI"
+            )}{" "}
+            {formatInterval(p?.curated_pr_auc?.ci95 ?? null)}</span>
           <span className="truncate font-mono text-xs text-fg-subtle" title={p?.model_id ?? undefined}>
             {p?.model_id ?? `${kind} model id not available`}
           </span>

@@ -11,7 +11,7 @@ const enc = encodeURIComponent;
 /* useEventStream                                                      */
 /* ------------------------------------------------------------------ */
 
-export type StreamStatus = "idle" | "connecting" | "open" | "done" | "error";
+export type StreamStatus = "idle" | "connecting" | "open" | "reconnecting" | "done" | "error";
 
 export interface EventStreamState {
   events: ConsoleEvent[];
@@ -20,20 +20,42 @@ export interface EventStreamState {
   error: string | null;
   /** The `done` event when it arrived. */
   done: Extract<ConsoleEvent, { type: "done" }> | null;
+  /** Number of times the connection dropped before `done` and the browser reconnected. */
+  reconnects: number;
   /** Close the connection early. */
   close: () => void;
 }
 
 /**
+ * Identity of an event for de-duplication. The server re-sends the whole events file from the start on
+ * every new connection, so after a reconnect the already-seen events arrive again with the same fields.
+ */
+export function eventKey(e: ConsoleEvent): string {
+  const r = e as unknown as Record<string, unknown>;
+  return [
+    e.type,
+    r.stage ?? "",
+    r.status ?? "",
+    r.offset_ms ?? "",
+    r.attempt_id ?? "",
+    r.update === true ? "u" : "",
+    e.t ?? "",
+    r.message ?? "",
+  ].join("|");
+}
+
+/**
  * Subscribe to GET /api/audit/{runId}/events. Pass undefined to stay idle.
- * The connection closes itself after the `done` event. A dropped connection before
- * `done` is reported as status "error"; it is never interpreted as a run result.
+ * The connection closes itself after the `done` event. EventSource reconnects on its own after a drop;
+ * while it does, the status is "reconnecting" and the replayed events are de-duplicated (catch-up).
+ * A connection the browser gives up on before `done` is status "error"; it is never read as a run result.
  */
 export function useEventStream(runId: string | undefined | null): EventStreamState {
   const [events, setEvents] = useState<ConsoleEvent[]>([]);
   const [status, setStatus] = useState<StreamStatus>("idle");
   const [error, setError] = useState<string | null>(null);
   const [done, setDone] = useState<EventStreamState["done"]>(null);
+  const [reconnects, setReconnects] = useState(0);
   const esRef = useRef<EventSource | null>(null);
 
   const close = useCallback(() => {
@@ -45,6 +67,7 @@ export function useEventStream(runId: string | undefined | null): EventStreamSta
     setEvents([]);
     setError(null);
     setDone(null);
+    setReconnects(0);
     if (!runId) {
       setStatus("idle");
       return;
@@ -53,8 +76,13 @@ export function useEventStream(runId: string | undefined | null): EventStreamSta
     const es = new EventSource(`/api/audit/${enc(runId)}/events`);
     esRef.current = es;
     let finished = false;
+    let wasOpen = false;
+    const seen = new Set<string>();
 
-    es.onopen = () => setStatus((s) => (s === "done" ? s : "open"));
+    es.onopen = () => {
+      wasOpen = true;
+      setStatus((s) => (s === "done" ? s : "open"));
+    };
     es.onmessage = (msg) => {
       let ev: ConsoleEvent;
       try {
@@ -62,6 +90,9 @@ export function useEventStream(runId: string | undefined | null): EventStreamSta
       } catch {
         return;
       }
+      const key = eventKey(ev);
+      if (seen.has(key)) return;
+      seen.add(key);
       setEvents((prev) => [...prev, ev]);
       if (ev.type === "error") setError(ev.message);
       if (ev.type === "done") {
@@ -77,8 +108,12 @@ export function useEventStream(runId: string | undefined | null): EventStreamSta
       if (es.readyState === EventSource.CLOSED) {
         setStatus("error");
         setError((e) => e ?? "The event stream closed before the run reported completion.");
+      } else if (wasOpen) {
+        wasOpen = false;
+        setReconnects((n) => n + 1);
+        setStatus("reconnecting");
       } else {
-        setStatus("connecting");
+        setStatus((s) => (s === "reconnecting" ? s : "connecting"));
       }
     };
     return () => {
@@ -87,7 +122,7 @@ export function useEventStream(runId: string | undefined | null): EventStreamSta
     };
   }, [runId]);
 
-  return { events, status, error, done, close };
+  return { events, status, error, done, reconnects, close };
 }
 
 /* ------------------------------------------------------------------ */

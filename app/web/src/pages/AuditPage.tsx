@@ -38,6 +38,7 @@ import {
   useReplay,
   useReplayPlayer,
   useRuns,
+  useStageEstimates,
   useStartAudit,
   type AuditRequest,
   type AuditStarted,
@@ -49,6 +50,9 @@ import {
 import { formatBytes, formatDate, formatInt, formatMs } from "@/lib/format";
 import { foldEvents, modelChoicesOf, defaultReplayRun, earlierRunNote, rerunLine } from "@/lib/run";
 import { cn } from "@/lib/utils";
+import { ContractSummary, SourceIssues } from "@/components/audit/ContractSummary";
+import { PreflightGate, preflightBlocks } from "@/components/audit/PreflightGate";
+import { checkSource, MAX_SOURCE_BYTES } from "@/components/audit/validation";
 
 type Mode = "audit" | "replay";
 
@@ -168,14 +172,13 @@ function AuditInput({
   busy,
   onReplay,
 }: {
-  onStarted: (r: AuditStarted) => void;
+  onStarted: (r: AuditStarted, req: AuditRequest) => void;
   busy: boolean;
   onReplay: (runId: string | null) => void;
 }) {
   const demos = useDemoContracts();
   const avail = useAvailableModels();
   const start = useStartAudit();
-  const preflight = usePreflight();
   const models = modelChoicesOf(avail.data);
   const [s, setS] = React.useState<InputState>({
     tab: "demo",
@@ -205,15 +208,39 @@ function AuditInput({
     }));
   }, [avail.data]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  // Service checks for the chosen model (Ollama must list it); ok === null is "not checked" and never blocks.
+  const preflight = usePreflight(s.provider === "ollama" && s.model ? s.model : undefined);
+  const blocks = preflightBlocks(preflight.data, s.provider);
   const providerModels = models.choices.filter((c) => c.provider === s.provider);
   const topK = Number(s.topK);
   const topKValid = Number.isInteger(topK) && topK >= 1 && topK <= 50;
-  const sourceReady =
-    s.tab === "demo" ? !!s.demoId : s.tab === "file" ? !!s.file : s.pasteText.trim().length > 0 && /\.sol$/i.test(s.pasteName);
+  // Inline checks before any request: .sol name, at most 200 KB, not empty; the detected pragma is shown.
+  const fileCheck = s.file ? checkSource(s.file.name, s.file.text, s.file.bytes) : null;
+  const pasteCheck = s.pasteText.length > 0 ? checkSource(s.pasteName, s.pasteText) : null;
+  const srcCheck = s.tab === "file" ? fileCheck : s.tab === "paste" ? pasteCheck : null;
+  const demo = demos.data?.find((d) => d.id === s.demoId) ?? null;
+  const sourceReady = s.tab === "demo" ? !!demo : !!srcCheck && srcCheck.errors.length === 0;
   // 409 from POST /api/audit, or a run this server reports as active: one real run at a time.
   const conflict = start.error instanceof ApiError && start.error.status === 409 ? apiErrorBody<{ active_run_id?: string }>(start.error) : null;
   const activeRunId = conflict?.active_run_id ?? preflight.data?.active_run_id ?? null;
-  const canRun = sourceReady && topKValid && !!s.provider && !busy && !start.isPending && !activeRunId;
+  const canRun = sourceReady && topKValid && !!s.provider && !busy && !start.isPending && !activeRunId && blocks.length === 0;
+  const disabledReason = busy || start.isPending || activeRunId
+    ? null
+    : blocks.length
+    ? "Run is disabled until the services below are available."
+    : !sourceReady
+    ? s.tab === "demo"
+      ? "Choose a demo contract."
+      : srcCheck
+      ? "Fix the problems with the source above."
+      : s.tab === "file"
+      ? "Drop or choose a .sol file."
+      : "Paste the Solidity source."
+    : !topKValid
+    ? "Top-k must be a whole number from 1 to 50."
+    : !s.provider
+    ? "Choose a provider."
+    : null;
 
   const run = () => {
     const req: AuditRequest = { top_k: topK, provider: s.provider, model: s.model };
@@ -225,7 +252,7 @@ function AuditInput({
       req.source_text = s.pasteText;
       req.filename = s.pasteName;
     }
-    start.mutate(req, { onSuccess: (r) => onStarted(r) });
+    start.mutate(req, { onSuccess: (r) => onStarted(r, req) });
   };
 
   // 503 from POST /api/audit: a service the real pipeline needs (Ollama, Docker) is not available.
@@ -280,13 +307,14 @@ function AuditInput({
           <DropZone
             value={s.file}
             onFile={async (f) => {
-              const text = await f.text();
+              // Far over the limit: do not read it; the size check rejects it anyway.
+              const text = f.size <= MAX_SOURCE_BYTES * 8 ? await f.text() : "";
               set({ file: { name: f.name, text, bytes: f.size } });
             }}
           />
-          {s.file && !/\.sol$/i.test(s.file.name) ? (
-            <p className="mt-2 text-sm text-unknown-fg">Only .sol files are accepted.</p>
-          ) : null}
+          <div className="mt-2">
+            <SourceIssues check={fileCheck} />
+          </div>
         </TabsContent>
         <TabsContent value="paste" className="flex flex-col gap-2">
           <label className="flex flex-col gap-1 text-sm text-fg-muted">
@@ -304,6 +332,7 @@ function AuditInput({
               className="font-mono text-sm"
             />
           </label>
+          <SourceIssues check={pasteCheck} />
         </TabsContent>
         <TabsContent value="demo">
           {demos.isPending ? (
@@ -317,6 +346,14 @@ function AuditInput({
           )}
         </TabsContent>
       </Tabs>
+
+      {s.tab === "demo" ? (
+        demo ? <ContractSummary kind="demo" demo={demo} /> : null
+      ) : srcCheck ? (
+        <ContractSummary kind="source" name={s.tab === "file" ? s.file?.name ?? "" : s.pasteName} check={srcCheck} />
+      ) : (
+        <ContractSummary kind="none" reason={s.tab === "file" ? "No file chosen yet." : "No source pasted yet."} />
+      )}
 
       <div className="grid grid-cols-[96px_minmax(0,1fr)] gap-3 2xl:grid-cols-[88px_minmax(0,0.8fr)_minmax(0,1.7fr)]">
         <label className="flex flex-col gap-1 text-sm text-fg-muted">
@@ -379,6 +416,12 @@ function AuditInput({
           {start.isPending ? <Loader2 className="animate-spin" aria-hidden /> : <ScanSearch aria-hidden />}
           {busy ? "A run is in progress" : "Run audit"}
         </Button>
+        {disabledReason ? (
+          <p className="text-sm text-fg-subtle" data-testid="run-disabled-reason">
+            {disabledReason}
+          </p>
+        ) : null}
+        <PreflightGate blocks={blocks} onReplay={() => onReplay(null)} />
         <p className="help-text measure text-sm text-fg-muted">
           Starts the real pipeline on this machine (scanner, ranking model, generation model, verifier). A run can take several minutes.
         </p>
@@ -540,11 +583,15 @@ function ProgressColumn({
   folded,
   elapsedMs,
   streamNote,
+  model,
 }: {
   folded: ReturnType<typeof foldEvents>;
   elapsedMs: number;
   streamNote?: React.ReactNode;
+  /** The run's generation model: expected stage times come from past console runs with it. */
+  model: string | null;
 }) {
+  const estimates = useStageEstimates(model, { enabled: !!model });
   return (
     <Panel
       title="Stage timeline"
@@ -553,7 +600,7 @@ function ProgressColumn({
       actions={<ElapsedClock ms={elapsedMs} />}
     >
       {streamNote}
-      <StageTimeline folded={folded} elapsedMs={elapsedMs} />
+      <StageTimeline folded={folded} elapsedMs={elapsedMs} estimates={estimates.data ?? null} />
       {folded.errors.length ? (
         <div role="alert" className="mt-3 rounded-md border border-dashed border-unknown/70 bg-unknown/5 px-3 py-2 text-sm text-unknown-fg">
           {folded.errors.map((e, i) => (
@@ -588,16 +635,18 @@ function LiveRun({
   stub,
   stream,
   folded,
+  model,
   onReset,
 }: {
   runId: string;
   stub: boolean;
   stream: EventStreamState;
   folded: ReturnType<typeof foldEvents>;
+  model: string | null;
   onReset: () => void;
 }) {
   const [startWall] = React.useState(() => Date.now());
-  const running = stream.status === "connecting" || stream.status === "open";
+  const running = stream.status === "connecting" || stream.status === "open" || stream.status === "reconnecting";
   const clock = useClock(running, startWall);
   const [frozen, setFrozen] = React.useState<number | null>(null);
   React.useEffect(() => {
@@ -613,6 +662,11 @@ function LiveRun({
       Run cancelled from the console. {folded.cancelled.unfinished.length ? `Not finished: ${folded.cancelled.unfinished.join(", ")}. ` : ""}
       Their outcome is unknown.
     </div>
+  ) : stream.status === "reconnecting" ? (
+    <div role="status" className="mb-4 flex items-center gap-2 rounded-md border border-dashed border-unknown/70 bg-unknown/5 px-3 py-2 text-sm text-unknown-fg" data-testid="stream-reconnecting">
+      <Loader2 className="h-4 w-4 animate-spin motion-reduce:animate-none" aria-hidden />
+      Connection to the run lost: reconnecting… Stages shown are the last received; missed events are caught up on reconnect.
+    </div>
   ) :
     stream.status === "error" ? (
       <div role="alert" className="mb-4 rounded-md border border-dashed border-unknown/70 bg-unknown/5 px-3 py-2 text-sm text-unknown-fg">
@@ -625,7 +679,7 @@ function LiveRun({
       <div className="flex flex-wrap items-center justify-between gap-3 rounded-card border border-border bg-surface px-5 py-3">
         <div className="flex min-w-0 items-center gap-3">
           <span className={cn("h-2.5 w-2.5 shrink-0 rounded-full", running ? "animate-pulse bg-accent" : stream.status === "done" && !folded.cancelled ? "bg-accent" : "bg-unknown")} aria-hidden />
-          <span className="text-sm text-fg-muted">{running ? "Live run" : folded.cancelled ? "Run cancelled" : stream.status === "done" ? "Run finished" : "Stream ended"}</span>
+          <span className="text-sm text-fg-muted">{stream.status === "reconnecting" ? "Reconnecting…" : running ? "Live run" : folded.cancelled ? "Run cancelled" : stream.status === "done" ? "Run finished" : "Stream ended"}</span>
           <span className="truncate font-mono text-sm text-fg" title={runId}>
             {runId}
           </span>
@@ -677,7 +731,7 @@ function LiveRun({
       ) : cancel.data && !cancel.data.cancelled ? (
         <p role="status" className="text-sm text-fg-muted">Not cancelled: {cancel.data.reason}</p>
       ) : null}
-      <ProgressColumn folded={folded} elapsedMs={elapsed} streamNote={note} />
+      <ProgressColumn folded={folded} elapsedMs={elapsed} streamNote={note} model={model} />
     </>
   );
 }
@@ -708,6 +762,7 @@ export default function AuditPage() {
   const player = useReplayPlayer(replay.data?.events, { autoPlay: true });
   const replayFolded = React.useMemo(() => foldEvents(player.visible), [player.visible]);
   const replaySummary = runs.data?.find((r) => r.run_id === replayId);
+  const avail = useAvailableModels();
 
   // Live
   const liveStream = useEventStream(liveId);
@@ -715,9 +770,18 @@ export default function AuditPage() {
   const liveFinished = liveStream.status === "done";
   const liveExit = liveStream.done?.exit_code ?? null;
   // Stub flag: from the start response, else from the run's console-request.json (runs list).
-  const [started, setStarted] = React.useState<AuditStarted | null>(null);
+  const [started, setStarted] = React.useState<{ res: AuditStarted; req: AuditRequest } | null>(null);
+  const liveSummary = runs.data?.find((r) => r.run_id === liveId);
+  // The run's model: the one sent in the request, else the run's record, else the pipeline default for its provider.
+  const liveModel =
+    (started?.res.run_id === liveId ? started?.req.model || null : null) ??
+    liveSummary?.model ??
+    (() => {
+      const provider = (started?.res.run_id === liveId ? started?.req.provider : null) ?? liveSummary?.provider ?? avail.data?.default_provider ?? null;
+      return provider ? avail.data?.default_models?.[provider] ?? null : null;
+    })();
   const liveStub =
-    (started?.run_id === liveId ? started?.stub : undefined) ?? runs.data?.find((r) => r.run_id === liveId)?.stub ?? false;
+    (started?.res.run_id === liveId ? started?.res.stub : undefined) ?? liveSummary?.stub ?? false;
 
   return (
     <>
@@ -752,9 +816,9 @@ export default function AuditPage() {
             {mode === "audit" ? (
               <Panel title="Contract" icon={ScanSearch} description="Choose the source and the run options.">
                 <AuditInput
-                  busy={!!liveId && (liveStream.status === "open" || liveStream.status === "connecting")}
-                  onStarted={(r) => {
-                    setStarted(r);
+                  busy={!!liveId && (liveStream.status === "open" || liveStream.status === "connecting" || liveStream.status === "reconnecting")}
+                  onStarted={(r, req) => {
+                    setStarted({ res: r, req });
                     setParams(new URLSearchParams({ run: r.run_id }), { replace: false });
                   }}
                   onReplay={(id) => setParams(new URLSearchParams(id ? { replay: id } : { mode: "replay" }), { replace: false })}
@@ -819,10 +883,10 @@ export default function AuditPage() {
               replay.isPending && replayId ? (
                 <SkeletonBlock height={520} />
               ) : (
-                <ProgressColumn folded={replayFolded} elapsedMs={player.elapsedMs} />
+                <ProgressColumn folded={replayFolded} elapsedMs={player.elapsedMs} model={replaySummary?.model ?? null} />
               )
             ) : liveId ? (
-              <LiveRun key={liveId} runId={liveId} stub={liveStub === true} stream={liveStream} folded={liveFolded} onReset={() => setParams(new URLSearchParams(), { replace: false })} />
+              <LiveRun key={liveId} runId={liveId} stub={liveStub === true} stream={liveStream} folded={liveFolded} model={liveModel} onReset={() => setParams(new URLSearchParams(), { replace: false })} />
             ) : (
               <Panel title="Stage timeline" icon={ListChecks}>
                 <EmptyState
