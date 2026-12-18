@@ -169,7 +169,7 @@ const SHOTS = [
     url: `/audit?replay=${encodeURIComponent(RUN)}`,
     prep: skipReplayToEnd,
     settle: 1800,
-    scrollTo: () => document.evaluate("//*[contains(text(),'What this result means')]", document, null, 9, null).singleNodeValue,
+    scrollTo: '[data-testid="result-meaning"]',
     noFull: true,
   },
   { id: "06-dataset", url: "/dataset" },
@@ -298,6 +298,8 @@ for (const vp of VIEWPORTS) {
               if (r.top < 200 && r.height < 300 && r.width > 300) cover = Math.max(cover, r.bottom);
             }
             window.scrollTo(0, Math.max(0, el.getBoundingClientRect().top + window.scrollY - cover - 16));
+            // the page's own scroll offset (scroll-padding-top, set by sticky bars) must give the same landing spot
+            el.scrollIntoView({ block: "start" });
           }
         }, typeof sel === "function" ? `(${sel.toString()})` : sel);
       }

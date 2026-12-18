@@ -9,24 +9,24 @@ export interface GlossaryEntry {
 
 export const GLOSSARY = {
   CONFIRMED: {
-    term: "CONFIRMED",
+    term: "Confirmed",
     definition:
-      "The independent oracle found a property violation and two fresh replays reproduced it with matching digests. Reason code PROPERTY_VIOLATION_REPLAYED.",
+      "The independent oracle found a property violation and two fresh replays reproduced it with matching digests. Recorded as CONFIRMED / PROPERTY_VIOLATION_REPLAYED.",
   },
   UNCONFIRMED: {
-    term: "UNCONFIRMED",
+    term: "No violation established",
     definition:
-      "No violation was established within the budget (or the evidence was incomplete or contradictory). It is not a claim that the code is safe.",
+      "No violation was established within the budget (or the evidence was incomplete or contradictory). It is not a claim that the code is safe. Recorded as UNCONFIRMED.",
   },
   VERIFIED_NEGATIVE_SCOPE: {
-    term: "VERIFIED_NEGATIVE_SCOPE",
+    term: "Verified negative (scoped)",
     definition:
-      "A reviewed negative for one stated property and scope only. It says nothing about other properties or the contract as a whole.",
+      "A reviewed negative for one stated property and scope only. It says nothing about other properties or the contract as a whole. Recorded as VERIFIED_NEGATIVE_SCOPE.",
   },
   no_verdict: {
-    term: "No verdict (unknown)",
+    term: "Not tested (unknown)",
     definition:
-      "Not tested, not testable, timed out or failed. The outcome is unknown; it is never counted as negative or safe.",
+      "Not tested, not testable, timed out or failed. No verdict is recorded, so the outcome is unknown; it is never counted as negative or safe.",
   },
   pr_auc: {
     term: "PR-AUC",

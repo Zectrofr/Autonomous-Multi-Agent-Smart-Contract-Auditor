@@ -68,7 +68,7 @@ const NODES: PipelineNode[] = [
     caption: (
       <>
         An independent oracle and two fresh replays with matching <Term k="replay_digest">digests</Term> decide{" "}
-        <Term k="CONFIRMED">CONFIRMED</Term>.
+        <Term k="CONFIRMED">Confirmed</Term>.
       </>
     ),
     icon: ShieldCheck,
@@ -101,11 +101,11 @@ const NODES: PipelineNode[] = [
 const SHOWS: React.ReactNode[] = [
   "Figures read from the recorded artifacts and corpus files, with the files behind each block listed under Sources.",
   <>
-    Per finding, the recorded outcome: <Term k="CONFIRMED">CONFIRMED</Term>, <Term k="UNCONFIRMED">UNCONFIRMED</Term>,{" "}
-    <Term k="VERIFIED_NEGATIVE_SCOPE">VERIFIED_NEGATIVE_SCOPE</Term> or no verdict (unknown).
+    Per finding, the recorded outcome: <Term k="CONFIRMED">Confirmed</Term>, <Term k="UNCONFIRMED">No violation established</Term>,{" "}
+    <Term k="VERIFIED_NEGATIVE_SCOPE">Verified negative (scoped)</Term> or <Term k="no_verdict">Not tested (unknown)</Term>.
   </>,
   <>
-    The evidence behind a CONFIRMED finding: the check sequence, both replay digests, the evidence manifest and its{" "}
+    The evidence behind a confirmed finding: the check sequence, both replay digests, the evidence manifest and its{" "}
     <Term k="registry_record">registry record</Term>.
   </>,
   <>
@@ -122,8 +122,8 @@ const NOT_CLAIMED: React.ReactNode[] = [
   "No safety claim. Nothing here says a contract is safe, secure or free of defects.",
   "Model scores rank findings for testing; they do not verify anything and are not a probability of a defect.",
   "Unknown is not negative: not tested, not testable, timed out, failed or no result is never counted as a negative or a pass.",
-  "UNCONFIRMED is not safe: it means no violation was established within the budget.",
-  "VERIFIED_NEGATIVE_SCOPE covers one stated property and scope, not the contract as a whole.",
+  "No violation established is not safe: nothing was established within the budget.",
+  "Verified negative (scoped) covers one stated property and scope, not the contract as a whole.",
   "A scanner finding is a warning, not a result, until the verifier confirms it.",
 ];
 

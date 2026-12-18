@@ -1,10 +1,12 @@
 import type * as React from "react";
 import { NotAvailable } from "@/components";
 import { cn } from "@/lib/utils";
+import { stepSender } from "@/lib/checkSequence";
+import { EthAmount, Placeholder } from "./SequenceParts";
 
 type Obj = Record<string, unknown>;
 const isObj = (v: unknown): v is Obj => typeof v === "object" && v !== null && !Array.isArray(v);
-const KNOWN = new Set(["op", "to", "function", "args", "value_wei", "source", "contract", "from", "sender", "actor"]);
+const KNOWN = new Set(["op", "to", "function", "args", "value_wei", "source", "contract", "from", "sender", "actor", "caller"]);
 
 function text(v: unknown): string | null {
   if (typeof v === "string" && v.length) return v;
@@ -12,22 +14,9 @@ function text(v: unknown): string | null {
   return null;
 }
 
-/** An argument; `$name` placeholders (resolved by the verifier at run time) are shown as chips. */
+/** An argument; `$name` placeholders (resolved by the verifier at run time) are shown in words. */
 function Arg({ v }: { v: unknown }) {
-  if (typeof v === "string" && v.startsWith("$")) {
-    const isActor = v === "$actor";
-    return (
-      <span
-        title={isActor ? "actor placeholder, resolved by the verifier at run time" : "placeholder, resolved by the verifier at run time"}
-        className={cn(
-          "inline-flex items-center rounded-sm border px-1.5 font-mono text-xs leading-5",
-          isActor ? "border-accent/50 bg-accent/10 text-accent" : "border-border-strong bg-surface-2 text-fg-muted",
-        )}
-      >
-        {v}
-      </span>
-    );
-  }
+  if (typeof v === "string" && v.startsWith("$")) return <Placeholder v={v} />;
   return <code className="break-all font-mono text-xs text-fg-muted">{JSON.stringify(v)}</code>;
 }
 
@@ -49,7 +38,8 @@ function Args({ args }: { args: unknown }) {
 }
 
 /**
- * The proposed check sequence as a numbered step timeline: actor (sender) / call / value per step.
+ * The proposed check sequence as a numbered step timeline: call / arguments / value per step. A sender is shown
+ * per step only when the step records one; otherwise the sequence's summary line states the default actor once.
  * Only recorded fields are shown; a missing field reads "not recorded".
  */
 export function StepTimeline({ steps, actorNote }: { steps: unknown[]; actorNote?: React.ReactNode }) {
@@ -62,7 +52,7 @@ export function StepTimeline({ steps, actorNote }: { steps: unknown[]; actorNote
         {steps.map((s, i) => {
           const o = isObj(s) ? s : {};
           const op = text(o.op);
-          const sender = text(o.from) ?? text(o.sender) ?? text(o.actor);
+          const sender = stepSender(o);
           const value = text(o.value_wei);
           const extra = Object.entries(o).filter(([k]) => !KNOWN.has(k));
           const lastStep = i === steps.length - 1;
@@ -95,13 +85,17 @@ export function StepTimeline({ steps, actorNote }: { steps: unknown[]; actorNote
                   <dd className="min-w-0">
                     <Args args={o.args} />
                   </dd>
-                  <dt className="text-xs text-fg-subtle">Sender</dt>
-                  <dd className="min-w-0">
-                    {sender ? <Arg v={sender} /> : <span className="text-xs italic text-fg-subtle">not recorded in the step</span>}
-                  </dd>
+                  {sender ? (
+                    <>
+                      <dt className="text-xs text-fg-subtle">Sender</dt>
+                      <dd className="min-w-0">
+                        <Arg v={sender} />
+                      </dd>
+                    </>
+                  ) : null}
                   <dt className="text-xs text-fg-subtle">Value</dt>
-                  <dd className="min-w-0 font-mono text-xs text-fg">
-                    {value !== null ? `${value} wei` : <span className="italic text-fg-subtle">not recorded</span>}
+                  <dd className="min-w-0 text-sm text-fg">
+                    {value !== null ? <EthAmount wei={value} /> : <span className="text-xs italic text-fg-subtle">not recorded</span>}
                   </dd>
                   {extra.length ? (
                     <>

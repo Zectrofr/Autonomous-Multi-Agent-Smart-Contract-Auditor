@@ -30,6 +30,7 @@ import {
   type VerificationCase,
 } from "@/lib/api";
 import { formatDate, formatInt, formatPct, formatShare, isAvailable } from "@/lib/format";
+import { verdictLabel } from "@/lib/verdicts";
 import { cn } from "@/lib/utils";
 import { useSearchParams } from "react-router-dom";
 
@@ -378,7 +379,7 @@ function CasesPanel({ data, cases, note }: { data: Verification; cases: Verifica
             {cm?.run_id ? <span className="font-mono">{cm.run_id}</span> : "(not available)"}
             {cm?.written_at ? ` on ${formatDate(cm.written_at)}` : ""} before any review, are kept under "Earlier run (before review)"
             in each row. An unreviewed recipe cannot confirm, so a faulty fixture can show{" "}
-            <Term k="UNCONFIRMED">UNCONFIRMED</Term> / EVIDENCE_INCOMPLETE there.
+            <Term k="UNCONFIRMED">No violation established</Term> (UNCONFIRMED / EVIDENCE_INCOMPLETE) there.
           </p>
           <p>The review status comes from case.json and is never set from this console.</p>
         </>
@@ -462,8 +463,8 @@ function SnapshotsPanel({ data }: { data: Verification }) {
       icon={Tags}
       description={
         <>
-          Verifier labels frozen per version. POSITIVE comes from a <Term k="CONFIRMED">CONFIRMED</Term> attempt;
-          NEGATIVE_SCOPE from a reviewed <Term k="VERIFIED_NEGATIVE_SCOPE">VERIFIED_NEGATIVE_SCOPE</Term> outcome for one
+          Verifier labels frozen per version. POSITIVE comes from a <Term k="CONFIRMED">Confirmed</Term> attempt;
+          NEGATIVE_SCOPE from a reviewed <Term k="VERIFIED_NEGATIVE_SCOPE">Verified negative (scoped)</Term> outcome for one
           property and scope. UNLABELED means no reviewed label exists (not tested, not testable, failed or no violation
           established): it is unknown, not negative.
         </>
@@ -576,7 +577,14 @@ function SnapshotCard({ s }: { s: LabelSnapshot }) {
           <ul className="mt-2 flex flex-col gap-1">
             {Object.entries(outcomes).map(([k, v]) => (
               <li key={k} className="flex justify-between gap-2">
-                <span className="font-mono text-fg-muted">{k}</span>
+                <span className="text-fg-muted">
+                  {/^[A-Z_]+\/[A-Za-z_]+$/.test(k) ? (
+                    <>
+                      {verdictLabel(k.split("/")[1] === "None" ? null : k.split("/")[1])}{" "}
+                    </>
+                  ) : null}
+                  <span className="font-mono text-fg-subtle">{k}</span>
+                </span>
                 <span className="tabular text-fg">{formatInt(v)}</span>
               </li>
             ))}

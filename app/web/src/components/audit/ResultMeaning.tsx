@@ -61,7 +61,7 @@ function FreshContractNote({ rows }: { rows: RunRow[] }) {
       )}
       {others > 0 ? (
         <p className="pl-6 text-xs text-fg-subtle">
-          {formatInt(others)} other ranked finding{others === 1 ? "" : "s"} had no recipe (not testable or not tested): unknown, not negative.
+          {formatInt(others)} other ranked finding{others === 1 ? "" : "s"} had no recipe: Not tested (unknown), not negative.
         </p>
       ) : null}
     </div>
@@ -136,7 +136,7 @@ export function ResultMeaning({
     body = (
       <>
         <p className="measure text-base text-fg">
-          <Term k="CONFIRMED">CONFIRMED</Term> means the violation was reproduced: the independent oracle flagged the property and two
+          <Term k="CONFIRMED">Confirmed</Term> means the violation was reproduced: the independent oracle flagged the property and two
           fresh replays produced matching observation digests. {formatInt(h.count)} of {formatInt(h.total)} ranked findings reached it.
         </p>
         <DigestLine attempt={confirmedAttempt} />
@@ -145,14 +145,14 @@ export function ResultMeaning({
   } else if (h.kind === "no-violation") {
     body = (
       <p className="measure text-base text-fg">
-        <Term k="UNCONFIRMED">UNCONFIRMED</Term> means nothing was established within the budget of this run. It is not a safety claim:
+        <Term k="UNCONFIRMED">No violation established</Term> means nothing was established within the budget of this run. It is not a safety claim:
         the finding may still be real; this run did not reproduce it.
       </p>
     );
   } else {
     body = (
       <p className="measure text-base text-fg">
-        No ranked finding reached a verdict (<Term k="no_verdict">not testable or not tested</Term>). The outcome is unknown: not negative and
+        No ranked finding reached a verdict (<Term k="no_verdict">Not tested (unknown)</Term>). The outcome is unknown: not negative and
         not safe.
       </p>
     );

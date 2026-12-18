@@ -19,6 +19,7 @@ import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { useRuns, type RunSummary } from "@/lib/api";
 import { formatDate, formatInt, formatMs, formatRelative } from "@/lib/format";
+import { VERDICT_LABELS } from "@/lib/verdicts";
 
 /** Verdict counts as badges with their count. `no_verdict` is unknown, never negative. */
 export function VerdictCounts({ counts }: { counts: Record<string, number> | null | undefined }) {
@@ -47,10 +48,10 @@ function stageProblem(r: RunSummary): string | null {
 
 const VERDICT_FILTERS: { value: string; label: string }[] = [
   { value: "all", label: "Any outcome" },
-  { value: "CONFIRMED", label: "Has CONFIRMED" },
-  { value: "UNCONFIRMED", label: "Has UNCONFIRMED" },
-  { value: "VERIFIED_NEGATIVE_SCOPE", label: "Has VERIFIED_NEGATIVE_SCOPE" },
-  { value: "no_verdict", label: "Has findings with no verdict" },
+  { value: "CONFIRMED", label: `Has ${VERDICT_LABELS.CONFIRMED}` },
+  { value: "UNCONFIRMED", label: `Has ${VERDICT_LABELS.UNCONFIRMED}` },
+  { value: "VERIFIED_NEGATIVE_SCOPE", label: `Has ${VERDICT_LABELS.VERIFIED_NEGATIVE_SCOPE}` },
+  { value: "no_verdict", label: `Has ${VERDICT_LABELS.none}` },
 ];
 const ORIGIN_FILTERS = [
   { value: "all", label: "Console and pipeline" },
@@ -285,7 +286,7 @@ export default function RunsPage() {
           description={
             <>
               Every artifacts/&lt;run_id&gt;/report.json with rows. Outcomes count findings per verdict;{" "}
-              <Term k="no_verdict">no verdict</Term> covers not tested, not testable, failed and timed-out findings and is never a
+              <Term k="no_verdict">Not tested (unknown)</Term> covers not tested, not testable, failed and timed-out findings and is never a
               negative. Search, filters and sort are kept in the address, so a filtered view can be linked.
             </>
           }

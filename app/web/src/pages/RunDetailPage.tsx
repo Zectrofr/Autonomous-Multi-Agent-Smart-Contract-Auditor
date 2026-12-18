@@ -1,4 +1,5 @@
 import * as React from "react";
+import { AttemptSequenceSummary, EthAmount, Placeholder, ProposalText } from "@/components/run/SequenceParts";
 import { Link, useParams, useSearchParams } from "react-router-dom";
 import {
   ArrowLeft,
@@ -62,6 +63,7 @@ import {
 } from "@/components/run";
 import "@/styles/print.css";
 import { formatDate, formatInt, formatMs, formatScore, formatShare } from "@/lib/format";
+import { VERDICT_LABELS } from "@/lib/verdicts";
 import { isObj, normaliseAttempts, normaliseRun, num, str, type AttemptView, type RunStageView, type RunView } from "@/lib/runData";
 import { cn } from "@/lib/utils";
 
@@ -194,7 +196,7 @@ function RunContent({ run, verify, nav }: { run: RunView; verify: VerifyMutation
           emphasis={confirmed > 0}
           sub={
             <span className="tabular">
-              {formatInt(counts.UNCONFIRMED ?? 0)} no violation established · {formatInt(counts.no_verdict ?? 0)} unknown
+              {formatInt(counts.UNCONFIRMED ?? 0)} {VERDICT_LABELS.UNCONFIRMED.toLowerCase()} · {formatInt(counts.no_verdict ?? 0)} {VERDICT_LABELS.none.toLowerCase()}
             </span>
           }
         />
@@ -536,7 +538,7 @@ function StepsTable({ steps }: { steps: unknown[] }) {
             <th className="eyebrow px-3 py-2">Target</th>
             <th className="eyebrow px-3 py-2">Function / contract</th>
             <th className="eyebrow px-3 py-2">Args</th>
-            <th className="eyebrow px-3 py-2 text-right">Value (wei)</th>
+            <th className="eyebrow px-3 py-2 text-right">Value</th>
           </tr>
         </thead>
         <tbody>
@@ -546,12 +548,21 @@ function StepsTable({ steps }: { steps: unknown[] }) {
               <tr key={i} className="border-t border-border/60 font-mono text-[length:calc(13px+var(--fs-bump))]">
                 <td className="px-3 py-1.5 text-fg-subtle">{i + 1}</td>
                 <td className="px-3 py-1.5 text-accent">{str(o.op) ?? "?"}</td>
-                <td className="px-3 py-1.5">{str(o.to) ?? str(o.source) ?? ""}</td>
+                <td className="px-3 py-1.5">{str(o.to) ? <Placeholder v={str(o.to)!} /> : str(o.source) ?? ""}</td>
                 <td className="px-3 py-1.5">{str(o.function) ?? str(o.contract) ?? ""}</td>
                 <td className="max-w-[260px] break-all px-3 py-1.5 text-fg-muted">
-                  {Array.isArray(o.args) ? o.args.map((a) => (typeof a === "string" ? a : JSON.stringify(a))).join(", ") : ""}
+                  {Array.isArray(o.args)
+                    ? o.args.map((a, j) => (
+                        <span key={j}>
+                          {typeof a === "string" && a.startsWith("$") ? <Placeholder v={a} /> : typeof a === "string" ? a : JSON.stringify(a)}
+                          {j < (o.args as unknown[]).length - 1 ? ", " : ""}
+                        </span>
+                      ))
+                    : ""}
                 </td>
-                <td className="px-3 py-1.5 text-right">{str(o.value_wei) ?? (typeof o.value_wei === "number" ? String(o.value_wei) : "")}</td>
+                <td className="px-3 py-1.5 text-right font-sans">
+                  {o.value_wei !== undefined && o.value_wei !== null ? <EthAmount wei={o.value_wei} /> : ""}
+                </td>
               </tr>
             );
           })}
@@ -562,12 +573,14 @@ function StepsTable({ steps }: { steps: unknown[] }) {
 }
 
 function AttemptCard({
+  runId,
   a,
   selected,
   findingId,
   onShowManifest,
   onOpenFinding,
 }: {
+  runId: string;
   a: AttemptView;
   selected: boolean;
   findingId: string | null;
@@ -625,14 +638,10 @@ function AttemptCard({
           <PrintHash value={a.manifest_sha256 ?? null} missingLabel="not recorded" />
         </Field>
       </dl>
-      {a.proposal_description ? (
-        <p className="measure text-base text-fg-muted">
-          <span className="text-fg-subtle">Proposal{a.proposal_author ? ` (${a.proposal_author})` : ""}: </span>
-          {a.proposal_description}
-        </p>
-      ) : null}
       <div className="flex flex-col gap-2">
         <span className="eyebrow">Check sequence</span>
+        <AttemptSequenceSummary runId={runId} attemptId={a.attempt_id} hasManifest={a.has_manifest} steps={steps} />
+        <ProposalText text={a.proposal_description} author={a.proposal_author} />
         <StepsTable steps={steps} />
       </div>
       {a.feedback ? (
@@ -686,6 +695,7 @@ function AttemptsPanel({ run, nav }: { run: RunView; nav: DetailNav }) {
               return (
                 <AttemptCard
                   key={a.attempt_id ?? `${a.job_id}-${i}`}
+                  runId={runId}
                   a={a}
                   selected={!!a.attempt_id && a.attempt_id === shown?.attempt_id}
                   findingId={fid}

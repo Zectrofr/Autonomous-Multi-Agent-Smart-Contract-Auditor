@@ -39,6 +39,7 @@ import { Button } from "@/components/ui/button";
 import { PipelineDiagram, type PipelineNode } from "@/components/console/PipelineDiagram";
 import { sourcePaths, useDataset, useOverview, useRuns, type RunSummary } from "@/lib/api";
 import { formatDate, formatInt, formatInterval, formatMs, formatRelative, formatShare, isAvailable } from "@/lib/format";
+import { verdictCountLabel } from "@/lib/verdicts";
 import { defaultReplayRun } from "@/lib/run";
 
 /** First source path containing `needle` (so KPI tooltips name the real file read). */
@@ -196,7 +197,7 @@ export default function OverviewPage() {
   const lr = overview.data?.latest_run ?? null;
   const verdictText = (v: Record<string, number> | undefined) =>
     Object.entries(v ?? {})
-      .map(([k, c]) => `${k} ${formatInt(c)}`)
+      .map(([k, c]) => `${verdictCountLabel(k)} ${formatInt(c)}`)
       .join(", ") || "no verdict recorded";
   const runLine = lr ? (
     <span className="flex min-w-0 items-center gap-1">
@@ -244,7 +245,7 @@ export default function OverviewPage() {
       caption: (
         <>
           Independent oracle plus two fresh replays with matching <Term k="replay_digest">digests</Term> decide{" "}
-          <Term k="CONFIRMED">CONFIRMED</Term>.
+          <Term k="CONFIRMED">Confirmed</Term>.
         </>
       ),
       icon: ShieldCheck,

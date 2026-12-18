@@ -49,6 +49,7 @@ import {
   type RunRow,
 } from "@/lib/api";
 import { formatDate, formatInt, formatMs, formatScore } from "@/lib/format";
+import { VERDICT_LABELS } from "@/lib/verdicts";
 import { attemptsOf, findingLines, registryRecordsOf, runDetailOf, runHeadline, testStatusGroup, type Headline } from "@/lib/run";
 import { cn } from "@/lib/utils";
 import { ResultMeaning } from "@/components/audit/ResultMeaning";
@@ -60,16 +61,16 @@ import { ResultMeaning } from "@/components/audit/ResultMeaning";
 function headlineText(h: Headline): { title: string; sub: string } {
   if (h.kind === "confirmed")
     return {
-      title: "CONFIRMED: property violation replayed",
+      title: `${VERDICT_LABELS.CONFIRMED}: property violation replayed`,
       sub: `${formatInt(h.count)} of ${formatInt(h.total)} ranked findings confirmed by the independent oracle and fresh replays.`,
     };
   if (h.kind === "no-violation")
     return {
-      title: "No violation established within the budget",
+      title: `${VERDICT_LABELS.UNCONFIRMED} within the budget`,
       sub: `${formatInt(h.tested)} of ${formatInt(h.total)} ranked findings were tested. This is not a safety claim; untested findings stay unknown.`,
     };
   return {
-    title: "Not testable / not tested: outcome unknown",
+    title: VERDICT_LABELS.none,
     sub: `None of the ${formatInt(h.total)} ranked findings reached a verdict. Unknown is not negative and not safe.`,
   };
 }
@@ -439,7 +440,7 @@ function ManifestPanel({ runId, row, attempts }: { runId: string; row: RunRow | 
             description={
               attempt
                 ? "The attempt did not write a manifest, so there is no evidence to inspect. Its outcome stays as recorded."
-                : "No attempt was run for this finding (not tested or not testable). Its outcome is unknown, not negative."
+                : "No attempt was run for this finding: Not tested (unknown). Its outcome is unknown, not negative."
             }
           />
         ) : manifest.isPending ? (

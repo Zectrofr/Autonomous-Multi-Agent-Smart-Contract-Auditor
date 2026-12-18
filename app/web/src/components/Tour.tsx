@@ -10,6 +10,7 @@ import { ArrowLeft, ArrowRight, Compass, X } from "lucide-react";
 import { useModels, useOverview, useRuns, useVerification, useDataset } from "@/lib/api";
 import { defaultReplayRun } from "@/lib/run";
 import { formatInt, formatInterval, formatMs, formatScore } from "@/lib/format";
+import { VERDICT_LABELS } from "@/lib/verdicts";
 import { cn } from "@/lib/utils";
 
 interface Step {
@@ -61,7 +62,7 @@ function useSteps(enabled: boolean): Step[] {
       title: "How the pipeline works",
       path: "/",
       target: "overview-pipeline",
-      body: `Rank uses the promoted ${k?.promoted?.C1?.model_id ?? "C1 model (not available)"}. Latest real run ${lr?.run_id ?? na}: ${formatInt(lr?.attempts)} attempt(s), CONFIRMED ${formatInt(lr?.verdicts?.CONFIRMED ?? (lr ? 0 : null))}; registry check ${regOk === true ? "passed" : regOk === false ? "did not pass" : "unknown"}, ${formatInt(lr?.registry?.records)} record(s).`,
+      body: `Rank uses the promoted ${k?.promoted?.C1?.model_id ?? "C1 model (not available)"}. Latest real run ${lr?.run_id ?? na}: ${formatInt(lr?.attempts)} attempt(s), ${VERDICT_LABELS.CONFIRMED} ${formatInt(lr?.verdicts?.CONFIRMED ?? (lr ? 0 : null))}; registry check ${regOk === true ? "passed" : regOk === false ? "did not pass" : "unknown"}, ${formatInt(lr?.registry?.records)} record(s).`,
     },
     {
       title: "Replay a recorded run",
@@ -73,7 +74,7 @@ function useSteps(enabled: boolean): Step[] {
       title: "Play at 2x",
       path: replayPath,
       target: "replay-speed",
-      body: `The stages play at double speed. Recorded outcome of this run: CONFIRMED ${formatInt(vc?.CONFIRMED ?? (vc ? 0 : null))}, no verdict (unknown) ${formatInt(vc?.no_verdict ?? (vc ? 0 : null))} of ${formatInt(def?.findings)} ranked findings. The model score ranks findings; it is not a verdict.`,
+      body: `The stages play at double speed. Recorded outcome of this run: ${VERDICT_LABELS.CONFIRMED} ${formatInt(vc?.CONFIRMED ?? (vc ? 0 : null))}, ${VERDICT_LABELS.none} ${formatInt(vc?.no_verdict ?? (vc ? 0 : null))} of ${formatInt(def?.findings)} ranked findings. The model score ranks findings; it is not a verdict.`,
     },
     {
       title: "Run details",
