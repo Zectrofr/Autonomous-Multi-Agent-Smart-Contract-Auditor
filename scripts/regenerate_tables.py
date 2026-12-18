@@ -1,6 +1,6 @@
 """Rebuild every results table from raw records (P7.2).
 
-    python scripts/regenerate_tables.py --p62 RUN_ID [--p53 RUN_ID] [--p63 RUN_ID]
+    python scripts/regenerate_tables.py [--p62 RUN_ID] [--p53 RUN_ID] [--p63 RUN_ID] [--models RUN]
                                         [--artifacts-root DIR] [--out docs/results]
 
 Inputs are only the raw records under artifacts/<RUN_ID>/records/ (written by `python -m pipeline.arms records`
@@ -263,6 +263,21 @@ def build(args) -> Dict[str, str]:
     files: Dict[str, str] = {}
     if args.p62:
         files["p6.2-results.md"] = p62_tables(root / args.p62 / "records")
+    if args.models:
+        from scripts.tables_models import models_tables
+        files["models-results.md"] = models_tables(root / "models" / args.models / "manifest.json")
+    if args.batches:
+        from scripts.tables_batches import batches_tables
+        case, gen, lab = args.batches.split(",")
+        files["batches-results.md"] = batches_tables(root, case, gen, lab)
+    if args.compare:
+        from agent.compare import summarize, table as compare_table
+        runs = args.compare.split(",")
+        files["model-compare-results.md"] = "\n".join([
+            "# Generation model comparison, 7B vs 14B (rebuilt from the runs' records by agent.compare)", "",
+            "Runs " + ", ".join(f"`{r}`" for r in runs) + ": same 36 targets and budget per run; job outcome = strongest "
+            "try; 'pending review' = every fresh replay violated on an unreviewed recipe (UNCONFIRMED, never CONFIRMED).",
+            "", compare_table([summarize(root / r) for r in runs]), ""])
     if args.p53:
         from scripts.tables_p53 import p53_tables
         files["p5.3-results.md"] = p53_tables(root / args.p53 / "records")
@@ -276,6 +291,9 @@ def main(argv=None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("--p62")
     ap.add_argument("--p53")
+    ap.add_argument("--compare", help="comma-separated agent run ids for agent.compare (7B vs 14B)")
+    ap.add_argument("--batches", help="CASE_BATCH,GENERATED_BATCH,LABEL_VERSION e.g. batch-20261217c,gen-batch-20261217,v5")
+    ap.add_argument("--models", help="model run id under artifacts/models/ (e.g. p5-retrain-v3)")
     ap.add_argument("--p63")
     ap.add_argument("--artifacts-root")
     ap.add_argument("--out", default=str(ROOT / "docs" / "results"))

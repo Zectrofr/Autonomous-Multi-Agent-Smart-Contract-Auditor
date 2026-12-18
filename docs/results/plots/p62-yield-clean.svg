@@ -1,0 +1,23 @@
+<svg xmlns='http://www.w3.org/2000/svg' width='520' height='300' viewBox='0 0 520 300' role='img' aria-label='Distinct confirmed faulty targets per budget (clean)'>
+<rect width='520' height='300' fill='#ffffff'/>
+<text x='16' y='24' font-family='Inter, Segoe UI, Arial, sans-serif' font-size='15' font-weight='600' fill='#191919'>Distinct confirmed faulty targets per budget (clean)</text>
+<line x1='56' y1='254.0' x2='400' y2='254.0' stroke='#e6e6e6'/><text x='48' y='258.0' font-family='Inter, Segoe UI, Arial, sans-serif' font-size='11' fill='#666666' text-anchor='end'>0</text>
+<line x1='56' y1='153.0' x2='400' y2='153.0' stroke='#e6e6e6'/><text x='48' y='157.0' font-family='Inter, Segoe UI, Arial, sans-serif' font-size='11' fill='#666666' text-anchor='end'>1</text>
+<line x1='56' y1='52.0' x2='400' y2='52.0' stroke='#e6e6e6'/><text x='48' y='56.0' font-family='Inter, Segoe UI, Arial, sans-serif' font-size='11' fill='#666666' text-anchor='end'>2</text>
+<text x='56.0' y='270' font-family='Inter, Segoe UI, Arial, sans-serif' font-size='11' fill='#666666' text-anchor='middle'>1</text>
+<text x='400.0' y='270' font-family='Inter, Segoe UI, Arial, sans-serif' font-size='11' fill='#666666' text-anchor='middle'>2</text>
+<text x='228.0' y='292' font-family='Inter, Segoe UI, Arial, sans-serif' font-size='11' fill='#666666' text-anchor='middle'>budget K (jobs)</text>
+<text x='14' y='153.0' font-family='Inter, Segoe UI, Arial, sans-serif' font-size='11' fill='#666666' text-anchor='middle' transform='rotate(-90 14 153.0)'>confirmed (mean over seeds)</text>
+<polyline fill='none' stroke='#257de0' stroke-width='2' points='56.0,220.7 400.0,119.7'/>
+<circle cx='56.0' cy='220.7' r='4' fill='#257de0' stroke='#ffffff' stroke-width='2'/>
+<circle cx='400.0' cy='119.7' r='4' fill='#257de0' stroke='#ffffff' stroke-width='2'/>
+<polyline fill='none' stroke='#f47230' stroke-width='2' points='56.0,220.7 400.0,119.7'/>
+<circle cx='56.0' cy='220.7' r='4' fill='#f47230' stroke='#ffffff' stroke-width='2'/>
+<circle cx='400.0' cy='119.7' r='4' fill='#f47230' stroke='#ffffff' stroke-width='2'/>
+<polyline fill='none' stroke='#00b894' stroke-width='2' points='56.0,185.3 400.0,119.7'/>
+<circle cx='56.0' cy='185.3' r='4' fill='#00b894' stroke='#ffffff' stroke-width='2'/>
+<circle cx='400.0' cy='119.7' r='4' fill='#00b894' stroke='#ffffff' stroke-width='2'/>
+<rect x='408' y='111.7' width='8' height='8' rx='2' fill='#00b894'/><text x='420' y='119.7' font-family='Inter, Segoe UI, Arial, sans-serif' font-size='11' fill='#191919'>C (random)</text>
+<rect x='408' y='125.7' width='8' height='8' rx='2' fill='#f47230'/><text x='420' y='133.7' font-family='Inter, Segoe UI, Arial, sans-serif' font-size='11' fill='#191919'>C (severity)</text>
+<rect x='408' y='139.7' width='8' height='8' rx='2' fill='#257de0'/><text x='420' y='147.7' font-family='Inter, Segoe UI, Arial, sans-serif' font-size='11' fill='#191919'>D (C1)</text>
+</svg>
