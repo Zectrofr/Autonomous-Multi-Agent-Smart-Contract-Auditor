@@ -21,7 +21,7 @@ Sources: registry `artifacts/models/registry.json` (4 entries, chain verified pe
 | parent (rollback reference) | `C1:p43c-first-20261210/unmatched_as_0` | `C2:p43c-first-20261210/unmatched_as_0` |
 | trained (UTC) | 2026-12-11T00:04:06Z | 2026-12-11T00:04:06Z |
 | training code commit | `48480f2fd1ebd2f0a04f771c750e3df4c29ec711` | same |
-| used by `pipeline.run` | yes (seed 0 file, see section 6) | no (registered and decided, not wired) |
+| used by `pipeline.run` | yes, default `--ranker c1` (seed 0 file, see section 6) | on request, `--ranker c2` (seed 0 file; PR #67, [c2-pipeline-handoff.md](member1/c2-pipeline-handoff.md)) |
 | models manifest | `artifacts/models/p5-retrain-v3/manifest.json`, schema `amasca.p5-models/v1`, sha256 `77a8812b257146b8793c9e11efae7f8db85455fb5686daac626eb0e3822ba2a8` (equals the registry's `manifest_sha256`) | same manifest |
 | library versions (manifest `versions`) | python 3.11.15, numpy 2.4.6, xgboost 3.2.0 | torch 2.15.0+cpu, torch_geometric 2.8.1 |
 
@@ -141,7 +141,9 @@ checks the manifest and model sha256 against the registry entry and refuses a ch
   (owner decision: rule kept).
 - `func_moves_value` reads function names; SolidiFI injected function names can carry the injection pattern.
 - 3 seeds only; the XGBoost seed spread comes from row / column subsampling.
-- Only C1 is wired into the pipeline; C2 needs slice graphs at pipeline time.
+- C1 is the pipeline default. C2 runs with `--ranker c2` (PR #67): slices are built from the run's Slither JSON;
+  a finding without a slice uses the metadata fallback, counted in the report; a missing or changed C2 model fails
+  the rank stage (no switch to C1). No yield comparison of C1 vs C2 under the same executor budget is recorded here.
 
 ## 9. Generation model (agent stage)
 

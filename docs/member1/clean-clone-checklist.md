@@ -13,7 +13,11 @@ Steps follow [reproduction.md](../reproduction.md); the script automates section
 - [ ] Foundry 1.8.1 installed (`forge --version` -> `1.8.1`); the code finds it in `AMASCA_FOUNDRY_BIN`, PATH or
       `~/.foundry/bin`.
 - [ ] About 5 GB free disk (venv with torch CPU, solc set) and 30-60 min.
-- [ ] Docker and Ollama are **not** needed: the script runs everything with `AMASCA_ISOLATION=host` and no model.
+- [ ] Ollama is **not** needed (no model). The offline demo runs with `AMASCA_ISOLATION=host`.
+- [ ] Docker Desktop running with the pinned images (reproduction.md section 5) for `--suite-isolation auto`. Without
+      Docker use `--suite-isolation host`: then 2 tests in `tests/agents` (`test_p5_job_outcome.PendingStopsJob`) are
+      expected to fail, because case `sb-unprotected0` needs solc 0.4.15 and the Windows host binary of that version is
+      a prerelease build the verifier refuses (ENVIRONMENT_FAILURE). Record that, do not count it as a pass.
 
 ## Run
 
@@ -23,7 +27,7 @@ checkout it is started from):
 ```powershell
 $env:AMASCA_PYTHON = "C:\path\to\python3.11\python.exe"
 .\scripts\clean_clone_check.ps1 --source https://github.com/Zectrofr/Autonomous-Multi-Agent-Smart-Contract-Auditor.git `
-    --branch main --ml --python $env:AMASCA_PYTHON --report-dir $HOME\amasca-clean-clone-report
+    --branch main --ml --suite-isolation auto --python $env:AMASCA_PYTHON --report-dir $HOME\amasca-clean-clone-report
 ```
 
 (`python scripts\clean_clone_check.py ...` with the same arguments works too. Add `--keep` to keep the clone.)

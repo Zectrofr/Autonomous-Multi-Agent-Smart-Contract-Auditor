@@ -99,6 +99,10 @@ negative (benchmarks annotate only their own types); `label_value` BENCHMARK_UNM
 extension. NEGATIVE_SCOPE is never written from benchmarks. Types without a Slither detector (TOD, overflow,
 front running, short addresses) never yield POSITIVE.
 
+A stratified adjudication sample of ambiguous matches and a written negative universe were added later (PR #68,
+[p2-labels-handoff.md](member1/p2-labels-handoff.md), [negative-universe.md](negative-universe.md)); their numbers are
+not repeated here.
+
 ## 6. Verifier label snapshots (`artifacts/labels/v<N>/`, immutable, gitignored)
 
 | snapshot | POSITIVE | NEGATIVE_SCOPE | UNLABELED | note | source |
