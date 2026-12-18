@@ -11,6 +11,7 @@ import type {
   RunRow,
   RunSource,
 } from "./api";
+import { verdictCodes, verdictCountLabel, verdictLabel } from "./verdicts";
 
 /** Pipeline stages in their execution order (pipeline.run). */
 export const STAGE_ORDER = [
@@ -253,28 +254,51 @@ export function defaultReplayRun<
 /* Reference re-run line (Audit demo cards)                           */
 /* ------------------------------------------------------------------ */
 
+export interface RerunParts {
+  /** "patched: No violation established (3 of 3 targets)"; null when not in the re-run / not available. */
+  outcome: string | null;
+  /** Re-run id, e.g. "auto-val-20261211b". */
+  runId: string | null;
+  /** Raw codes for a tooltip, e.g. "UNCONFIRMED 3". */
+  codes: string | null;
+  /** The whole sentence (accessible name, selected-contract card). */
+  full: string;
+}
+
 /**
- * One line for a demo fixture from the newest reference re-run, e.g.
- * "Reference re-run auto-val-20261211b: faulty CONFIRMED (3 of 3 targets)".
- * Reads `reference_rerun` of GET /api/demo-contracts (same file as the Verification page).
- * Returns null for contracts that are not case fixtures.
+ * The demo-card line for a fixture from the newest reference re-run, e.g.
+ * "Reference re-run auto-val-20261211b: patched: No violation established (3 of 3 targets)".
+ * Reads `reference_rerun` of GET /api/demo-contracts (same file as the Verification page); verdict words come from
+ * the one label mapping (lib/verdicts). Returns null for contracts that are not case fixtures.
  */
-export function rerunLine(d: {
+export function rerunParts(d: {
   side?: string | null;
   case_id?: string | null;
   reference_rerun?: { run_id: string | null; in_rerun: boolean; targets: number; counts: Record<string, number> } | null;
-}): string | null {
+}): RerunParts | null {
   if (!d.case_id) return null;
   const rr = d.reference_rerun;
-  if (rr === undefined || rr === null) return "Reference re-run: not available";
-  if (!rr.in_rerun) return "Not in latest rerun";
+  if (rr === undefined || rr === null) return { outcome: null, runId: null, codes: null, full: "Reference re-run: not available" };
+  if (!rr.in_rerun) return { outcome: null, runId: rr.run_id, codes: null, full: "Not in latest rerun" };
   const parts = Object.entries(rr.counts).sort((a, b) => b[1] - a[1]);
-  const side = d.side ?? "";
+  const side = d.side ? `${d.side}: ` : "";
   const body =
     parts.length === 1
-      ? `${parts[0][0]} (${parts[0][1]} of ${rr.targets} targets)`
-      : `${parts.map(([k, n]) => `${k} ${n}`).join(", ")} (${rr.targets} targets)`;
-  return `Reference re-run ${rr.run_id ?? "(id not recorded)"}: ${side} ${body}`.replace(/\s+/g, " ");
+      ? `${verdictCountLabel(parts[0][0])} (${parts[0][1]} of ${rr.targets} targets)`
+      : `${parts.map(([k, n]) => `${verdictCountLabel(k)} ${n}`).join(", ")} (${rr.targets} targets)`;
+  const outcome = `${side}${body}`;
+  const runId = rr.run_id ?? "(id not recorded)";
+  return {
+    outcome,
+    runId,
+    codes: parts.map(([k, n]) => `${k === "no_verdict" ? "no verdict" : k} ${n}`).join(", "),
+    full: `Reference re-run ${runId}: ${outcome}`,
+  };
+}
+
+/** The whole demo-card sentence (see rerunParts). */
+export function rerunLine(d: Parameters<typeof rerunParts>[0]): string | null {
+  return rerunParts(d)?.full ?? null;
 }
 
 /** Short note for the earlier case manifest outcome (before review). */
@@ -284,10 +308,9 @@ export function earlierRunNote(d: {
 }): string | null {
   const e = d.earlier_run;
   if (!e) return null;
-  const what = e.verdict
-    ? `${e.verdict} / ${e.reason_code ?? "no reason code"}`
-    : e.execution_status || e.reason_code
-    ? `no verdict (${e.execution_status ?? "?"} / ${e.reason_code ?? "?"})`
-    : "not recorded";
+  const what =
+    e.verdict || e.execution_status || e.reason_code
+      ? `${verdictLabel(e.verdict)} (${verdictCodes(e)})`
+      : "not recorded";
   return `Earlier run ${e.run_id} (before review), ${d.side ?? ""} fixture: ${what}`.replace(/\s+/g, " ");
 }

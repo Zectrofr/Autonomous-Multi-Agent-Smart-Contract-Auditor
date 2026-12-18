@@ -14,6 +14,7 @@ import { CircleDashed, CircleSlash, Hourglass, ShieldCheck, ShieldQuestion, Minu
 import type { ExecutionStatus, ReasonCode, Verdict } from "@/lib/api";
 import { cn } from "@/lib/utils";
 import { SimpleTooltip } from "@/components/ui/tooltip";
+import { VERDICT_LABELS, verdictCodes } from "@/lib/verdicts";
 
 export type VerdictKind = "confirmed" | "no-violation" | "scoped-negative" | "unknown";
 
@@ -22,6 +23,10 @@ export interface VerdictDescription {
   label: string;
   /** One-sentence explanation suitable for a tooltip. */
   explanation: string;
+  /** Short plain-words reason for an unknown or qualified outcome ("timeout", "not testable", ...). */
+  detail?: string;
+  /** Raw codes, e.g. "UNCONFIRMED / NO_VIOLATION_ESTABLISHED" (tooltips and detail lines). */
+  codes: string;
 }
 
 const UNKNOWN_BY_STATUS: Partial<Record<string, { label: string; explanation: string }>> = {
@@ -74,45 +79,50 @@ export function describeVerdict(input: {
   testStatus?: string | null;
 }): VerdictDescription {
   const { verdict, execution_status, reason_code, testStatus } = input;
+  const codes = verdictCodes({ verdict, execution_status, reason_code });
   if (verdict === "CONFIRMED")
     return {
       kind: "confirmed",
-      label: "Confirmed",
+      label: VERDICT_LABELS.CONFIRMED,
       explanation: "Property violation established by the independent oracle and reproduced in a fresh replay.",
+      codes,
     };
   if (verdict === "UNCONFIRMED") {
-    const extra =
+    const detail =
       reason_code === "EVIDENCE_INCOMPLETE"
-        ? " The evidence was incomplete."
+        ? "evidence incomplete"
         : reason_code === "EVIDENCE_CONTRADICTION"
-          ? " The evidence was contradictory."
-          : "";
+          ? "evidence contradictory"
+          : undefined;
     return {
       kind: "no-violation",
-      label:
-        reason_code === "EVIDENCE_INCOMPLETE"
-          ? "Unconfirmed: evidence incomplete"
-          : reason_code === "EVIDENCE_CONTRADICTION"
-            ? "Unconfirmed: evidence contradictory"
-            : "No violation established",
-      explanation: `No violation was established within the budget. This is not a safety claim.${extra}`,
+      label: VERDICT_LABELS.UNCONFIRMED,
+      detail,
+      explanation: `No violation was established within the budget. This is not a safety claim.${
+        detail ? ` The evidence was ${detail === "evidence incomplete" ? "incomplete" : "contradictory"}.` : ""
+      }`,
+      codes,
     };
   }
   if (verdict === "VERIFIED_NEGATIVE_SCOPE")
     return {
       kind: "scoped-negative",
-      label: "Verified negative (scoped)",
+      label: VERDICT_LABELS.VERIFIED_NEGATIVE_SCOPE,
       explanation: "Reviewed negative, valid only within the stated scope.",
+      codes,
     };
   const byStatus =
     (reason_code && UNKNOWN_BY_STATUS[reason_code]) ||
     (execution_status && execution_status !== "COMPLETED" && UNKNOWN_BY_STATUS[execution_status]) ||
     fromTestStatus(testStatus);
-  if (byStatus) return { kind: "unknown", ...byStatus };
+  if (byStatus)
+    return { kind: "unknown", label: VERDICT_LABELS.none, detail: byStatus.label, explanation: byStatus.explanation, codes };
   return {
     kind: "unknown",
-    label: verdict ? `Unknown (${String(verdict).toLowerCase()})` : "Unknown",
+    label: VERDICT_LABELS.none,
+    detail: verdict ? String(verdict).toLowerCase() : undefined,
     explanation: "No verdict is recorded. Unknown is not negative and not safe.",
+    codes,
   };
 }
 
@@ -132,8 +142,8 @@ function KindIcon({ d }: { d: VerdictDescription }) {
     case "scoped-negative":
       return <CircleSlash aria-hidden />;
     default:
-      if (d.label.includes("timeout")) return <Hourglass aria-hidden />;
-      if (d.label === "Not testable") return <ShieldQuestion aria-hidden />;
+      if (d.detail?.includes("timeout")) return <Hourglass aria-hidden />;
+      if (d.detail === "Not testable") return <ShieldQuestion aria-hidden />;
       return <CircleDashed aria-hidden />;
   }
 }
@@ -165,7 +175,7 @@ export function VerdictBadge({
   const badge = (
     <span
       role="status"
-      aria-label={`Verdict: ${d.label}. ${d.explanation}`}
+      aria-label={`Verdict: ${d.label}${d.detail ? ` (${d.detail})` : ""}. ${d.explanation}`}
       data-verdict-kind={d.kind}
       className={cn(
         "inline-flex items-center gap-1.5 whitespace-nowrap rounded-md border font-semibold",
@@ -185,7 +195,15 @@ export function VerdictBadge({
   );
   if (noTooltip) return badge;
   return (
-    <SimpleTooltip content={d.explanation}>
+    <SimpleTooltip
+      content={
+        <span className="flex flex-col gap-1">
+          {d.detail ? <span className="font-semibold">{d.detail[0].toUpperCase() + d.detail.slice(1)}</span> : null}
+          <span>{d.explanation}</span>
+          <span className="font-mono text-xs opacity-80">{d.codes}</span>
+        </span>
+      }
+    >
       <span tabIndex={0} className="inline-flex rounded-md">
         {badge}
       </span>

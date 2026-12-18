@@ -16,11 +16,13 @@ import { Button } from "@/components/ui/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useManifest, useRunAttempts, useRunSource, type Attempt, type RunRow } from "@/lib/api";
 import { formatInt, formatMs, formatScore } from "@/lib/format";
+import { VERDICT_LABELS } from "@/lib/verdicts";
 import { cn } from "@/lib/utils";
 import { ManifestViewer } from "./ManifestViewer";
 import { PrintHash } from "./PrintHash";
 import { ReplayDigests } from "./ReplayDigests";
 import { StepTimeline } from "./StepTimeline";
+import { EthAmount, Placeholder, ProposalText, SequenceSummary } from "./SequenceParts";
 
 export const FINDING_TABS = ["sequence", "source", "replays", "manifest"] as const;
 export type FindingTab = (typeof FINDING_TABS)[number];
@@ -140,7 +142,7 @@ export function FindingDetail({
             <div role="note" className="flex gap-3 rounded-md border border-dashed border-unknown/60 bg-unknown/5 px-4 py-3 text-sm">
               <CircleDashed className="mt-0.5 h-4 w-4 shrink-0 text-unknown-fg" aria-hidden />
               <div className="flex flex-col gap-1">
-                <span className="font-semibold text-unknown-fg">Not tested / not testable: unknown</span>
+                <span className="font-semibold text-unknown-fg">{VERDICT_LABELS.none}</span>
                 <span className="text-fg-muted">
                   No attempt was recorded for this finding, so it has no verdict. This is not a negative result and says nothing about
                   whether the code is safe.
@@ -293,11 +295,14 @@ function SequenceTab({ runId, a }: { runId: string; a: Attempt }) {
         <span>
           <span className="font-mono">{typeof priv.privilege === "string" ? priv.privilege : "privilege not recorded"}</span>
           {typeof priv.funding_wei === "string" || typeof priv.funding_wei === "number" ? (
-            <span className="text-fg-subtle"> · funded {String(priv.funding_wei)} wei</span>
+            <span className="text-fg-subtle">
+              {" "}
+              · funded <EthAmount wei={priv.funding_wei} className="text-fg-muted" />
+            </span>
           ) : null}
           {typeof priv.max_steps === "number" ? <span className="text-fg-subtle"> · at most {priv.max_steps} steps</span> : null}
           <span className="text-fg-subtle"> (manifest actor_privileges). Steps that pass </span>
-          <span className="font-mono text-accent">$actor</span>
+          <Placeholder v="$actor" />
           <span className="text-fg-subtle"> use the actor's address.</span>
         </span>
       ) : (
@@ -307,12 +312,12 @@ function SequenceTab({ runId, a }: { runId: string; a: Attempt }) {
   );
   return (
     <div className="flex min-w-0 flex-col gap-4">
-      {a.proposal_description ? (
-        <p className="measure text-base text-fg-muted">
-          <span className="text-fg-subtle">Proposal{a.proposal_author ? ` (${a.proposal_author})` : ""}: </span>
-          {a.proposal_description}
-        </p>
-      ) : null}
+      <SequenceSummary
+        steps={steps}
+        actorId={priv && typeof priv.privilege === "string" ? priv.privilege : null}
+        actorKnown={!(m.isPending && a.has_manifest !== false)}
+      />
+      <ProposalText text={a.proposal_description} author={a.proposal_author} />
       <StepTimeline steps={steps} actorNote={actorNote} />
       {a.feedback ? (
         <details className="text-sm">

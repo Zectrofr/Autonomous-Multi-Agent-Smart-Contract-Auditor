@@ -48,7 +48,7 @@ import {
   type RunSummary,
 } from "@/lib/api";
 import { formatBytes, formatDate, formatInt, formatMs } from "@/lib/format";
-import { foldEvents, modelChoicesOf, defaultReplayRun, earlierRunNote, rerunLine } from "@/lib/run";
+import { foldEvents, modelChoicesOf, defaultReplayRun, earlierRunNote, rerunParts } from "@/lib/run";
 import { cn } from "@/lib/utils";
 import { ContractSummary, SourceIssues } from "@/components/audit/ContractSummary";
 import { PreflightGate, preflightBlocks } from "@/components/audit/PreflightGate";
@@ -130,7 +130,8 @@ function DemoList({ demos, value, onChange }: { demos: DemoContract[]; value: st
     <div role="radiogroup" aria-label="Demo contracts" className="flex max-h-[340px] flex-col gap-2 overflow-y-auto pr-1">
       {demos.map((d) => {
         const sel = d.id === value;
-        const line = rerunLine(d);
+        const rp = rerunParts(d);
+        const line = rp?.full ?? null;
         const earlier = earlierRunNote(d);
         const second = line ?? d.expected_note ?? d.path;
         return (
@@ -160,17 +161,17 @@ function DemoList({ demos, value, onChange }: { demos: DemoContract[]; value: st
             </span>
             {(() => {
               // Keep the outcome visible at any width; the re-run id truncates first. Full line in the title.
-              const m = line ? /^Reference re-run (.+?): (.+)$/.exec(line) : null;
               return (
                 <span
-                  className={cn("flex min-w-0 items-baseline gap-1 text-xs", line && line !== "Not in latest rerun" ? "text-fg-muted" : "text-fg-subtle")}
+                  className={cn("flex min-w-0 items-baseline gap-1 text-xs", rp?.outcome ? "text-fg-muted" : "text-fg-subtle")}
                   data-testid="demo-rerun-line"
                   aria-label={second ?? undefined}
+                  title={rp?.codes ? `Recorded codes: ${rp.codes}` : undefined}
                 >
-                  {m ? (
+                  {rp?.outcome ? (
                     <>
-                      <span className="shrink-0 font-medium text-fg">{m[2]}</span>
-                      <span className="min-w-0 truncate text-fg-subtle">· Reference re-run {m[1]}</span>
+                      <span className="shrink-0 font-medium text-fg">{rp.outcome}</span>
+                      <span className="min-w-0 truncate text-fg-subtle">· Reference re-run {rp.runId}</span>
                     </>
                   ) : (
                     <span className="min-w-0 truncate">{second}</span>
@@ -524,6 +525,28 @@ function RunPicker({ runs, value, onChange }: { runs: RunSummary[]; value: strin
   );
 }
 
+/**
+ * While the sticky replay bar is shown, publish its bottom edge as --sticky-offset (used as scroll-padding-top on
+ * <html>), so anything scrolled into view lands below the bar instead of under it.
+ */
+function useStickyOffset<T extends HTMLElement>() {
+  const ref = React.useRef<T | null>(null);
+  React.useEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    const root = document.documentElement;
+    const set = () => root.style.setProperty("--sticky-offset", `${64 + el.offsetHeight + 16}px`);
+    set();
+    const ro = new ResizeObserver(set);
+    ro.observe(el);
+    return () => {
+      ro.disconnect();
+      root.style.removeProperty("--sticky-offset");
+    };
+  }, []);
+  return ref;
+}
+
 function ReplayBanner({
   runId,
   recordedAt,
@@ -536,8 +559,9 @@ function ReplayBanner({
   player: ReturnType<typeof useReplayPlayer>;
 }) {
   const pct = player.totalMs > 0 ? Math.min(100, (player.elapsedMs / player.totalMs) * 100) : player.finished ? 100 : 0;
+  const bannerRef = useStickyOffset<HTMLDivElement>();
   return (
-    <div data-tour="replay-banner" className="sticky top-16 z-10 -mx-1 rounded-card border border-accent/50 bg-surface/95 px-5 py-3 shadow-glow backdrop-blur">
+    <div ref={bannerRef} data-tour="replay-banner" className="sticky top-16 z-10 -mx-1 rounded-card border border-accent/50 bg-surface/95 px-5 py-3 shadow-glow backdrop-blur">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex min-w-0 items-center gap-3">
           <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-md bg-accent/15 text-accent">

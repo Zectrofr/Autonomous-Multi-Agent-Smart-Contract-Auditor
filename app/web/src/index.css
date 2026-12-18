@@ -54,6 +54,8 @@
 
   html {
     color-scheme: dark;
+    /* top bar (64px) plus any sticky bar below it (replay controls set --sticky-offset) */
+    scroll-padding-top: var(--sticky-offset, 80px);
     -webkit-text-size-adjust: 100%;
   }
 
